@@ -4,6 +4,8 @@
   --background: #f5f7fa;
   --text: #1a2233;
   --text-muted: #5a6478;
+  --accent: #3b4cca;
+  --on-accent: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -11,6 +13,8 @@
     --background: #12161f;
     --text: #e8ecf4;
     --text-muted: #a3adc0;
+    --accent: #93a0ff;
+    --on-accent: #12161f;
   }
 }
 
@@ -25,6 +29,9 @@ main {
   display: grid;
   min-height: 100dvh;
   place-content: center;
+  justify-items: center;
+  padding: 1rem;
+  box-sizing: border-box;
   text-align: center;
 }
 
@@ -36,4 +43,22 @@ p {
 p {
   margin-top: 0.5rem;
   color: var(--text-muted);
+}
+
+button {
+  min-height: 3.5rem;
+  margin-top: 1.5rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
 }

@@ -11,12 +11,15 @@
     "start": "NEXT_TELEMETRY_DISABLED=1 next start -H localhost -p 3001",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:http": "vitest run --config vitest.http.config.mts"
   },
   "dependencies": {
     "next": "^16.5.3",
+    "next-auth": "^4.24.15",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
