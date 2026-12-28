@@ -1,0 +1,25 @@
+/** 명세서 8장의 탭과 열. 순서까지 같다. */
+export const TAB_COLUMNS = {
+  words: [
+    "word_id", "book", "day", "no", "topic", "word", "pos", "meaning",
+    "memo", "archived", "updated_at",
+  ],
+  logs: [
+    "log_id", "session_id", "answered_at", "word_id", "word", "q_type",
+    "scope", "attempt", "correct", "user_answer", "response_ms", "grade",
+    "device", "example_id",
+  ],
+  states: [
+    "word_id", "word", "due", "last_review", "stability", "difficulty",
+    "reps", "lapses", "state", "attempts", "wrongs", "in_wrong_note",
+  ],
+  examples: [
+    "example_id", "word_id", "status", "priority", "sense_ko", "en", "ko",
+    "target", "patterns_json", "tip_ko", "model", "prompt_version",
+    "gpu_seconds", "created_at",
+  ],
+  settings: ["key", "value"],
+} as const;
+
+export type TabName = keyof typeof TAB_COLUMNS;
+export const TAB_NAMES = Object.keys(TAB_COLUMNS) as TabName[];

@@ -1,0 +1,122 @@
+// API가 함께 쓰는 틀: 주인 확인, 요청 읽기, 오류를 정해진 JSON으로 바꾸기
+import "server-only";
+import { createHash } from "node:crypto";
+import { getOwner } from "@/lib/auth/owner";
+import { unauthorizedResponse } from "@/lib/auth/verify";
+import { getAuthEnv } from "@/lib/env";
+import { StoreError, type StoreErrorCode } from "@/lib/store";
+import { InputError } from "@/lib/words/input";
+
+const MAX_BODY_BYTES = 16 * 1024;
+
+/** 요청이 잘못됐을 때 낸다. 메시지는 그대로 화면에 나온다. */
+class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "RequestError";
+  }
+}
+
+const STORE_STATUS: Record<StoreErrorCode, number> = {
+  not_found: 404,
+  corrupt_data: 409,
+  // 로그인한 사람이 아니라 이 서버가 시트에 접근하지 못한 것이라 403을 쓰지 않는다.
+  access_denied: 502,
+  not_initialized: 503,
+  unavailable: 503,
+  // 시트의 응답을 끝까지 받지 못했다. 저장됐을 수도 있다.
+  write_unknown: 504,
+};
+
+export function privateJson(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+/**
+ * 내용의 지문을 ETag로 붙이고, 브라우저가 가진 것과 같으면 본문 없이 304를 준다.
+ * updated_at으로 비교하지 않으므로 시트에서 직접 고친 내용도 바뀐 것으로 본다.
+ */
+export function jsonWithEtag(request: Request, body: unknown): Response {
+  const text = JSON.stringify(body);
+  const etag = `"${createHash("sha256").update(text).digest("base64url")}"`;
+  // no-cache는 저장하되 쓸 때마다 서버에 확인하라는 뜻이다.
+  const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
+  // 압축하는 서버가 앞에 W/를 붙일 수 있다.
+  const known = (request.headers.get("if-none-match") ?? "")
+    .split(",")
+    .map((each) => each.trim().replace(/^W\//, ""));
+  return known.includes(etag) || known.includes("*")
+    ? new Response(null, { status: 304, headers })
+    : new Response(text, { headers: { ...headers, "Content-Type": "application/json" } });
+}
+
+function errorResponse(error: unknown): Response {
+  if (error instanceof InputError) {
+    return privateJson({ error: error.message, code: "invalid_input", fields: error.fields }, 400);
+  }
+  if (error instanceof RequestError) {
+    return privateJson({ error: error.message, code: error.code }, error.status);
+  }
+  if (error instanceof StoreError) {
+    return privateJson({ error: error.message, code: error.code }, STORE_STATUS[error.code]);
+  }
+  // 예상하지 못한 오류에는 무엇이 들어 있을지 몰라 응답에도 로그에도 내용을 넣지 않는다.
+  console.error("API에서 예상하지 못한 오류가 났습니다.");
+  return privateJson({ error: "서버에서 문제가 생겼어요.", code: "internal" }, 500);
+}
+
+/** 모든 API는 이것으로 감싼다. proxy와 별개로 주인인지 다시 확인하고, 오류를 JSON으로 바꾼다. */
+export async function ownerOnly(run: () => Promise<Response>): Promise<Response> {
+  if (!(await getOwner())) return unauthorizedResponse();
+  try {
+    return await run();
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+async function readText(request: Request): Promise<string> {
+  // Content-Length가 없거나 틀릴 수 있어 읽으면서 센다.
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const reader = request.body?.getReader();
+  let size = 0;
+  let text = "";
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new RequestError(413, "too_large", "보낸 내용이 너무 커요.");
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+/** 쓰기 요청이 이 앱의 화면에서 왔는지 확인하고 JSON 객체를 읽는다. */
+export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
+  // 다른 사이트가 로그인 쿠키를 빌려 쓰지 못하게 한다. Origin이 없어도 거절한다.
+  if (request.headers.get("origin") !== new URL(getAuthEnv().NEXTAUTH_URL).origin) {
+    throw new RequestError(403, "bad_origin", "이 앱의 화면에서 보낸 요청이 아니에요.");
+  }
+  const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") {
+    throw new RequestError(415, "unsupported_media_type", "JSON으로만 보낼 수 있어요.");
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(await readText(request));
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
+    throw new RequestError(400, "invalid_json", "보낸 내용이 올바른 JSON이 아니에요.");
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new RequestError(400, "invalid_json", "JSON 객체 하나를 보내 주세요.");
+  }
+  return body as Record<string, unknown>;
+}
