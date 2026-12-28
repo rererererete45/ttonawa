@@ -12,7 +12,8 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:http": "vitest run --config vitest.http.config.mts"
+    "test:http": "vitest run --config vitest.http.config.mts",
+    "sheets:init": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sheets-init.mts"
   },
   "dependencies": {
     "next": "^16.5.3",
@@ -27,6 +28,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }
