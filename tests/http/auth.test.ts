@@ -87,7 +87,7 @@ function tamper(session: string): string {
 
 async function expectDenied(server: Server, headers: Record<string, string> = {}) {
   // 아직 만들지 않은 경로도 넣어, 새 경로가 기본으로 막히는지 본다.
-  for (const path of ["/", "/words", "/words/A-01-001?x=1", "/robots.txt", "/_next/image"]) {
+  for (const path of ["/", "/words", "/words/new", "/words/A-01-001?x=1", "/robots.txt", "/_next/image"]) {
     const page = await fetch(server.url + path, { redirect: "manual", headers });
     expect(page.status, path).toBe(307);
     expect(new URL(page.headers.get("location")!, server.url).href).toBe(
@@ -121,6 +121,18 @@ describe("설정이 모두 있을 때", () => {
     const api = await fetch(`${server.url}/api/words`, { headers });
     expect(api.status).toBe(503);
     expect(await api.json()).toMatchObject({ code: "not_initialized" });
+  });
+
+  test.each([
+    ["/words", "단어장"],
+    ["/words/new", "단어 추가"],
+    ["/words/A-01-001", "단어"],
+  ])("%s 화면이 열리고, 단어는 화면이 아니라 API로만 온다", async (path, title) => {
+    const page = await fetch(server.url + path, { headers: cookie(await sessionFor(OWNER)) });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain(`<title>${title} | 또나와</title>`);
+    expect(html).toContain("단어를 불러오는 중이에요");
   });
 
   test("쿠키가 없으면 막는다", () => expectDenied(server));

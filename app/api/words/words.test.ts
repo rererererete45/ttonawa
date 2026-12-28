@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TAB_COLUMNS, TAB_NAMES } from "@/lib/store/schema";
 import { SheetsClient, type Cell } from "@/lib/store/sheets/client";
 import { failure, FakeGoogle, timeout } from "@/lib/store/sheets/fake-google";
-import type { NewWord } from "@/lib/store/words";
-import type { Word } from "@/lib/words/rules";
+import type { NewWord, Word } from "@/lib/words/rules";
 import { PATCH } from "./[id]/route";
 import { GET, POST } from "./route";
 
@@ -116,7 +115,7 @@ describe("GET", () => {
     values().push(["", "", "", "", "", "새 단어"], ["bad"]);
     expect(await (await get()).json()).toMatchObject({
       words: [{ word_id: "A-01-001" }],
-      skipped: { missing_id: 1, rows: [{ row: 4 }] },
+      skipped: { missing_id: 1, rows: [{ row: 4, reason: "bad_id" }] },
     });
   });
 

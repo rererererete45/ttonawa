@@ -38,6 +38,9 @@ test("잘못된 행만 건너뛰고 행 번호를 알린다", () => {
   expect(words).toHaveLength(1);
   expect(missingId).toBe(1);
   expect(problems.map(({ row: at }) => at)).toEqual([5, 6, 7, 8]);
+  expect(problems.map(({ reason }) => reason)).toEqual([
+    "duplicate_id", "bad_id", "bad_cells", "bad_cells",
+  ]);
   expect(problems[3].problem).toContain("day, archived");
 });
 

@@ -1,6 +1,5 @@
 // API가 받은 단어 값을 검사한다. 받은 JSON을 믿지 않는다.
-import type { NewWord, WordChanges } from "@/lib/store/words";
-import type { Book } from "./rules";
+import type { Book, NewWord, WordChanges } from "./rules";
 
 /** 칸별 설명. 메시지에 받은 값을 넣지 않는다. */
 export class InputError extends Error {

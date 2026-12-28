@@ -1,17 +1,18 @@
 import "server-only";
-import { formatWordId, parseWordId, type Word } from "@/lib/words/rules";
+import {
+  formatWordId,
+  parseWordId,
+  type NewWord,
+  type SkippedRow,
+  type Word,
+  type WordChanges,
+} from "@/lib/words/rules";
 import { StoreError } from "./errors";
 import { TAB_COLUMNS } from "./schema";
 import type { Cell, ReadTarget, RowValues, SheetsClient } from "./sheets/client";
 import { toKstIso } from "./time";
 
 type Column = (typeof TAB_COLUMNS.words)[number];
-
-export interface RowProblem {
-  /** 시트의 행 번호 */
-  row: number;
-  problem: string;
-}
 
 export interface WordTable {
   /** 열 이름별 위치 (0부터) */
@@ -23,7 +24,7 @@ export interface WordTable {
   /** 내용은 있는데 word_id가 빈 행의 수 */
   missingId: number;
   /** 읽지 못하고 건너뛴 행 */
-  problems: RowProblem[];
+  problems: SkippedRow[];
 }
 
 function readColumns(header: readonly Cell[]): Map<Column, number> {
@@ -58,7 +59,7 @@ export function readWordTable(values: readonly Cell[][]): WordTable {
   const columns = readColumns(values[0] ?? []);
   const words: Word[] = [];
   const rowsById = new Map<string, number[]>();
-  const problems: RowProblem[] = [];
+  const problems: SkippedRow[] = [];
   let missingId = 0;
 
   values.slice(1).forEach((cells, index) => {
@@ -75,14 +76,14 @@ export function readWordTable(values: readonly Cell[][]): WordTable {
     const rows = rowsById.get(word_id);
     if (rows) {
       rows.push(row);
-      problems.push({ row, problem: `word_id가 ${rows[0]}행과 겹쳐요` });
+      problems.push({ row, reason: "duplicate_id", problem: `word_id가 ${rows[0]}행과 겹쳐요` });
       return;
     }
     rowsById.set(word_id, [row]);
 
     const key = parseWordId(word_id);
     if (!key) {
-      problems.push({ row, problem: "word_id는 A-01-001 형식이어야 해요" });
+      problems.push({ row, reason: "bad_id", problem: "word_id는 A-01-001 형식이어야 해요" });
       return;
     }
     const day = toInteger(cell("day"), key.day);
@@ -96,7 +97,11 @@ export function readWordTable(values: readonly Cell[][]): WordTable {
       ...(archived === null ? ["archived"] : []),
     ];
     if (wrong.length > 0) {
-      problems.push({ row, problem: `비었거나 word_id와 맞지 않는 칸이 있어요: ${wrong.join(", ")}` });
+      problems.push({
+        row,
+        reason: "bad_cells",
+        problem: `비었거나 word_id와 맞지 않는 칸이 있어요: ${wrong.join(", ")}`,
+      });
       return;
     }
     words.push({
@@ -136,9 +141,6 @@ export function toWordRow(
 
 /** 앱에서 추가한 단어는 모두 D책 Day 0이다 (명세서 5.3). */
 const OWN = { book: "D", day: 0 } as const;
-
-export type NewWord = Pick<Word, "word" | "pos" | "meaning" | "topic" | "memo">;
-export type WordChanges = Partial<NewWord & Pick<Word, "archived">>;
 
 /**
  * 단어를 가리키는 다른 탭의 word_id 열. 시트에서 단어 행을 지워도 기록은 남으므로

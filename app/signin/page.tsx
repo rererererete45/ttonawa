@@ -19,7 +19,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   const setupMessage = getAuthSetupMessage();
   if (setupMessage) {
     return (
-      <main>
+      <main className="cover">
         <h1>또나와</h1>
         <p role="alert">{setupMessage}</p>
       </main>
@@ -33,7 +33,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   if (await getOwner()) redirect(target);
 
   return (
-    <main>
+    <main className="cover">
       <h1>또나와</h1>
       {typeof error === "string" && <p role="alert">{errorMessage(error)}</p>}
       <SignInButton callbackUrl={target} />

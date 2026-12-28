@@ -1,0 +1,255 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  memo, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent,
+} from "react";
+import { flushSync } from "react-dom";
+import type { Word, WordsResponse } from "@/lib/words/rules";
+import {
+  BOOK_NAMES, BOOKS, countSkipped, filterWords, groupSkipped, listPos, NO_FILTER, placeOf,
+  visibleRange, type Filter, type Topics,
+} from "@/lib/words/view";
+import { LoadStatus } from "./load-status";
+import { useWords } from "./words-context";
+
+const count = new Intl.NumberFormat("ko-KR");
+
+export function WordList() {
+  const { data, topics, loading, refresh } = useWords();
+  const [filter, setFilter] = useState<Filter>(NO_FILTER);
+  // 글자를 치는 동안 목록 계산이 입력을 막지 않게 한다.
+  const applied = useDeferredValue(filter);
+  const words = data?.words;
+  const found = useMemo(() => filterWords(words ?? [], applied), [words, applied]);
+  const pos = useMemo(() => listPos(words ?? []), [words]);
+  const days = useMemo(() => [...topics].sort(([a], [b]) => a - b), [topics]);
+  const change = (part: Partial<Filter>) => setFilter((before) => ({ ...before, ...part }));
+  const filtered = applied.book || applied.day || applied.pos || applied.query.trim();
+
+  return (
+    <>
+      <header className="list-header">
+        <div className="title-row">
+          <h1>단어장</h1>
+          {data && (
+            <button type="button" disabled={loading} onClick={() => void refresh()}>
+              {loading ? "읽는 중…" : "새로 읽기"}
+            </button>
+          )}
+          <Link className="button primary" href="/words/new" prefetch={false}>
+            추가하기
+          </Link>
+        </div>
+        {data && (
+          <>
+            <input
+              type="search"
+              aria-label="단어나 뜻 검색"
+              placeholder="단어나 뜻 검색"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={filter.query}
+              onChange={(event) => change({ query: event.target.value })}
+            />
+            <fieldset className="books">
+              <legend className="hidden">책</legend>
+              {(["", ...BOOKS] as const).map((book) => (
+                <label key={book}>
+                  <input
+                    type="radio"
+                    name="book"
+                    className="hidden"
+                    checked={filter.book === book}
+                    onChange={() => change({ book })}
+                  />
+                  <span className="bubble" aria-hidden="true" />
+                  {book ? BOOK_NAMES[book] : "전체"}
+                </label>
+              ))}
+            </fieldset>
+            <div className="selects">
+              <select
+                aria-label="Day"
+                value={filter.day}
+                onChange={(event) => change({ day: Number(event.target.value) })}
+              >
+                <option value={0}>모든 Day</option>
+                {days.map(([day, topic]) => (
+                  <option key={day} value={day}>
+                    Day {day} {topic}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="품사"
+                value={filter.pos}
+                onChange={(event) => change({ pos: event.target.value })}
+              >
+                <option value="">모든 품사</option>
+                {pos.map((each) => (
+                  <option key={each}>{each}</option>
+                ))}
+              </select>
+            </div>
+            <div className="count-row">
+              <p role="status">{count.format(found.length)}개</p>
+              {filtered && (
+                <button type="button" className="plain" onClick={() => setFilter(NO_FILTER)}>
+                  조건 지우기
+                </button>
+              )}
+            </div>
+            <Skipped skipped={data.skipped} />
+          </>
+        )}
+      </header>
+      <LoadStatus />
+      {data &&
+        (found.length > 0 ? (
+          // 조건이 바뀌면 맨 위부터 다시 보여 준다.
+          <Rows key={JSON.stringify(applied)} words={found} topics={topics} />
+        ) : (
+          <p className="status">
+            {filtered ? "조건에 맞는 단어가 없어요." : "단어장이 비어 있어요. 단어를 추가해 보세요."}
+          </p>
+        ))}
+    </>
+  );
+}
+
+function Skipped({ skipped }: { skipped: WordsResponse["skipped"] }) {
+  const total = countSkipped(skipped);
+  if (total === 0) return null;
+  return (
+    <details className="skipped">
+      <summary>시트에서 빠진 행 {count.format(total)}개</summary>
+      <ul>
+        {groupSkipped(skipped).map(({ title, help, details }) => (
+          <li key={title}>
+            <strong>{title}</strong>
+            <p>{help}</p>
+            {details.slice(0, 5).map((detail) => (
+              <p key={detail}>{detail}</p>
+            ))}
+            {details.length > 5 && <p>외 {details.length - 5}개</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** 줄 높이. words.css의 .row와 같다. */
+const ROW_REM = 4.5;
+
+/** 보이는 줄만 그린다. 목록은 Tab 한 번으로 지나가고, 안에서는 화살표로 움직인다. */
+function Rows({ words, topics }: { words: readonly Word[]; topics: Topics }) {
+  const { id: opened } = useParams<{ id?: string }>();
+  const box = useRef<HTMLUListElement>(null);
+  const [size, setSize] = useState({ view: 0, row: ROW_REM * 16 });
+  const [firstRow, setFirstRow] = useState(0);
+  const [active, setActive] = useState(0);
+  const current = Math.min(active, words.length - 1);
+
+  useEffect(() => {
+    const element = box.current!;
+    const observer = new ResizeObserver(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setSize({ view: element.clientHeight, row: ROW_REM * rem });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const { start, end } = visibleRange(firstRow * size.row, size.view, size.row, words.length);
+  const shown = Array.from({ length: end - start }, (_, index) => start + index);
+  // 화살표로 고른 줄은 화면 밖으로 밀려나도 남겨야 키보드 위치를 잃지 않는다.
+  if (current < start) shown.unshift(current);
+  else if (current >= end) shown.push(current);
+
+  function move(event: KeyboardEvent) {
+    const page = Math.max(1, Math.floor(size.view / size.row) - 1);
+    const target = {
+      ArrowDown: current + 1,
+      ArrowUp: current - 1,
+      PageDown: current + page,
+      PageUp: current - page,
+      Home: 0,
+      End: words.length - 1,
+    }[event.key];
+    if (target === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const next = Math.max(0, Math.min(words.length - 1, target));
+    const element = box.current!;
+    const top = next * size.row;
+    if (top < element.scrollTop) element.scrollTop = top;
+    else if (top + size.row > element.scrollTop + size.view) {
+      element.scrollTop = top + size.row - size.view;
+    }
+    flushSync(() => {
+      setActive(next);
+      setFirstRow(Math.floor(element.scrollTop / size.row));
+    });
+    element.querySelector<HTMLElement>(`[data-index="${next}"]`)?.focus({ preventScroll: true });
+  }
+
+  return (
+    <ul
+      ref={box}
+      className="rows"
+      onScroll={(event) => setFirstRow(Math.floor(event.currentTarget.scrollTop / size.row))}
+      onKeyDown={move}
+    >
+      <li className="spacer" aria-hidden="true" style={{ height: words.length * size.row }} />
+      {shown.map((index) => (
+        <Row
+          key={words[index].word_id}
+          word={words[index]}
+          place={placeOf(words[index], topics)}
+          index={index}
+          total={words.length}
+          top={index * size.row}
+          focusable={index === current}
+          opened={words[index].word_id === opened}
+          onFocus={setActive}
+        />
+      ))}
+    </ul>
+  );
+}
+
+const Row = memo(function Row({
+  word, place, index, total, top, focusable, opened, onFocus,
+}: {
+  word: Word;
+  place: string;
+  index: number;
+  total: number;
+  top: number;
+  focusable: boolean;
+  opened: boolean;
+  onFocus: (index: number) => void;
+}) {
+  return (
+    <li className="row" style={{ top }} aria-setsize={total} aria-posinset={index + 1}>
+      <Link
+        href={`/words/${word.word_id}`}
+        prefetch={false}
+        data-index={index}
+        tabIndex={focusable ? 0 : -1}
+        aria-current={opened ? "true" : undefined}
+        onFocus={() => onFocus(index)}
+      >
+        <span className="row-word" lang="en">
+          {word.word}
+        </span>
+        <span className="row-pos">{word.archived ? "보관함" : word.pos}</span>
+        <span className="row-meaning">{word.meaning}</span>
+        <span className="row-place">{place}</span>
+      </Link>
+    </li>
+  );
+});

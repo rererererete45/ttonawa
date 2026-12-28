@@ -17,6 +17,28 @@ export interface Word {
   updated_at: string;
 }
 
+/** 시트에 있지만 읽지 못해 뺀 행 */
+export interface SkippedRow {
+  /** 시트의 행 번호 */
+  row: number;
+  reason: "duplicate_id" | "bad_id" | "bad_cells";
+  problem: string;
+}
+
+/** GET /api/words의 응답 */
+export interface WordsResponse {
+  words: Word[];
+  skipped: {
+    /** word_id가 빈 행의 수 */
+    missing_id: number;
+    rows: SkippedRow[];
+  };
+}
+
+/** 앱에서 정하거나 고칠 수 있는 열 */
+export type NewWord = Pick<Word, "word" | "pos" | "meaning" | "topic" | "memo">;
+export type WordChanges = Partial<NewWord & Pick<Word, "archived">>;
+
 export type WordKey = Pick<Word, "book" | "day" | "no">;
 
 /** 예: A책 Day 1의 1번은 `A-01-001` */
