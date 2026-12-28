@@ -10,7 +10,10 @@ export default async function HomePage() {
       <main className="cover">
         <h1>또나와</h1>
         <p>틀린 단어는 또 나온다.</p>
-        <Link className="button primary" href="/words">
+        <Link className="button primary" href="/quiz">
+          시험 보기
+        </Link>
+        <Link className="button" href="/words">
           단어장 열기
         </Link>
         <SignOutButton />
