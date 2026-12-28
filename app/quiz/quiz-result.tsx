@@ -44,7 +44,7 @@ export function QuizResult({
       {missed.length > 0 && (
         <section aria-labelledby="missed-title">
           <h2 id="missed-title">틀린 단어 {missed.length}개</h2>
-          <ul>
+          <ul className="word-rows">
             {missed.map(({ word, count }) => (
               <li key={word.word_id}>
                 <b lang="en">{word.word}</b>

@@ -10,7 +10,7 @@ import type { Word } from "@/lib/words/rules";
 import { saveSetup } from "./device";
 import { QuizResult } from "./quiz-result";
 import { QuizRound } from "./quiz-round";
-import { QuizSetup } from "./quiz-setup";
+import { QuizSetup, type QuizScope } from "./quiz-setup";
 
 const newRun = (scope: Run["scope"]): Run => ({
   session_id: crypto.randomUUID(),
@@ -18,12 +18,13 @@ const newRun = (scope: Run["scope"]): Run => ({
   device: deviceOf(navigator.userAgent),
 });
 
-export function QuizScreen() {
+export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   const { data, topics } = useWords();
   const { recorder } = useRecords();
   /** 시작할 때의 단어로 끝까지 푼다. 그사이 목록이 새로 와도 문제가 바뀌지 않는다. */
   const [session, setSession] = useState<Session | null>(null);
   const [run, setRun] = useState<Run | null>(null);
+  const [scope, setScope] = useState(initialScope);
 
   const solving = session !== null && session.phase !== "done";
   useEffect(() => {
@@ -67,10 +68,12 @@ export function QuizScreen() {
         <QuizSetup
           words={data.words}
           topics={topics}
+          scope={scope}
+          onScope={setScope}
           onStart={(setup, chosen: readonly Word[]) => {
             saveSetup(setup);
             const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-            setRun(newRun("range"));
+            setRun(newRun(scope));
             setSession(startSession(data.words, chosen, setup.count, seed));
           }}
         />

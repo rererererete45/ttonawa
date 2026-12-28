@@ -4,7 +4,9 @@ import { QuizScreen } from "./quiz-screen";
 
 export const metadata: Metadata = { title: "시험 | 또나와" };
 
-export default async function QuizPage() {
+/** `/quiz?scope=wrong`으로 열면 오답노트가 골라져 있다. */
+export default async function QuizPage({ searchParams }: PageProps<"/quiz">) {
   await requireOwner();
-  return <QuizScreen />;
+  const scope = (await searchParams).scope === "wrong" ? "wrong" : "range";
+  return <QuizScreen key={scope} initialScope={scope} />;
 }

@@ -15,6 +15,9 @@ export default async function HomePage() {
         <Link className="button primary" href="/quiz">
           시험 보기
         </Link>
+        <Link className="button" href="/quiz?scope=wrong">
+          오답노트 풀기
+        </Link>
         <Link className="button" href="/words">
           단어장 열기
         </Link>

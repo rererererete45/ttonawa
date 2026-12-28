@@ -25,7 +25,7 @@
 .setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 .picks {
@@ -95,6 +95,41 @@
 
 .start {
   min-height: 3.5rem;
+}
+
+/* 오답노트 */
+.wrong-note {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.wrong-note summary {
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wrong-note small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}
+
+.empty-note {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem;
+  background: var(--surface);
+}
+
+.empty-note h2 {
+  font-size: 1.125rem;
+}
+
+.empty-note p {
+  color: var(--text-muted);
 }
 
 /* 풀이. 문제는 위에, 답은 엄지가 닿는 아래에 둔다 (명세서 10.1). */
@@ -334,11 +369,13 @@
   font-size: 1.125rem;
 }
 
-.result ul {
+.word-rows {
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.result li {
+.word-rows li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0.75rem;
@@ -346,15 +383,15 @@
   border-bottom: 1px solid var(--hair);
 }
 
-.result li b {
+.word-rows b {
   font-size: 1.125rem;
 }
 
-.result li span {
+.word-rows span {
   grid-row: 2;
 }
 
-.result li em {
+.word-rows em {
   color: var(--wrong);
   font-size: 0.9375rem;
   font-style: normal;
