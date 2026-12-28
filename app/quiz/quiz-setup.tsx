@@ -5,7 +5,6 @@ import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOK_NAMES, BOOKS, type Topics } from "@/lib/words/view";
 import { canVibrate, readSetupText, setVibration, vibrationOn } from "./device";
-import { NotSaved } from "./not-saved";
 
 const number = new Intl.NumberFormat("ko-KR");
 
@@ -60,7 +59,6 @@ export function QuizSetup({
         if (questions > 0) onStart(setup, chosen);
       }}
     >
-      <NotSaved />
       <fieldset className="picks">
         <legend>책</legend>
         {available.map((book) => (

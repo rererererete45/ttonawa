@@ -41,6 +41,8 @@ export class FakeGoogle {
   tabs = new Map<string, FakeTab>();
   readonly requests: { kind: RequestKind; url: URL; init: RequestInit }[] = [];
   readonly sleeps: number[] = [];
+  /** 시트의 마지막 행. 실제 새 탭과 같다. */
+  maxRows = 1000;
   private time = Date.parse("2026-12-28T00:00:00Z");
   private readonly interceptors: [RequestKind, Interceptor][] = [];
 
@@ -117,6 +119,10 @@ export class FakeGoogle {
       return Response.json({ error: { message: `Unable to parse range: ${ranges}` } }, { status: 400 });
     }
     if (url.pathname.endsWith("/values:batchGet")) {
+      const outside = ranges.some((range) => Number(/!(\d+):\d+$/.exec(range)?.[1] ?? 1) > this.maxRows);
+      if (outside) {
+        return Response.json({ error: { message: `Range exceeds grid limits. ${LEAK}` } }, { status: 400 });
+      }
       return Response.json({
         valueRanges: found.map((tab, index) => ({
           values: selectRange(tab!.values, ranges[index]),
@@ -173,7 +179,12 @@ export class FakeGoogle {
 }
 
 function selectRange(values: Cell[][], range: string): Cell[][] {
-  if (range.endsWith("!1:1")) return values.slice(0, 1);
+  const [, from, to] = /!(\d+):(\d+)$/.exec(range) ?? [];
+  if (from) {
+    const rows = values.slice(Number(from) - 1, Number(to));
+    // 실제 서버는 끝의 빈 행을 뺀다.
+    return rows.slice(0, rows.findLastIndex((cells) => cells.some((cell) => cell !== "")) + 1);
+  }
   const letter = /!([A-Z]):\1$/.exec(range)?.[1];
   if (!letter) return values;
   return values.map((cells) => [cells[letter.charCodeAt(0) - 65] ?? ""]);

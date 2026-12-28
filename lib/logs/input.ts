@@ -1,0 +1,69 @@
+// API가 받은 기록을 검사한다. 받은 JSON을 믿지 않는다.
+import { gradeOf } from "@/lib/quiz/session";
+import { InputError } from "@/lib/words/input";
+import { parseWordId } from "@/lib/words/rules";
+import {
+  DEVICES, MAX_ANSWER, MAX_ENTRIES, MAX_RESPONSE_MS, MAX_WORD, parseAnsweredAt, type LogEntry,
+} from "./rules";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** 지금 앱이 만드는 것만 받는다. 카드와 예문 빈칸은 화면이 생길 때 더한다. */
+const Q_TYPES = ["en2ko", "ko2en", "type"] as const;
+const SCOPES = ["range", "wrong"] as const;
+
+const isOneOf = <T>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === "string" && [...value].length <= max && value.isWellFormed() && !/\p{Cc}/u.test(value);
+const isInteger = (value: unknown, min: number, max: number): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
+
+/** 잘못된 칸이 하나라도 있으면 null. 등급은 시도와 정답 여부에 맞아야 한다 (명세서 6.1). */
+function readEntry(value: unknown): LogEntry | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { log_id, session_id, answered_at, word_id, word, q_type, scope, attempt, correct } =
+    value as Record<string, unknown>;
+  const { user_answer, response_ms, grade, device, example_id } = value as Record<string, unknown>;
+  const valid =
+    isText(log_id, 36) && UUID.test(log_id) &&
+    isText(session_id, 36) && UUID.test(session_id) &&
+    typeof answered_at === "string" && parseAnsweredAt(answered_at) !== null &&
+    typeof word_id === "string" && parseWordId(word_id) !== null &&
+    isText(word, MAX_WORD) && word !== "" &&
+    isOneOf(Q_TYPES, q_type) && isOneOf(SCOPES, scope) &&
+    isInteger(attempt, 1, 10_000) &&
+    typeof correct === "boolean" &&
+    isText(user_answer, MAX_ANSWER) &&
+    isInteger(response_ms, 0, MAX_RESPONSE_MS) &&
+    grade === (attempt === 1 ? gradeOf(q_type, correct, response_ms) : null) &&
+    isOneOf(DEVICES, device) &&
+    example_id === "";
+  // 모르는 열은 버리고 아는 열만 옮긴다.
+  return valid
+    ? {
+        log_id, session_id, answered_at, word_id, word, q_type, scope, attempt, correct,
+        user_answer, response_ms, grade: grade as number | null, device, example_id,
+      }
+    : null;
+}
+
+/**
+ * 잘못된 기록 하나 때문에 나머지가 막히지 않게 따로 가려낸다.
+ * 한 요청에 같은 log_id가 두 번 있으면 앞의 것만 쓴다.
+ */
+export function readEntries(value: unknown): { entries: LogEntry[]; rejected: string[] } {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ENTRIES) {
+    throw new InputError({ entries: `기록을 1개부터 ${MAX_ENTRIES}개까지 보내 주세요.` });
+  }
+  const entries = new Map<string, LogEntry>();
+  const rejected: string[] = [];
+  for (const each of value as unknown[]) {
+    const entry = readEntry(each);
+    if (entry) {
+      if (!entries.has(entry.log_id)) entries.set(entry.log_id, entry);
+      continue;
+    }
+    const id = (each as { log_id?: unknown } | null)?.log_id;
+    if (typeof id === "string" && id.length <= 100) rejected.push(id);
+  }
+  return { entries: [...entries.values()], rejected };
+}

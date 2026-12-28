@@ -139,6 +139,8 @@ function putBack(queue: readonly Item[], item: Item, asked: number, random: Rand
 function record(session: Session, correct: boolean, userAnswer: string, responseMs: number): Session {
   const { word, type } = session.question!;
   const attempt = attemptsOf(session, word.word_id) + 1;
+  // 등급은 기록에 적힌 시간으로 매긴다. 기록만 보고 다시 계산해도 같아야 한다.
+  const response_ms = Math.round(responseMs);
   const answers = [
     ...session.answers,
     {
@@ -147,8 +149,8 @@ function record(session: Session, correct: boolean, userAnswer: string, response
       attempt,
       correct,
       user_answer: userAnswer,
-      response_ms: Math.round(responseMs),
-      grade: attempt === 1 ? gradeOf(type, correct, responseMs) : null,
+      response_ms,
+      grade: attempt === 1 ? gradeOf(type, correct, response_ms) : null,
     },
   ];
   if (correct) return { ...session, answers, phase: "right", notice: null };

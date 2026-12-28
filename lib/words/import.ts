@@ -1,7 +1,7 @@
 import "server-only";
 import { StoreError } from "@/lib/store/errors";
 import type { SheetsClient } from "@/lib/store/sheets/client";
-import { toKstIso } from "@/lib/store/time";
+import { toKstIso } from "@/lib/time";
 import { loadWordTable, toWordRow, type WordTable } from "@/lib/store/words";
 import { SOURCE_BOOKS, type SourceWord } from "./source";
 

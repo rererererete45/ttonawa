@@ -20,8 +20,18 @@ export type Cell = string | number | boolean;
 /** null인 칸은 건드리지 않는다. 빈 문자열은 칸을 비운다. */
 export type RowValues = (Cell | null)[];
 
-/** 읽을 곳. 탭 전체거나, 탭의 열 하나(0부터) */
-export type ReadTarget = string | { tab: string; column: number };
+/** 읽을 곳. 탭 전체거나, 탭의 열 하나(0부터)거나, 탭의 행 범위(1부터, 끝도 포함) */
+export type ReadTarget =
+  | string
+  | { tab: string; column: number }
+  | { tab: string; from: number; to: number };
+
+/** 읽으려는 첫 행이 시트의 마지막 행보다 아래다. 읽던 자리의 행이 지워졌을 때 생긴다. */
+export class OutOfGridError extends StoreError {
+  constructor() {
+    super("unavailable", "시트에 없는 행을 읽으려고 했습니다.");
+  }
+}
 
 export interface RowUpdate {
   /** 1부터 세는 행 번호 */
@@ -236,6 +246,8 @@ export class SheetsClient {
     for (const target of targets) {
       if (typeof target === "string") {
         query.append("ranges", quoteTab(target) + (headerOnly ? "!1:1" : ""));
+      } else if ("from" in target) {
+        query.append("ranges", `${quoteTab(target.tab)}!${target.from}:${target.to}`);
       } else {
         const letter = columnLetter(target.column);
         query.append("ranges", `${quoteTab(target.tab)}!${letter}:${letter}`);
@@ -410,6 +422,9 @@ export class SheetsClient {
         "not_initialized",
         `시트가 초기화되지 않았습니다. 탭이 없습니다: ${names}`,
       );
+    }
+    if (status === 400 && typeof reason === "string" && reason.includes("exceeds grid limits")) {
+      return new OutOfGridError();
     }
     return new StoreError(
       "unavailable",

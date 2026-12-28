@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { RecordStatus } from "@/app/records";
 import { countFirstTry, missedWords, type Session } from "@/lib/quiz/session";
-import { NotSaved } from "./not-saved";
 
 export function QuizResult({
   session, onRetry, onNew,
@@ -40,7 +40,7 @@ export function QuizResult({
           범위 다시 고르기
         </button>
       </div>
-      <NotSaved />
+      <RecordStatus />
       {missed.length > 0 && (
         <section aria-labelledby="missed-title">
           <h2 id="missed-title">틀린 단어 {missed.length}개</h2>

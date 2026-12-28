@@ -309,6 +309,7 @@ textarea {
   border-radius: 0.75rem;
   background: var(--surface);
   color: var(--text);
+  text-align: left;
 }
 
 .leave::backdrop {
@@ -340,4 +341,54 @@ textarea {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* 못 올린 기록 */
+.records {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 1.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
+  text-align: left;
+}
+
+.records p {
+  margin: 0;
+  color: inherit;
+}
+
+/* 알릴 것이 없으면 자리를 차지하지 않게 글 한 줄로 둔다. */
+.records[data-calm="true"] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.records[data-calm="true"] b {
+  font-weight: 400;
+}
+
+.leave .records {
+  margin-block: 0.75rem;
+}
+
+.records .records-alert {
+  flex-basis: 100%;
+  color: var(--wrong);
+  font-weight: 600;
+}
+
+.cover > .records {
+  max-width: 22rem;
+  min-height: 0;
+}
+
+.cover > .records:empty {
+  display: none;
 }

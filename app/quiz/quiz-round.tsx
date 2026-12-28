@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
+import { RecordStatus } from "@/app/records";
 import {
-  choose, giveUp, goOn, submitTyped, type Question, type Session,
+  choose, giveUp, goOn, submitTyped, type Answer, type Question, type Session,
 } from "@/lib/quiz/session";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
+import type { Word } from "@/lib/words/rules";
 import { vibrateWrong } from "./device";
-import { LOSE_ANSWERS } from "./not-saved";
 import { WaitingLine } from "./waiting-line";
 
 /** 정답이면 이만큼 뒤에 넘어간다 (명세서 5.1). */
@@ -20,13 +21,20 @@ const NOTICES = {
   other_word: (typed: string) => `${typed}: 뜻은 맞지만 다른 단어예요. 다시 적어 주세요.`,
   not_english: () => "영어로 적어 주세요. 한글 입력 상태인지 확인해 주세요.",
 };
-const LEAVE = { title: "시험을 끝낼까요?", text: LOSE_ANSWERS, stay: "계속 풀기", go: "끝내기" };
+const LEAVE = {
+  title: "시험을 끝낼까요?",
+  text: "지금까지 푼 답은 기록에 남아요. 남은 문제는 이어서 풀 수 없어요.",
+  stay: "계속 풀기",
+  go: "끝내기",
+};
 
 export function QuizRound({
-  session, onChange, onQuit,
+  session, onChange, onAnswer, onQuit,
 }: {
   session: Session;
   onChange: (session: Session) => void;
+  /** 답 하나가 정해질 때마다 한 번 */
+  onAnswer: (answer: Answer, word: Word) => void;
   onQuit: () => void;
 }) {
   const { phase, notice } = session;
@@ -44,12 +52,15 @@ export function QuizRound({
       if (after === before) return;
       latest.current = after;
       if (after.phase !== before.phase) changedAt.current = performance.now();
+      if (after.answers.length > before.answers.length) {
+        onAnswer(after.answers.at(-1)!, before.question!.word);
+      }
       if (after.phase === "wrong") vibrateWrong();
       // 다시 입력받을 때는 시간도 다시 잰다.
       if (after.notice !== before.notice) watch.restart();
       onChange(after);
     },
-    [onChange, watch],
+    [onChange, onAnswer, watch],
   );
   /** 사람이 누른 것 */
   const press = useCallback(
@@ -104,6 +115,7 @@ export function QuizRound({
         <button type="button" onClick={() => leave(onQuit)}>
           끝내기
         </button>
+        <RecordStatus brief />
       </header>
       <QuestionText key={`question-${question.number}`} question={question} />
       <div className="answer">
