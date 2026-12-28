@@ -94,7 +94,7 @@ async function expectDenied(server: Server, headers: Record<string, string> = {}
       `${server.url}/signin?callbackUrl=${encodeURIComponent(path)}`,
     );
   }
-  for (const path of ["/api", "/api/words", "/api/logs?after=1", "/api/cron/examples", "/api/authx"]) {
+  for (const path of ["/api", "/api/words", "/api/words/D-00-001", "/api/logs?after=1", "/api/cron/examples", "/api/authx"]) {
     for (const method of ["GET", "POST", "PATCH", "PUT", "DELETE"]) {
       const api = await fetch(server.url + path, { method, redirect: "manual", headers });
       expect(api.status, `${method} ${path}`).toBe(401);
@@ -117,8 +117,10 @@ describe("설정이 모두 있을 때", () => {
     expect(page.status).toBe(200);
     expect(page.headers.get("cache-control")).toContain("no-store");
     expect(await page.text()).toContain("로그아웃");
-    // 단어 API는 아직 없다. 401이 아니라 404면 문은 통과한 것이다.
-    expect((await fetch(`${server.url}/api/words`, { headers })).status).toBe(404);
+    // 시트 설정을 비워 두었으므로 문을 통과한 요청은 시트 앞에서 503으로 끝난다.
+    const api = await fetch(`${server.url}/api/words`, { headers });
+    expect(api.status).toBe(503);
+    expect(await api.json()).toMatchObject({ code: "not_initialized" });
   });
 
   test("쿠키가 없으면 막는다", () => expectDenied(server));

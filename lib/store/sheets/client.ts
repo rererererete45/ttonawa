@@ -20,6 +20,9 @@ export type Cell = string | number | boolean;
 /** null인 칸은 건드리지 않는다. 빈 문자열은 칸을 비운다. */
 export type RowValues = (Cell | null)[];
 
+/** 읽을 곳. 탭 전체거나, 탭의 열 하나(0부터) */
+export type ReadTarget = string | { tab: string; column: number };
+
 export interface RowUpdate {
   /** 1부터 세는 행 번호 */
   row: number;
@@ -216,11 +219,11 @@ export class SheetsClient {
   }
 
   /**
-   * 탭 여러 개를 요청 한 번으로 읽는다. 첫 행부터, 넘긴 순서대로 돌려준다.
+   * 여러 곳을 요청 한 번으로 읽는다. 첫 행부터, 넘긴 순서대로 돌려준다.
    * headerOnly면 첫 행만 읽는다.
    */
   async batchGet(
-    tabs: readonly string[],
+    targets: readonly ReadTarget[],
     budget = this.newBudget(),
     { headerOnly = false } = {},
   ): Promise<Cell[][][]> {
@@ -230,18 +233,26 @@ export class SheetsClient {
       // 시트에서 직접 친 날짜가 46000 같은 숫자로 읽히지 않게 한다.
       dateTimeRenderOption: "FORMATTED_STRING",
     });
-    for (const tab of tabs) {
-      query.append("ranges", quoteTab(tab) + (headerOnly ? "!1:1" : ""));
+    for (const target of targets) {
+      if (typeof target === "string") {
+        query.append("ranges", quoteTab(target) + (headerOnly ? "!1:1" : ""));
+      } else {
+        const letter = columnLetter(target.column);
+        query.append("ranges", `${quoteTab(target.tab)}!${letter}:${letter}`);
+      }
     }
 
     const { status, body } = await budget.retry(() =>
       this.call(budget, "GET", `/values:batchGet?${query}`),
     );
-    if (status !== 200) throw this.failure(status, body, tabs);
+    if (status !== 200) {
+      const tabs = targets.map((each) => (typeof each === "string" ? each : each.tab));
+      throw this.failure(status, body, tabs);
+    }
 
     const ranges = (body as { valueRanges?: { values?: Cell[][] }[] })
       .valueRanges;
-    if (ranges?.length !== tabs.length) {
+    if (ranges?.length !== targets.length) {
       throw new StoreError("unavailable", "Google 시트의 응답이 올바르지 않습니다.");
     }
     return ranges.map((range) => range.values ?? []);

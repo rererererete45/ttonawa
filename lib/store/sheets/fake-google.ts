@@ -119,7 +119,7 @@ export class FakeGoogle {
     if (url.pathname.endsWith("/values:batchGet")) {
       return Response.json({
         valueRanges: found.map((tab, index) => ({
-          values: ranges[index].endsWith("!1:1") ? tab!.values.slice(0, 1) : tab!.values,
+          values: selectRange(tab!.values, ranges[index]),
         })),
       });
     }
@@ -170,6 +170,13 @@ export class FakeGoogle {
     this.tabs = next;
     return Response.json({});
   }
+}
+
+function selectRange(values: Cell[][], range: string): Cell[][] {
+  if (range.endsWith("!1:1")) return values.slice(0, 1);
+  const letter = /!([A-Z]):\1$/.exec(range)?.[1];
+  if (!letter) return values;
+  return values.map((cells) => [cells[letter.charCodeAt(0) - 65] ?? ""]);
 }
 
 export function failure(status: number, headers?: Record<string, string>): Interceptor {

@@ -1,6 +1,8 @@
 export type StoreErrorCode =
   /** 설정이 비었거나 탭이 아직 없음 */
   | "not_initialized"
+  /** 해당 ID가 없음 */
+  | "not_found"
   /** 시트의 모양이 명세서와 다름. 직접 고쳐야 한다 */
   | "corrupt_data"
   /** 인증이나 권한 문제 */
