@@ -1,4 +1,26 @@
-.env.local
+# 비밀값
+.env
+.env.*
+!.env.example
+*service-account*.json
+*service_account*.json
+# Google Cloud가 내려 주는 서비스 계정 키의 기본 이름 (프로젝트-키ID 앞 12자리.json)
+*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json
+*.pem
+
+# 단어 원본
 data/
+
+# 패키지와 빌드 결과물
 node_modules/
 .next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# 기타
+.DS_Store
