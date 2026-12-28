@@ -13,7 +13,8 @@
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:http": "vitest run --config vitest.http.config.mts",
-    "sheets:init": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sheets-init.mts"
+    "sheets:init": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sheets-init.mts",
+    "words:import": "node --env-file=.env.local --conditions=react-server --import tsx scripts/words-import.mts"
   },
   "dependencies": {
     "next": "^16.5.3",
