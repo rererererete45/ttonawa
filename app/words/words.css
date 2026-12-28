@@ -352,6 +352,38 @@
   min-height: 3.5rem;
 }
 
+/* 나가기 확인 */
+.leave {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.leave::backdrop {
+  background: rgb(18 22 31 / 0.55);
+}
+
+.leave h2 {
+  font-size: 1.25rem;
+}
+
+.leave p {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--text-muted);
+}
+
+.leave .actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.leave .actions > * {
+  flex: none;
+}
+
 /* 넓은 화면: 목록과 상세를 나란히 */
 @media (min-width: 1024px) {
   .words {

@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SaveResult } from "@/lib/words/client";
 import { InputError } from "@/lib/words/input";
 import type { NewWord, Word } from "@/lib/words/rules";
+import { useLeaveGuard } from "./leave-guard";
 import { SignInLink } from "./load-status";
 
 export type FormValues = NewWord & Pick<Word, "archived">;
 /** 저장 여부를 모를 때 목록을 새로 읽어 확인한 결과 */
 export type CheckResult = "saved" | "not_saved" | "signed_out" | "failed";
 
-type Phase = "idle" | "saving" | "unknown" | "checking";
+type Phase = "idle" | "saving" | "unknown" | "checking" | "saved";
 
 const TEXT_FIELDS = [
   { name: "word", label: "영어 단어", lang: "en" },
@@ -21,13 +22,14 @@ const TEXT_FIELDS = [
 ] as const;
 
 export function WordForm({
-  initial, showTopic, showArchived, submitLabel, cancel, onSave, onCheck,
+  initial, showTopic, showArchived, submitLabel, onCancel, onSave, onCheck,
 }: {
   initial: FormValues;
   showTopic: boolean;
   showArchived: boolean;
   submitLabel: string;
-  cancel: ReactNode;
+  /** 저장하지 않은 내용이 있으면 확인을 받은 뒤에 부른다. */
+  onCancel: () => void;
   /** 값이 틀리면 InputError를 던진다. 저장되면 부르는 쪽이 이 화면을 닫는다. */
   onSave: (values: FormValues) => Promise<SaveResult>;
   onCheck: (values: FormValues) => Promise<CheckResult>;
@@ -37,6 +39,10 @@ export function WordForm({
   const [phase, setPhase] = useState<Phase>("idle");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ text: string; signIn?: boolean } | null>(null);
+  const dirty =
+    phase !== "saved" &&
+    (Object.keys(initial) as (keyof FormValues)[]).some((name) => values[name] !== initial[name]);
+  const { dialog, leave } = useLeaveGuard(dirty);
   // 화면이 다시 그려지기 전에 두 번 눌러도 한 번만 보낸다.
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
@@ -73,7 +79,7 @@ export function WordForm({
         if (!(error instanceof InputError)) throw error;
         result = { kind: "invalid", fields: error.fields };
       }
-      if (result.kind === "saved") return;
+      if (result.kind === "saved") return setPhase("saved");
       setPhase(result.kind === "unknown" ? "unknown" : "idle");
       if (result.kind === "invalid") {
         setErrors(result.fields);
@@ -96,7 +102,7 @@ export function WordForm({
   const check = () =>
     void run("checking", async () => {
       const result = await onCheck(values);
-      if (result === "saved") return;
+      if (result === "saved") return setPhase("saved");
       setPhase(result === "not_saved" ? "idle" : "unknown");
       setMessage(
         result === "not_saved"
@@ -108,76 +114,81 @@ export function WordForm({
     });
 
   return (
-    <form ref={form} className="word-form" onSubmit={submit} noValidate>
-      <fieldset disabled={phase !== "idle"}>
-        {TEXT_FIELDS.filter(({ name }) => name !== "topic" || showTopic).map((field) => {
-          const { name, label } = field;
-          const error = errors[name];
-          const hint = "hint" in field ? field.hint : undefined;
-          const props = {
-            id: `${id}-${name}`,
-            value: values[name],
-            "aria-invalid": error ? true : undefined,
-            "aria-describedby": error || hint ? `${id}-${name}-note` : undefined,
-            onChange: (event: { target: { value: string } }) =>
-              setValues((before) => ({ ...before, [name]: event.target.value })),
-          };
-          return (
-            <div key={name} className="field">
-              <label htmlFor={props.id}>{label}</label>
-              {name === "memo" ? (
-                <textarea rows={3} {...props} />
-              ) : (
-                <input
-                  type="text"
-                  autoComplete="off"
-                  {...("lang" in field && {
-                    lang: field.lang,
-                    autoCapitalize: "none",
-                    spellCheck: false,
-                  })}
-                  {...props}
-                />
-              )}
-              {(error || hint) && (
-                <p id={`${id}-${name}-note`} className={error ? "field-error" : "hint"}>
-                  {error ?? hint}
-                </p>
-              )}
-            </div>
-          );
-        })}
-        {showArchived && (
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={values.archived}
-              onChange={(event) =>
-                setValues((before) => ({ ...before, archived: event.target.checked }))
-              }
-            />
-            보관하기 (시험에 내지 않아요)
-          </label>
+    <>
+      <form ref={form} className="word-form" onSubmit={submit} noValidate>
+        <fieldset disabled={phase !== "idle"}>
+          {TEXT_FIELDS.filter(({ name }) => name !== "topic" || showTopic).map((field) => {
+            const { name, label } = field;
+            const error = errors[name];
+            const hint = "hint" in field ? field.hint : undefined;
+            const props = {
+              id: `${id}-${name}`,
+              value: values[name],
+              "aria-invalid": error ? true : undefined,
+              "aria-describedby": error || hint ? `${id}-${name}-note` : undefined,
+              onChange: (event: { target: { value: string } }) =>
+                setValues((before) => ({ ...before, [name]: event.target.value })),
+            };
+            return (
+              <div key={name} className="field">
+                <label htmlFor={props.id}>{label}</label>
+                {name === "memo" ? (
+                  <textarea rows={3} {...props} />
+                ) : (
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    {...("lang" in field && {
+                      lang: field.lang,
+                      autoCapitalize: "none",
+                      spellCheck: false,
+                    })}
+                    {...props}
+                  />
+                )}
+                {(error || hint) && (
+                  <p id={`${id}-${name}-note`} className={error ? "field-error" : "hint"}>
+                    {error ?? hint}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          {showArchived && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={values.archived}
+                onChange={(event) =>
+                  setValues((before) => ({ ...before, archived: event.target.checked }))
+                }
+              />
+              보관하기 (시험에 내지 않아요)
+            </label>
+          )}
+        </fieldset>
+        {message && (
+          <div ref={alert} className="status problem" role="alert" tabIndex={-1}>
+            <p>{message.text}</p>
+            {message.signIn && <SignInLink newTab />}
+          </div>
         )}
-      </fieldset>
-      {message && (
-        <div ref={alert} className="status problem" role="alert" tabIndex={-1}>
-          <p>{message.text}</p>
-          {message.signIn && <SignInLink newTab />}
+        <div className="actions">
+          {phase === "unknown" || phase === "checking" ? (
+            <button type="button" className="primary" disabled={phase === "checking"} onClick={check}>
+              {phase === "checking" ? "확인하는 중…" : "목록 새로 읽기"}
+            </button>
+          ) : (
+            <button type="submit" className="primary" disabled={phase !== "idle"}>
+              {phase === "idle" ? submitLabel : "저장하는 중…"}
+            </button>
+          )}
+          <button type="button" onClick={() => leave(onCancel)}>
+            취소
+          </button>
         </div>
-      )}
-      <div className="actions">
-        {phase === "unknown" || phase === "checking" ? (
-          <button type="button" className="primary" disabled={phase === "checking"} onClick={check}>
-            {phase === "checking" ? "확인하는 중…" : "목록 새로 읽기"}
-          </button>
-        ) : (
-          <button type="submit" className="primary" disabled={phase === "saving"}>
-            {phase === "saving" ? "저장하는 중…" : submitLabel}
-          </button>
-        )}
-        {cancel}
-      </div>
-    </form>
+      </form>
+      {dialog}
+    </>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { createWord, findCreated } from "@/lib/words/client";
@@ -37,11 +36,7 @@ export function NewWordScreen() {
           showTopic
           showArchived={false}
           submitLabel="추가하기"
-          cancel={
-            <Link className="button" href="/words">
-              취소
-            </Link>
-          }
+          onCancel={() => router.push("/words")}
           onSave={async (values) => {
             const word = toNewWord(values);
             before.current = new Set(data.words.map(({ word_id }) => word_id));

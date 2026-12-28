@@ -12,6 +12,21 @@ import { useWords } from "../words-context";
 
 export function WordScreen({ id }: { id: string }) {
   const { data } = useWords();
+  /** 수정을 시작할 때의 단어. 그사이 시트에서 지워져도 적던 화면은 남긴다. */
+  const [editing, setEditing] = useState<Word | null>(null);
+  const [edited, setEdited] = useState(false);
+
+  if (editing) {
+    return (
+      <EditWord
+        original={editing}
+        onClose={() => {
+          setEditing(null);
+          setEdited(true);
+        }}
+      />
+    );
+  }
   if (!data) {
     return (
       <div className="detail">
@@ -29,22 +44,22 @@ export function WordScreen({ id }: { id: string }) {
       </div>
     );
   }
-  return <WordDetail word={word} />;
+  return <WordDetail word={word} refocus={edited} onEdit={() => setEditing(word)} />;
 }
 
-function WordDetail({ word }: { word: Word }) {
+function WordDetail({
+  word, refocus, onEdit,
+}: {
+  word: Word;
+  /** 수정을 마치고 돌아왔으면 누르던 자리로 초점을 돌려준다. */
+  refocus: boolean;
+  onEdit: () => void;
+}) {
   const { topics, notice, setNotice } = useWords();
-  const [editing, setEditing] = useState(false);
   const edit = useRef<HTMLButtonElement>(null);
-  const returning = useRef(false);
-
-  // 수정을 마치면 누르던 자리로 초점을 돌려준다.
   useEffect(() => {
-    if (!editing && returning.current) edit.current?.focus();
-    returning.current = editing;
-  }, [editing]);
-
-  if (editing) return <EditWord original={word} onClose={() => setEditing(false)} />;
+    if (refocus) edit.current?.focus();
+  }, [refocus]);
 
   const topic = topicOf(word, topics);
   return (
@@ -72,7 +87,7 @@ function WordDetail({ word }: { word: Word }) {
           className="primary"
           onClick={() => {
             setNotice(null);
-            setEditing(true);
+            onEdit();
           }}
         >
           수정하기
@@ -95,13 +110,12 @@ function Info({ name, children }: { name: string; children: string }) {
 
 function EditWord({ original, onClose }: { original: Word; onClose: () => void }) {
   const { refresh, put, setNotice } = useWords();
-  // 수정하는 동안 목록이 새로 와도, 처음 본 값과 비교해 내가 바꾼 칸만 보낸다.
-  const [first] = useState(original);
-  const { word_id, book } = first;
+  const { word_id, book } = original;
 
+  /** 수정하는 동안 목록이 새로 와도, 처음 본 값과 비교해 내가 바꾼 칸만 보낸다. */
   function changesOf(values: FormValues): WordChanges | null {
     const changed = Object.fromEntries(
-      Object.entries(values).filter(([name, value]) => first[name as keyof FormValues] !== value),
+      Object.entries(values).filter(([name, value]) => original[name as keyof FormValues] !== value),
     );
     return Object.keys(changed).length > 0 ? readWordChanges(changed, book) : null;
   }
@@ -111,7 +125,7 @@ function EditWord({ original, onClose }: { original: Word; onClose: () => void }
     onClose();
   }
 
-  const { word, pos, meaning, topic, memo, archived } = first;
+  const { word, pos, meaning, topic, memo, archived } = original;
   return (
     <div className="detail">
       <PaneHeading>단어 수정</PaneHeading>
@@ -120,16 +134,12 @@ function EditWord({ original, onClose }: { original: Word; onClose: () => void }
         showTopic={book === "D"}
         showArchived
         submitLabel="저장하기"
-        cancel={
-          <button type="button" onClick={onClose}>
-            취소
-          </button>
-        }
+        onCancel={onClose}
         onSave={async (values) => {
           const changes = changesOf(values);
           if (!changes) {
             close("바꾼 내용이 없어요.");
-            return { kind: "saved", word: first };
+            return { kind: "saved", word: original };
           }
           const result = await updateWord(word_id, changes);
           if (result.kind === "saved") {
