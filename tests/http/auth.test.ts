@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
 import { encode } from "next-auth/jwt";
@@ -7,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 const SECRET = "fake-secret-for-http-tests";
 const OWNER = "owner@example.com";
 const COOKIE = "ttonawa.session-token";
+/** lib/auth/account.ts가 만드는 계정 표시 */
+const ACCOUNT = createHash("sha256").update(`ttonawa:${OWNER}`).digest("base64url").slice(0, 22);
 
 // 프로세스 환경변수가 .env.local보다 우선하므로 실제 키는 쓰이지 않는다.
 const FAKE_ENV = {
@@ -201,4 +204,88 @@ test("ALLOWED_EMAIL이 비어 있으면 모두 막고 로그인도 시작하지 
   } finally {
     await server.stop();
   }
+});
+
+describe("Vercel 운영 환경을 흉내 낼 때", () => {
+  const PRODUCTION = {
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    NEXTAUTH_URL: "https://ttonawa.example",
+    GOOGLE_SERVICE_ACCOUNT_EMAIL: "bot@example.com",
+    // 형식이 틀린 키라서 Google에 접속하기 전에 멈춘다.
+    GOOGLE_PRIVATE_KEY: "fake-key",
+  };
+  const SECURE_COOKIE = `__Secure-${COOKIE}`;
+
+  test("https 쿠키로만 들어오고, 비로그인은 막는다", async () => {
+    const server = await startServer(PRODUCTION);
+    try {
+      await expectDenied(server);
+      const session = await sessionFor(OWNER);
+      // 맥에서 쓰는 이름의 쿠키는 받지 않는다.
+      await expectDenied(server, cookie(session));
+      await expectDenied(server, cookie(await sessionFor("other@example.com"), SECURE_COOKIE));
+      const page = await fetch(server.url, { redirect: "manual", headers: cookie(session, SECURE_COOKIE) });
+      expect(page.status).toBe(200);
+
+      const csrf = await fetch(`${server.url}/api/auth/csrf`);
+      const { csrfToken } = (await csrf.json()) as { csrfToken: string };
+      const start = await fetch(`${server.url}/api/auth/signin/google`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { cookie: csrf.headers.getSetCookie().map((each) => each.split(";")[0]).join("; ") },
+        body: new URLSearchParams({ csrfToken, callbackUrl: "/" }),
+      });
+      expect(new URL(start.headers.get("location")!).searchParams.get("redirect_uri")).toBe(
+        "https://ttonawa.example/api/auth/callback/google",
+      );
+      const made = [...csrf.headers.getSetCookie(), ...start.headers.getSetCookie()];
+      expect(made.length).toBeGreaterThan(2);
+      for (const each of made) {
+        expect(each).toMatch(/^__(Secure|Host)-ttonawa\./);
+        expect(each).toMatch(/; Secure/);
+        expect(each).toMatch(/; HttpOnly/);
+      }
+    } finally {
+      await server.stop();
+    }
+  });
+
+  test.each([
+    ["운영은 SHEET_ID만 찾는다", "production", { TEST_SHEET_ID: "fake-test" }, 503, "환경변수가 비어 있습니다: SHEET_ID"],
+    ["운영에서 SHEET_ID가 있으면 시트 인증까지 간다", "production", { SHEET_ID: "fake-real" }, 502, "GOOGLE_PRIVATE_KEY 형식이 올바르지 않습니다."],
+    ["미리보기는 실제용 시트를 쓰지 않는다", "preview", { SHEET_ID: "fake-real" }, 503, "환경변수가 비어 있습니다: TEST_SHEET_ID"],
+  ])("%s", async (_name, place, sheet, status, error) => {
+    const server = await startServer({ ...PRODUCTION, VERCEL_ENV: place, ...sheet });
+    try {
+      const headers = cookie(await sessionFor(OWNER), SECURE_COOKIE);
+      for (const path of ["/api/words", `/api/logs?account=${ACCOUNT}`]) {
+        const response = await fetch(server.url + path, { headers });
+        expect([response.status, await response.json()]).toEqual([
+          status,
+          { error, code: status === 502 ? "access_denied" : "not_initialized" },
+        ]);
+      }
+    } finally {
+      await server.stop();
+    }
+  });
+
+  test("환경변수가 하나도 없거나 localhost 주소를 옮겨 왔으면 모두 막는다", async () => {
+    const empty = Object.fromEntries(Object.keys({ ...FAKE_ENV, ...PRODUCTION }).map((name) => [name, ""]));
+    for (const env of [
+      { ...empty, VERCEL: "1", VERCEL_ENV: "production" },
+      { ...PRODUCTION, NEXTAUTH_URL: "http://localhost:3001" },
+    ]) {
+      const server = await startServer(env);
+      try {
+        for (const name of [COOKIE, SECURE_COOKIE]) {
+          await expectDenied(server, cookie(await sessionFor(OWNER), name));
+        }
+        expect(await (await fetch(`${server.url}/signin`)).text()).toContain("NEXTAUTH_URL");
+      } finally {
+        await server.stop();
+      }
+    }
+  });
 });

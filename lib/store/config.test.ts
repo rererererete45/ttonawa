@@ -54,9 +54,19 @@ describe("시트 선택", () => {
   });
 });
 
-test("비밀키의 \\n을 줄바꿈으로 바꾸고, 빈 변수는 이름만 알린다", () => {
+test.each([
+  ["\\n 글자", "fake-line-1\\nfake-line-2\\n"],
+  ["실제 줄바꿈", "fake-line-1\nfake-line-2\n"],
+  ["큰따옴표까지 붙여 넣음", '"fake-line-1\\nfake-line-2\\n"'],
+  ["작은따옴표까지 붙여 넣음", "'fake-line-1\nfake-line-2\n'"],
+])("비밀키를 어떤 모양으로 넣어도 같게 읽는다: %s", (_name, value) => {
+  setPlace("1", "production");
+  vi.stubEnv("GOOGLE_PRIVATE_KEY", value);
+  expect(getSheetTarget().privateKey.trim()).toBe("fake-line-1\nfake-line-2");
+});
+
+test("비밀키가 비어 있으면 이름만 알린다", () => {
   setPlace();
-  expect(getSheetTarget().privateKey).toBe("fake-line-1\nfake-line-2");
   vi.stubEnv("GOOGLE_PRIVATE_KEY", "");
   expect(() => getSheetTarget()).toThrow(/^환경변수가 비어 있습니다: GOOGLE_PRIVATE_KEY$/);
 });
