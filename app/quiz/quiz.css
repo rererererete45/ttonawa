@@ -120,7 +120,8 @@
   display: grid;
   justify-items: start;
   gap: 0.75rem;
-  padding: 1.5rem 1rem;
+  padding: 1.5rem 1.25rem;
+  border-radius: var(--round-card);
   background: var(--surface);
 }
 
@@ -184,24 +185,42 @@
 }
 
 .dots [data-now="true"] {
-  border-color: var(--text);
-  background: var(--text);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .dots [data-missed="true"] {
-  border-color: var(--wrong);
+  border-color: var(--coral);
 }
 
 .dots [data-now="true"][data-missed="true"] {
-  background: var(--wrong);
+  background: var(--coral);
 }
 
+/* 고리 구멍이 뚫린 단어 카드 */
 .question {
+  position: relative;
   display: grid;
   flex: 1 0 auto;
   align-content: center;
   gap: 0.5rem;
+  padding: 2.5rem 1rem 1.5rem;
+  border-radius: var(--round-card);
+  background: var(--surface);
   text-align: center;
+}
+
+.question::before {
+  content: "";
+  position: absolute;
+  top: 0.875rem;
+  left: 50%;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--hair);
+  border-radius: 50%;
+  background: var(--background);
+  transform: translateX(-50%);
 }
 
 .kind,
@@ -211,7 +230,10 @@
 
 .kind strong {
   margin-right: 0.5rem;
-  color: var(--wrong);
+  padding: 0.25rem 0.625rem;
+  border-radius: 1rem;
+  background: var(--sun-soft);
+  color: var(--on-sun);
 }
 
 .question h1 {
@@ -264,24 +286,29 @@
   place-content: center;
   border: 2px solid var(--line);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--text) 70%, transparent 71%) center / 0 0 no-repeat;
+  background: radial-gradient(circle, var(--accent) 70%, transparent 71%) center / 0 0 no-repeat;
   font-size: 0.875rem;
   font-weight: 700;
   transition: background-size 120ms ease-out;
 }
 
 [data-picked="true"] > .number {
-  border-color: var(--text);
+  border-color: var(--accent);
   background-size: 150% 150%;
-  color: var(--surface);
+  color: var(--on-accent);
 }
 
+/* 테두리가 두꺼워져도 글자가 밀리지 않게 안쪽에 겹쳐 그린다. */
 [data-mark="O"] {
-  border: 2px solid var(--right);
+  border-color: var(--right);
+  background: var(--right-soft);
+  box-shadow: inset 0 0 0 1px var(--right);
 }
 
 [data-mark="X"] {
-  border: 2px solid var(--wrong);
+  border-color: var(--wrong);
+  background: var(--wrong-soft);
+  box-shadow: inset 0 0 0 1px var(--wrong);
 }
 
 .options [data-mark="O"] b,
@@ -296,7 +323,10 @@
 }
 
 .verdict {
-  font-weight: 600;
+  padding: 0.75rem 1rem;
+  border-radius: var(--round);
+  background: var(--right-soft);
+  font-weight: 700;
   text-align: center;
 }
 
@@ -309,8 +339,8 @@
 .typed {
   min-height: 3.5rem;
   padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
   font-size: 1.25rem;
 }
 
@@ -364,11 +394,16 @@
 
 /* 결과 */
 .score {
+  padding: 1.25rem;
+  border-radius: var(--round-card);
+  background: var(--sky);
   font-size: 1.25rem;
 }
 
 .score strong {
-  color: var(--accent);
+  color: var(--on-sky);
+  font-size: 2rem;
+  line-height: 1.2;
 }
 
 .result h2 {

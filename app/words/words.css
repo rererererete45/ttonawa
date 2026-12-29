@@ -144,8 +144,12 @@
 }
 
 .row a[aria-current] {
-  background: var(--background);
-  box-shadow: inset 4px 0 var(--accent);
+  background: var(--sky);
+}
+
+/* 하늘색 면에서도 4.5:1을 넘게 한다. */
+.row a[aria-current] span {
+  color: var(--text);
 }
 
 .row a:focus-visible {
