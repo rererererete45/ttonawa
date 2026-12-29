@@ -4,11 +4,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { exitGate, setBackGuard } from "@/lib/back-gate";
 
+type EntryChange = Event & { navigationType: string | null };
+type Entries = EventTarget & { currentEntry: { index: number } | null };
+const navigationOf = (): Entries | undefined => (window as { navigation?: Entries }).navigation;
+
 /** 방문 기록에서 지금 있는 자리. 알려 주지 않는 브라우저에서는 null */
-function historyIndex(): number | null {
-  const { navigation } = window as { navigation?: { currentEntry: { index: number } | null } };
-  return navigation?.currentEntry?.index ?? null;
-}
+const historyIndex = (): number | null => navigationOf()?.currentEntry?.index ?? null;
 
 const UNSAVED = {
   title: "저장하지 않은 내용이 있어요",
@@ -28,7 +29,7 @@ export function useLeaveGuard(
   copy: typeof UNSAVED = UNSAVED,
   /** 지금 화면을 가리키는 링크를 눌렀을 때 확인을 받고 할 일. 없으면 그대로 머문다. */
   onSamePage?: () => void,
-  /** 뒤로 가려 했지만 앱에 돌아갈 화면이 없을 때, 나가기를 고르면 할 일 */
+  /** 휴대폰의 메뉴 화면이거나 앱에 돌아갈 화면이 없어 뒤로 가도 머무를 때, 나가기를 고르면 할 일 */
   onNowhere: (() => void) | undefined = onSamePage,
 ): {
   dialog: ReactNode;
@@ -58,8 +59,12 @@ export function useLeaveGuard(
   useEffect(() => {
     if (!dirty) return;
     leaving.current = false;
-    const home = historyIndex();
+    let home = historyIndex();
     let returning = false;
+    // 휴대폰에서는 푸는 동안에도 lib/exit-gate.ts가 같은 화면의 자리를 더한다. 있던 자리가 그만큼 위로 간다.
+    const onEntry = (event: Event) => {
+      if ((event as EntryChange).navigationType === "push") home = historyIndex();
+    };
 
     function onClick(event: MouseEvent) {
       if (leaving.current || event.button !== 0) return;
@@ -90,9 +95,9 @@ export function useLeaveGuard(
       const moved = index === null || home === null ? -1 : index - home;
       returning = true;
       window.history.go(-moved);
-      // 휴대폰에서는 첫 화면 위에 같은 화면의 자리를 더해 둔다. 거기로 가면 화면이 그대로다.
-      const same = moved < 0 && index !== null && exitGate()?.atRoot(index) && exitGate()?.atRoot(home!);
-      ask(() => (same && nowhere.current ? nowhere.current() : window.history.go(moved)));
+      // 휴대폰의 메뉴 화면이나 앱의 첫 화면에서는 뒤로 가도 화면이 그대로다. 하던 것만 끝낸다.
+      const stays = moved < 0 && index !== null && exitGate()?.holds(index);
+      ask(() => (stays && nowhere.current ? nowhere.current() : window.history.go(moved)));
       return true;
     }
 
@@ -102,10 +107,13 @@ export function useLeaveGuard(
 
     document.addEventListener("click", onClick, true);
     setBackGuard(onPopState);
+    const navigation = exitGate() ? navigationOf() : undefined;
+    navigation?.addEventListener("currententrychange", onEntry);
     window.addEventListener("beforeunload", onUnload);
     return () => {
       document.removeEventListener("click", onClick, true);
       setBackGuard(null);
+      navigation?.removeEventListener("currententrychange", onEntry);
       window.removeEventListener("beforeunload", onUnload);
     };
   }, [dirty, pathname, router, ask]);

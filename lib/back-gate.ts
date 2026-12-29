@@ -12,18 +12,28 @@ type Guard = (event: PopStateEvent) => boolean;
 let guard: Guard | null = null;
 let exit: ExitGate | null = null;
 
-/** instrumentation-client.ts에서 Next가 시작되기 전에 한 번 부른다. */
-export function openBackGate(): void {
-  exit = createExitGate();
+/**
+ * instrumentation-client.ts에서 Next가 시작되기 전에 한 번 부른다.
+ * isMenu는 이 경로가 휴대폰의 아래쪽 탭으로 여는 화면인가
+ */
+export function openBackGate(isMenu: (pathname: string) => boolean): void {
+  exit = createExitGate(isMenu);
   window.addEventListener("popstate", (event) => {
     if (guard?.(event)) exit?.follow();
     else if (exit?.back()) event.stopImmediatePropagation();
   }, true);
   if (!exit) return;
-  const touched = () => exit?.touch(guard !== null);
   // 밀어서 뒤로 가는 손짓은 touchcancel로 끝나 여기에 오지 않는다.
-  window.addEventListener("touchend", touched, { capture: true, passive: true });
-  window.addEventListener("click", touched, true);
+  window.addEventListener("touchend", () => exit?.touch(), { capture: true, passive: true });
+  // 화면을 밀어도 touchend는 오지만 Chrome은 누른 것으로 치지 않는다. 자리는 정말 눌렸을 때만 더한다.
+  window.addEventListener("click", (event) => {
+    exit?.touch();
+    if (event.isTrusted) exit?.fill();
+  }, true);
+  // 떠났던 문서를 그대로 되살리면 스크립트가 다시 시작되지 않는다.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) exit?.arrive(true);
+  });
 }
 
 export function setBackGuard(next: Guard | null): void {
@@ -33,13 +43,15 @@ export function setBackGuard(next: Guard | null): void {
 /** 휴대폰이 아니면 null */
 export const exitGate = (): ExitGate | null => exit;
 
-function createExitGate(): ExitGate | null {
+function createExitGate(isMenu: (pathname: string) => boolean): ExitGate | null {
   const { navigation } = window as { navigation?: NavigationLike };
   if (!navigation || deviceOf(navigator.userAgent) !== "android") return null;
+  const [opened] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
   return new ExitGate({
     navigation,
     history: window.history,
     url: () => window.location.href,
+    isMenu: (url) => isMenu(new URL(url).pathname),
     storage: {
       getItem: (key) => window.sessionStorage.getItem(key),
       setItem: (key, value) => window.sessionStorage.setItem(key, value),
@@ -47,6 +59,7 @@ function createExitGate(): ExitGate | null {
     activated: () => navigator.userActivation.isActive,
     busy: () => window.location.pathname === "/signin" || document.querySelector("dialog[open]") !== null,
     close: () => window.close(),
+    open: (url) => window.location.replace(url),
     later: (run, ms) => void setTimeout(run, ms),
-  });
+  }, opened?.type === "back_forward");
 }

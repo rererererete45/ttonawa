@@ -10,7 +10,7 @@ const SHOWN_MS = 3_000;
 const nothing = () => () => undefined;
 const idle = (): ExitStep => "idle";
 
-/** 휴대폰에서 돌아갈 화면이 없을 때 뒤로 가면 나갈지 묻는다 (명세서 10.1). 세는 일은 lib/exit-gate.ts가 한다. */
+/** 휴대폰의 메뉴 화면이나 앱의 첫 화면에서 뒤로 가면 나갈지 묻는다 (명세서 10.1). 세는 일은 lib/exit-gate.ts가 한다. */
 export function ExitGuard() {
   const gate = exitGate();
   const step = useSyncExternalStore(gate?.subscribe ?? nothing, gate?.snapshot ?? idle, idle);
