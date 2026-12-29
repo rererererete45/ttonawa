@@ -6,7 +6,7 @@ import {
 import { flushSync } from "react-dom";
 import type { Word, WordsResponse } from "@/lib/words/rules";
 import {
-  BOOK_NAMES, BOOKS, countSkipped, filterWords, groupSkipped, listPos, NO_FILTER, placeOf,
+  BOOK_NAMES, BOOKS, booksIn, countSkipped, filterWords, groupSkipped, hasDayTopic, listPos, NO_FILTER, placeOf,
   visibleRange, type Filter, type Topics,
 } from "@/lib/words/view";
 import { LoadStatus } from "./load-status";
@@ -24,6 +24,11 @@ export function WordList({ opened }: { opened: string | null }) {
   const words = data?.words;
   const found = useMemo(() => filterWords(words ?? [], applied), [words, applied]);
   const pos = useMemo(() => listPos(words ?? []), [words]);
+  // 내 단어장은 비어 있어도 보여 준다. 나머지 책은 시트에 넣은 뒤에 보인다.
+  const books = useMemo(() => {
+    const filled = booksIn(words ?? []);
+    return BOOKS.filter((book) => book === "D" || filled.includes(book));
+  }, [words]);
   const days = useMemo(() => [...topics].sort(([a], [b]) => a - b), [topics]);
   const change = (part: Partial<Filter>) => setFilter((before) => ({ ...before, ...part }));
   const filtered = applied.book || applied.day || applied.pos || applied.query.trim();
@@ -68,7 +73,7 @@ export function WordList({ opened }: { opened: string | null }) {
             <fieldset>
               <legend className="hidden">책</legend>
               <div className="picks books">
-                {(["", ...BOOKS] as const).map((book) => (
+                {(["", ...books] as const).map((book) => (
                   <label key={book}>
                     <input
                       type="radio"
@@ -91,7 +96,7 @@ export function WordList({ opened }: { opened: string | null }) {
                 <option value={0}>모든 Day</option>
                 {days.map(([day, topic]) => (
                   <option key={day} value={day}>
-                    Day {day} {topic}
+                    Day {day} {(!filter.book || hasDayTopic(filter.book)) && topic}
                   </option>
                 ))}
               </select>

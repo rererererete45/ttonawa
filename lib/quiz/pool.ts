@@ -1,28 +1,10 @@
-// 단어끼리 뜻과 철자를 비교하고 보기를 만든다 (명세서 5.2).
-import type { Word } from "@/lib/words/rules";
+// 보기를 만들고 쓴 답을 채점한다 (명세서 5.2).
+import { letters, posParts, sensesOf, spellingOf } from "@/lib/words/compare";
+import { placesOf, seenIn } from "@/lib/words/places";
+import type { Place, Word } from "@/lib/words/rules";
 import { shuffle, type Random } from "./random";
 
 export const OPTION_COUNT = 4;
-
-/**
- * 뜻은 괄호 안을 지우고 쉼표로 나눠 비교한다. 띄어쓰기만 다른 뜻은 같은 뜻이다.
- * 원본에는 쌍반점(;)으로 나눈 뜻도 있어 함께 나눈다.
- */
-export function sensesOf(meaning: string): Set<string> {
-  const split = (text: string) =>
-    text.split(/[,，;]/).map((part) => part.replace(/\s+/g, "")).filter(Boolean);
-  const text = meaning.normalize("NFC");
-  const senses = split(text.replace(/\([^)]*\)/g, ""));
-  // 뜻 전체가 괄호 안에 있으면 지우지 않고 비교한다.
-  return new Set(senses.length > 0 ? senses : split(text));
-}
-
-/** 철자 비교와 쓰기 채점에 쓴다. 대소문자, 띄어쓰기, 기호는 보지 않는다. */
-export const letters = (text: string): string =>
-  text.toLowerCase().replace(/\([^)]*\)/g, "").replace(/[^a-z]/g, "");
-
-/** 영문자가 없는 내 단어는 적은 그대로 비교한다. */
-const spelling = (word: string) => letters(word) || word.normalize("NFC").trim();
 
 const intersects = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean => {
   for (const each of a) if (b.has(each)) return true;
@@ -36,7 +18,7 @@ interface Entry {
   spelling: string;
 }
 
-/** 비교할 내용을 미리 나눠 둔 단어장 */
+/** 비교할 내용을 미리 나눠 둔 단어장. 여러 책에 있는 단어는 책과 Day마다 들어 있다. */
 export interface Pool {
   entries: ReadonlyMap<string, Entry>;
   byBook: ReadonlyMap<string, readonly Entry[]>;
@@ -44,19 +26,38 @@ export interface Pool {
   bySpelling: ReadonlyMap<string, readonly Entry[]>;
 }
 
-const dayKey = ({ book, day }: Word) => `${book}-${day}`;
+const dayKey = ({ book, day }: Pick<Place, "book" | "day">) => `${book}-${day}`;
 
-export function createPool(words: readonly Word[]): Pool {
-  const entries = words.map((word): Entry => ({
-    word,
-    senses: sensesOf(word.meaning),
-    pos: new Set(word.pos.split(",").map((part) => part.trim()).filter(Boolean)),
-    spelling: spelling(word.word),
-  }));
+function groupBy(entries: readonly Entry[], keyOf: (place: Place) => string) {
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    for (const key of new Set(placesOf(entry.word).map(keyOf))) {
+      const group = groups.get(key);
+      if (group) group.push(entry);
+      else groups.set(key, [entry]);
+    }
+  }
+  return groups;
+}
+
+/** chosen은 시험에 낼 단어다. 고른 책에서 본 뜻이 전체 단어장의 것과 다를 수 있어 바꿔 넣는다. */
+export function createPool(words: readonly Word[], chosen: readonly Word[] = []): Pool {
+  const seen = new Map(chosen.map((word) => [word.word_id, word]));
+  const entries = words.map((each): Entry => {
+    const word = seen.get(each.word_id) ?? each;
+    const places = placesOf(word);
+    return {
+      word,
+      // 다른 책의 뜻과도 겹치지 않아야 보기의 정답이 하나다.
+      senses: new Set(places.flatMap(({ meaning }) => [...sensesOf(meaning)])),
+      pos: new Set(places.flatMap(({ pos }) => posParts(pos))),
+      spelling: spellingOf(word.word),
+    };
+  });
   return {
     entries: new Map(entries.map((entry) => [entry.word.word_id, entry])),
-    byBook: Map.groupBy(entries, ({ word }) => word.book),
-    byDay: Map.groupBy(entries, ({ word }) => dayKey(word)),
+    byBook: groupBy(entries, ({ book }) => book),
+    byDay: groupBy(entries, dayKey),
     bySpelling: Map.groupBy(entries, (entry) => entry.spelling),
   };
 }
@@ -90,7 +91,8 @@ export function makeOptions(pool: Pool, answer: Word, random: Random): Word[] {
     }
     if (chosen.length === OPTION_COUNT) break;
   }
-  return shuffle(chosen.map(({ word }) => word), random);
+  // 책마다 뜻을 적는 투가 달라, 섞이면 투만 보고 답을 고를 수 있다. 정답과 같은 책에 있으면 그 책의 뜻으로 낸다.
+  return shuffle(chosen.map(({ word }) => (word === target.word ? word : seenIn(word, [answer.book]))), random);
 }
 
 /** 기호나 A, B 자리가 든 표현은 쓰기로 내지 않는다. 기존 암기장의 규칙이다 (명세서 3.2). */

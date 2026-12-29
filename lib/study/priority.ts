@@ -1,7 +1,7 @@
 // 무엇을 먼저 볼지 점수를 매기고 이유를 붙인다 (명세서 6.2, 6.4).
 import { addDays } from "@/lib/time";
 import { parseWordId, type Word } from "@/lib/words/rules";
-import type { Topics } from "@/lib/words/view";
+import { hasDayTopic, type Topics } from "@/lib/words/view";
 import { RECENT_DAYS, SMOOTHING, WEIGHTS } from "./config";
 import type { History, WordStudy } from "./history";
 import { recallOn } from "./schedule";
@@ -25,7 +25,7 @@ export function recentTally({ tries }: WordStudy, today: string): Tally {
 
 /**
  * 주제를 가르는 열쇠. 교재의 단어는 Day로 묶는다 (명세서 3.2). 내 단어는 적어 둔 주제가
- * Day의 주제와 같으면 그 Day에, 아니면 주제끼리 묶는다.
+ * Day의 주제와 같으면 그 Day에, 아니면 주제끼리 묶는다. 비밀과외에만 있는 단어는 주제가 없는 단어로 묶는다.
  */
 export function createTopicKey(words: readonly Word[], topics: Topics): (id: string) => string {
   const days = new Map([...topics].map(([day, topic]) => [topic, `${day}`]));
@@ -34,7 +34,7 @@ export function createTopicKey(words: readonly Word[], topics: Topics): (id: str
   );
   return (id) => {
     const key = parseWordId(id);
-    if (key && key.book !== "D") return `${key.day}`;
+    if (key && hasDayTopic(key.book)) return `${key.day}`;
     const topic = own.get(id) ?? "";
     return days.get(topic) ?? `D ${topic}`;
   };

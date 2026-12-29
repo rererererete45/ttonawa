@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { foldWords } from "./places";
 import type { Word } from "./rules";
 import {
-  countSkipped, filterWords, groupSkipped, listPos, NO_FILTER, placeOf, topicsByDay, visibleRange,
+  booksIn, countSkipped, filterWords, groupSkipped, listPos, NO_FILTER, placeOf, topicsByDay, visibleRange,
 } from "./view";
 
 const word = (word_id: string, changes: Partial<Word> = {}): Word => {
@@ -54,6 +55,39 @@ describe("필터와 검색", () => {
 
   test("품사 목록은 하나씩 나눠 많은 순으로 보여 준다", () => {
     expect(listPos(words)).toEqual(["명사", "동사", "숙어"]);
+  });
+});
+
+describe("비밀과외와 합친 단어", () => {
+  const folded = foldWords([
+    ...words,
+    word("E-02-001", { word: "resume", pos: "동사", meaning: "재개하다" }),
+    word("E-01-002", { word: "onlyhere", meaning: "여기만" }),
+    word("E-01-001", { word: "fake item", meaning: "모조품" }),
+  ].sort((a, b) => (a.word_id < b.word_id ? -1 : 1)));
+  const find = (filter: Partial<typeof NO_FILTER>) => filterWords(folded, { ...NO_FILTER, ...filter });
+
+  test("전체에서는 한 번만 나오고, 책을 고르면 그 책의 자리와 뜻으로 순서대로 나온다", () => {
+    expect(folded).toHaveLength(words.length + 1);
+    const seen = find({ book: "E" });
+    expect(seen.map(({ word_id }) => word_id)).toEqual(["A-11-001", "E-01-002", "A-06-017"]);
+    expect(seen.map((each) => placeOf(each, topics))).toEqual(["비밀과외 · Day 1", "비밀과외 · Day 1", "비밀과외 · Day 2"]);
+    expect(seen[0].meaning).toBe("모조품");
+    expect(find({ book: "E", day: 2 }).map(({ word_id }) => word_id)).toEqual(["A-06-017"]);
+    expect(find({ book: "A", day: 2 })).toEqual([]);
+  });
+
+  test("어느 책의 뜻으로 찾아도 나온다", () => {
+    expect(find({ query: "모조" }).map(({ word_id, meaning }) => [word_id, meaning])).toEqual([["A-11-001", "가짜"]]);
+  });
+
+  test("비밀과외에만 있는 단어에는 다른 책의 주제를 붙이지 않는다", () => {
+    expect(placeOf(folded.at(-1)!, topics)).toBe("비밀과외 · Day 1");
+  });
+
+  test("단어가 있는 책만, 정한 순서로 보여 준다", () => {
+    expect(booksIn(folded)).toEqual(["A", "B", "E", "D"]);
+    expect(booksIn(words)).toEqual(["A", "B", "D"]);
   });
 });
 

@@ -137,3 +137,18 @@ test("머리글이 없으면 쓰지 않는다", async () => {
   expect(await run()).toBe(1);
   expect(google.count("append")).toBe(0);
 });
+
+test("비밀과외는 다른 책을 건드리지 않고 E책으로 덧붙는다", async () => {
+  await run();
+  const before = structuredClone(values());
+  output = [];
+  const voca: SourceWord[] = [1, 2].map((no) => ({
+    word_id: `E-01-00${no}`, book: "E", day: 1, no, topic: "", word: `voca${no}`, pos: "명사", meaning: `비밀 ${no}`,
+  }));
+  expect(await run(voca)).toBe(0);
+  expect(values().slice(0, before.length)).toEqual(before);
+  expect(output[0]).toBe("원본: E 2개, 합계 2개");
+  const { words, problems } = table();
+  expect(problems).toEqual([]);
+  expect(words.slice(-2).map(({ word_id }) => word_id)).toEqual(["E-01-001", "E-01-002"]);
+});

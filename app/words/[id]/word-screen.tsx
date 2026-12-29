@@ -8,6 +8,7 @@ import { daysBetween, dayLabel } from "@/lib/time";
 import { hasValues, updateWord } from "@/lib/words/client";
 import { readWordChanges } from "@/lib/words/input";
 import type { Word, WordChanges } from "@/lib/words/rules";
+import { otherMeanings } from "@/lib/words/places";
 import { BOOK_NAMES, topicOf } from "@/lib/words/view";
 import { ForgettingCurve } from "./forgetting-curve";
 import { LoadStatus } from "../load-status";
@@ -75,6 +76,11 @@ function WordDetail({
           {word.word}
         </PaneTitle>
         <p className="gloss">{word.meaning}</p>
+        {otherMeanings(word).map(({ book, meaning }) => (
+          <p key={meaning} className="also">
+            {BOOK_NAMES[book]}: {meaning}
+          </p>
+        ))}
         <p className="pos">{word.pos}</p>
       </div>
       {notice?.id === word.word_id && (
@@ -86,6 +92,9 @@ function WordDetail({
         <Info name="책">{BOOK_NAMES[word.book]}</Info>
         {word.book !== "D" && <Info name="Day">{String(word.day)}</Info>}
         <Info name="주제">{topic}</Info>
+        <Info name="같은 단어">
+          {(word.also ?? []).map(({ book, day }) => `${BOOK_NAMES[book]} Day ${day}`).join(", ")}
+        </Info>
         <Info name="번호">{word.word_id}</Info>
         <Info name="메모">{word.memo}</Info>
         {word.archived && <Info name="상태">보관함 (시험에 내지 않아요)</Info>}

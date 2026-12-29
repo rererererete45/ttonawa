@@ -130,7 +130,7 @@ export async function loadWordTable(client: SheetsClient): Promise<WordTable> {
 /** 넘긴 열만 채운다. 나머지와 사용자가 만든 열은 null이라 그대로 남는다. */
 export function toWordRow(
   columns: WordTable["columns"],
-  values: Partial<Word>,
+  values: Partial<Omit<Word, "also">>,
 ): RowValues {
   const row: RowValues = new Array(Math.max(...columns.values()) + 1).fill(null);
   for (const [name, value] of Object.entries(values)) {

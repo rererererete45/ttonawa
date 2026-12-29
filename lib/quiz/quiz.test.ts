@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { foldWords } from "@/lib/words/places";
 import type { Word } from "@/lib/words/rules";
-import { createPool, isTypeable, judgeTyped, makeOptions, sensesOf } from "./pool";
+import { sensesOf } from "@/lib/words/compare";
+import { createPool, isTypeable, judgeTyped, makeOptions } from "./pool";
 import { createRandom, shuffle } from "./random";
 import {
   choose, countFirstTry, giveUp, goOn, gradeOf, missedWords, retryMissed, startSession, submitTyped,
@@ -298,4 +300,44 @@ test("섞어도 빠지거나 늘지 않는다", () => {
   const mixed = shuffle(items, createRandom(1));
   expect(mixed).not.toEqual(items);
   expect(mixed.sort((a, b) => a - b)).toEqual(items);
+});
+
+describe("여러 책에 있는 단어", () => {
+  const words = foldWords([
+    ...fakes(8), word("A-01-020", "fakeextension", "가짜 연장"), word("A-01-021", "fakewiden", "가짜 확대"),
+    ...fakes(8, "E", 3), word("E-03-020", "fakeextension", "가짜 확대[증축]"),
+    word("E-03-021", "fakeaaa", "가짜 뜻 셋"),
+  ]);
+  const inVoca = wordsInRange(words, { books: ["E"], from: 3, to: 3, count: 0 });
+  const extension = inVoca.find(({ word_id }) => word_id === "A-01-020")!;
+
+  test("비밀과외 범위에는 합친 단어도 그 책의 뜻으로 한 번씩 들어간다", () => {
+    expect(inVoca).toHaveLength(10);
+    expect(extension).toMatchObject({ book: "E", meaning: "가짜 확대[증축]" });
+    // 두 책을 함께 골라도 겹치지 않는다. 앞의 책의 뜻으로 낸다.
+    const both = wordsInRange(words, { books: ["A", "E"], from: 1, to: 30, count: 0 });
+    expect(both).toHaveLength(words.length);
+    expect(both.find(({ word_id }) => word_id === "A-01-020")).toMatchObject({ book: "A", meaning: "가짜 연장" });
+  });
+
+  test("보기는 같은 책의 같은 Day에서 고르고, 다른 책의 뜻과도 겹치지 않는다", () => {
+    const pool = createPool(words, inVoca);
+    for (let seed = 0; seed < 50; seed += 1) {
+      const options = makeOptions(pool, extension, createRandom(seed));
+      expect(options).toHaveLength(4);
+      expect(options.every(({ book, day }) => book === "E" && day === 3)).toBe(true);
+      expect(options.find(({ word_id }) => word_id === "A-01-020")!.meaning).toBe("가짜 확대[증축]");
+      const base = makeOptions(createPool(words), words.find(({ word_id }) => word_id === "A-01-020")!, createRandom(seed));
+      // A책의 뜻은 "가짜 연장"뿐이지만, 비밀과외의 뜻이 "가짜 확대"라서 함께 내면 정답이 둘이다.
+      expect(base.map(({ word: text }) => text)).not.toContain("fakewiden");
+    }
+  });
+
+  test("틀린 것만 다시 풀 때도 처음 본 책의 뜻으로 낸다", () => {
+    let session = startSession(words, [extension], 0, 1);
+    session = goOn(giveUp(session, 100));
+    while (session.phase !== "done") session = goOn(reply(session, true));
+    expect(session.answers.every(({ word_id }) => word_id === "A-01-020")).toBe(true);
+    expect(retryMissed(session).question!.word.meaning).toBe("가짜 확대[증축]");
+  });
 });

@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { headwordStyle } from "@/app/headword";
 import { runNow } from "@/lib/quiz/review";
 import type { Answer, Question, QuestionType, Session } from "@/lib/quiz/session";
+import { otherMeanings } from "@/lib/words/places";
+import { BOOK_NAMES } from "@/lib/words/view";
 
 const LABELS: Record<QuestionType, string> = {
   en2ko: "알맞은 뜻 고르기",
@@ -159,6 +161,11 @@ function Back({
           {word.word}
         </p>
         <p className="gloss">{word.meaning}</p>
+        {otherMeanings(word).map(({ book, meaning }) => (
+          <p key={meaning} className="also">
+            {BOOK_NAMES[book]}: {meaning}
+          </p>
+        ))}
         <dl>
           {picked && (
             <div>

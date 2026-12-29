@@ -4,6 +4,7 @@ import { sampleLog } from "@/lib/logs/fixture";
 import type { LogEntry } from "@/lib/logs/rules";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings/rules";
 import { addDays } from "@/lib/time";
+import { foldWords } from "@/lib/words/places";
 import { formatWordId, type Book, type Word } from "@/lib/words/rules";
 import { topicsByDay } from "@/lib/words/view";
 import { historyOf } from "./history";
@@ -266,4 +267,39 @@ test("요약은 이유마다 수만 알려 주고 단어는 넣지 않는다", (
     { kind: "note", label: "오답노트에 있는 단어", count: 1 },
     { kind: "new", label: "새 단어", count: 2 },
   ]);
+});
+
+describe("비밀과외 (명세서 3.3)", () => {
+  // E책 Day 1의 1번은 A책 Day 2의 3번과 같은 단어다.
+  const words = foldWords([
+    ...makeBook("A", 2, 12),
+    makeWord("E", 1, 1, { topic: "", word: "aword2x3", meaning: "비밀과외의 뜻" }),
+    ...Array.from({ length: 11 }, (_, no) => makeWord("E", 1, no + 2, { topic: "" })),
+  ]);
+
+  test("비밀과외만 고르면 합친 단어까지 그 책의 순서와 뜻으로 낸다", () => {
+    const { picks } = plan(words, [], { books: ["E"], dailyWords: 10 });
+    expect(picks.map(({ word }) => word.word_id).slice(0, 3)).toEqual(["A-02-003", "E-01-002", "E-01-003"]);
+    expect(picks[0].word).toMatchObject({ book: "E", day: 1, meaning: "비밀과외의 뜻" });
+    expect(picks).toHaveLength(10);
+  });
+
+  test("모든 책이면 합친 단어는 원래 자리에서 한 번만 나온다", () => {
+    const all = ids(plan(words, [], { dailyWords: 100 }));
+    expect(all).toHaveLength(35);
+    expect(all.indexOf("A-02-003")).toBe(14);
+    expect(all.at(-1)).toBe("E-01-012");
+  });
+
+  test("다른 책에서 푼 기록이 이어져 새 단어로 다시 내지 않는다", () => {
+    const solved = words.find(({ word_id }) => word_id === "A-02-003")!;
+    expect(ids(plan(words, [answer(solved, 0)], { books: ["E"], dailyWords: 10 }))).not.toContain("A-02-003");
+    const [review] = plan(words, [answer(solved, 9, false)], { books: ["E"], dailyWords: 10 }).picks;
+    expect(review).toMatchObject({ reason: { kind: "forgetting" }, word: { word_id: "A-02-003", meaning: "비밀과외의 뜻" } });
+  });
+
+  test("비밀과외에만 있는 단어는 Day가 같아도 A책의 주제로 세지 않는다", () => {
+    const key = createTopicKey(words, topicsByDay(words));
+    expect(["A-01-001", "A-02-003", "E-01-002"].map(key)).toEqual(["1", "2", "D "]);
+  });
 });

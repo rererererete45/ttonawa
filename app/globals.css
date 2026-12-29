@@ -473,6 +473,12 @@ summary {
   font-weight: 600;
 }
 
+/* 다른 책에 적힌 뜻 */
+.also {
+  color: var(--on-card-muted);
+  font-size: 0.9375rem;
+}
+
 .flash {
   grid-area: auto;
   border: 1px solid var(--card-hair);
@@ -603,9 +609,19 @@ summary {
 }
 
 .picks.many {
+  /* 책이 늘면 다음 줄로 넘어간다. */
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
   gap: 0.5rem;
   padding: 0;
   background: none;
+}
+
+/* 네 권이면 한 권만 떨어지지 않게 두 줄로 나눈다. */
+@media (max-width: 30rem) {
+  .picks.many:has(label:nth-child(4)):not(:has(label:nth-child(5))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .picks.many label {

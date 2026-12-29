@@ -1,5 +1,6 @@
 // 오늘의 추천을 만든다 (명세서 6.3). 기록, 단어, 설정과 날짜가 같으면 어느 기기에서나 같다.
 import type { Settings } from "@/lib/settings/rules";
+import { placesOf, seenAt } from "@/lib/words/places";
 import type { Word } from "@/lib/words/rules";
 import { topicOf, type Topics } from "@/lib/words/view";
 import { MAX_OVERDUE, REVIEW_PERCENT } from "./config";
@@ -42,6 +43,9 @@ export function doneToday(history: History, today: string): { reviews: number; f
   return { reviews, fresh };
 }
 
+const inBookOrder = (a: Word, b: Word): number =>
+  a.book === b.book ? a.day - b.day || a.no - b.no : a.book < b.book ? -1 : 1;
+
 export function planToday({
   words, topics, history, settings, today,
 }: {
@@ -58,13 +62,16 @@ export function planToday({
   let overdue = 0;
 
   // words는 책, Day, 번호 순이고 정렬은 같은 값의 순서를 지킨다. 그래서 점수가 같으면 책 순서가 된다.
-  for (const word of words) {
-    if (word.archived) continue;
+  for (const each of words) {
+    if (each.archived) continue;
+    // 고른 책에 있으면 그 책의 뜻으로 낸다.
+    const place = placesOf(each).find(({ book }) => settings.books === null || settings.books.includes(book));
+    const word = place ? seenAt(each, place) : each;
     const topic = stats.byKey.get(topicKey(word.word_id));
     const study = history.get(word.word_id);
     if (!study) {
       // 책 선택은 새 단어에만 쓴다.
-      if (settings.books === null || settings.books.includes(word.book)) {
+      if (place) {
         // 기록이 없는 주제와 평균 이하인 주제는 구분하지 않는다. 배우던 Day를 두고 건너뛰지 않게 한다.
         fresh.push({ word, weakness: topic?.isWeak ? topic.weakness : 0 });
       }
@@ -82,7 +89,8 @@ export function planToday({
     reviews.push({ word, reason, priority: score.priority });
   }
   reviews.sort((a, b) => b.priority - a.priority);
-  fresh.sort((a, b) => b.weakness - a.weakness);
+  // 다른 책과 합친 단어도 고른 책의 순서대로 낸다.
+  fresh.sort((a, b) => b.weakness - a.weakness || inBookOrder(a.word, b.word));
 
   const goal = settings.dailyWords;
   const solved = doneToday(history, today);
