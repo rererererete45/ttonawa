@@ -1,5 +1,9 @@
 // 듣기의 모양과 번호 규칙 (명세서 5.8). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
-import { readTerms, type Term } from "@/lib/practice/rules";
+import { LETTERS, readTerms, type Term } from "@/lib/practice/rules";
+
+/** 토익 듣기에서 그 줄이 하는 일. 대화면 말하는 사람(남 M, 여 W), 문제면 묻는 말 Q와 보기 A~D */
+export const ROLES = ["", "M", "W", "Q", ...LETTERS] as const;
+export type Role = (typeof ROLES)[number];
 
 /** 한 줄. 교재의 한 문장이고, 너무 긴 문장은 쉼표에서 나눴다. */
 export interface Line {
@@ -13,6 +17,21 @@ export interface Line {
   end: number;
   /** 띄어쓰기로 나눈 낱말마다의 시작과 끝. 소리가 없는 줄표 같은 것은 null */
   times: readonly (readonly [number, number] | null)[];
+  role: Role;
+}
+
+/** 듣고 푸는 문제 하나. 묻는 말도 음원에 있는 한 줄이라 그 줄의 번호로 부른다. */
+export interface ListenQuestion {
+  line_id: string;
+  /** Part 3과 4의 보기 넷. Part 2의 보기는 소리로만 나오므로 비어 있다. */
+  choices: readonly string[];
+  /** 정답이 몇 번째 보기인지. 0부터 */
+  answer: number;
+  /** 답을 알려 주는 줄들의 번호 */
+  evidence: readonly string[];
+  /** 표나 지도를 보고 푸는 문제의 자료. 한 줄에 한 칸씩 `이름 | 값` */
+  graphic: string;
+  note: string;
 }
 
 export interface Article {
@@ -20,12 +39,19 @@ export interface Article {
   id: string;
   book: number;
   no: number;
+  /** 기사의 갈래. 토익이면 `표현`이나 `Part 1`~`Part 4` */
   section: string;
+  /** 토익 교재의 단원. `교재 / 단원 이름`이고, 뉴스면 비어 있다. */
+  unit: string;
+  /** 같은 음원을 나눠 쓰는 편 가운데 첫 편의 번호. 음원은 이 번호로 받고 저장한다. */
+  track: string;
   title: string;
   title_ko: string;
   lines: readonly Line[];
   /** 교재에 실린 어휘와 핵심 표현 */
   terms: readonly Term[];
+  /** 듣고 푸는 문제. 없으면 비어 있다. */
+  questions: readonly ListenQuestion[];
 }
 
 /** GET /api/listening의 응답 */
@@ -37,6 +63,12 @@ export interface ListeningResponse {
   ready: boolean;
 }
 
+/** 토익을 넣기 전의 앱이 기기에 둔 글에는 새로 더한 값이 없다. 인터넷이 없어도 전에 듣던 편을 틀 수 있게 채운다. */
+export const filled = <T extends ListeningResponse>(kept: T): T => ({
+  ...kept,
+  articles: kept.articles.map((article) => ({ ...{ unit: "", track: article.id, questions: [] }, ...article })),
+});
+
 export interface LineKey {
   book: number;
   no: number;
@@ -44,12 +76,28 @@ export interface LineKey {
 }
 
 export function parseLineId(id: string): LineKey | null {
-  const [, book, no, line] = /^L([1-9])-(\d{2})-(\d{3})$/.exec(id)?.map(Number) ?? [];
+  const [, book, no, line] = /^L([1-9]\d?)-(\d{2})-(\d{3})$/.exec(id)?.map(Number) ?? [];
   return no >= 1 && line >= 1 ? { book, no, line } : null;
 }
 
 export const articleIdOf = ({ book, no }: Pick<LineKey, "book" | "no">): string => `${book}-${String(no).padStart(2, "0")}`;
-export const isArticleId = (id: string): boolean => /^[1-9]-\d{2}$/.test(id);
+export const isArticleId = (id: string): boolean => /^[1-9]\d?-\d{2}$/.test(id);
+
+export type ToeicPart = 1 | 2 | 3 | 4;
+/** 문제를 푸는 편이면 토익의 파트, 문장만 익히는 편이나 뉴스면 null */
+export const toeicPartOf = ({ section }: Pick<Article, "section">): ToeicPart | null => {
+  const part = /^Part ([1-4])$/.exec(section)?.[1];
+  return part ? (Number(part) as ToeicPart) : null;
+};
+/** 처음부터 끝까지 들을 때의 마지막 줄. 대화와 담화 뒤에 이어지는 물음은 빼고 듣는다. */
+export const lastToHear = (article: Article): number => {
+  const part = toeicPartOf(article);
+  const asked = part === 3 || part === 4 ? article.lines.findIndex(({ role }) => role === "Q") : -1;
+  return (asked > 0 ? asked : article.lines.length) - 1;
+};
+/** 한 편을 듣는 데 걸리는 시간(초). 긴 음원의 가운데를 나눠 쓰는 편이 있어 첫 줄부터 잰다. */
+export const secondsOf = (article: Article): number =>
+  (article.lines[lastToHear(article)]?.end ?? 0) - (article.lines[0]?.start ?? 0);
 
 /** 글의 한 조각. blank는 몇 번째 빈칸인지이고, 빈칸이 아니면 null */
 export interface Piece {

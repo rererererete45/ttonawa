@@ -6,8 +6,8 @@ import { Budget, DEFAULT_HTTP_OPTIONS, type HttpOptions } from "./sheets/retry";
 
 const FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
-/** Vercel의 응답 한도(4.5MB)보다 작게 둔다. */
-const MAX_BYTES = 4 * 1024 * 1024;
+/** 받는 대로 흘려보내므로 Vercel의 응답 한도(4.5MB)에 걸리지 않는다. 엉뚱한 파일을 적었을 때만 막는다. */
+const MAX_BYTES = 20 * 1024 * 1024;
 
 /** 서비스 계정에 공유한 드라이브 파일을 읽기만 한다. */
 export class DriveFiles {
@@ -19,18 +19,18 @@ export class DriveFiles {
     this.tokens = new TokenSource(account, this.options.now, SCOPE);
   }
 
-  async read(file: string): Promise<ArrayBuffer> {
+  /** 파일의 내용과 크기. 내용은 받는 대로 나온다. 크기를 알려 주지 않으면 null */
+  async open(file: string): Promise<{ body: ReadableStream<Uint8Array>; bytes: number | null }> {
     const failed = () => new StoreError("unavailable", "Google 드라이브가 응답하지 않아요. 잠시 뒤 다시 시도해 주세요.");
     const budget = new Budget(this.options, failed);
     const token = await budget.retry(() => this.tokens.get(budget));
     let response: Response;
-    let body: ArrayBuffer;
     try {
       response = await this.options.fetch(`${FILES_URL}/${encodeURIComponent(file)}?alt=media`, {
         headers: { authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(this.options.requestTimeoutMs),
+        // 내용을 다 보낼 때까지 걸린다.
+        signal: AbortSignal.timeout(this.options.requestTimeoutMs * 4),
       });
-      body = await response.arrayBuffer();
     } catch {
       throw failed();
     }
@@ -41,9 +41,10 @@ export class DriveFiles {
         "음원에 접근할 수 없어요. 드라이브의 음원 폴더를 시트처럼 서비스 계정에 공유했는지, Google Drive API를 켰는지 확인해 주세요.",
       );
     }
-    if (response.status !== 200) throw failed();
-    if (body.byteLength > MAX_BYTES) throw new StoreError("corrupt_data", "음원이 4MB보다 커서 보낼 수 없어요.");
-    return body;
+    const bytes = Number(response.headers.get("content-length")) || null;
+    if (response.status !== 200 || !response.body) throw failed();
+    if (bytes !== null && bytes > MAX_BYTES) throw new StoreError("corrupt_data", "음원이 20MB보다 커서 보낼 수 없어요.");
+    return { body: response.body, bytes };
   }
 }
 

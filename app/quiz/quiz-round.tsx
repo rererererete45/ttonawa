@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { RecordStatus } from "@/app/records";
-import { useStageThemeColor } from "@/app/theme-color";
 import { runNow } from "@/lib/quiz/review";
 import {
   choose, giveUp, goOn, submitTyped, type Answer, type Question, type Session,
@@ -45,7 +44,6 @@ export function QuizRound({
   const { phase, notice } = session;
   const question = session.question!;
   const { dialog, leave } = useLeaveGuard(true, LEAVE, onQuit);
-  useStageThemeColor();
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   /** 화면이 다시 그려지기 전에 또 눌러도 한 번만 받도록 최신 상태를 따로 둔다. */
   const latest = useRef(session);

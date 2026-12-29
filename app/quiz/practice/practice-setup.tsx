@@ -5,6 +5,7 @@ import { usePractice } from "@/app/practice";
 import { usePracticePlan } from "@/app/practice-plan";
 import { useRecords } from "@/app/records";
 import { useToday } from "@/app/study";
+import { Switch } from "@/app/switch";
 import type { Run } from "@/lib/logs/entry";
 import { kindStats } from "@/lib/practice/kinds";
 import { whyOf, type PracticePick, type PracticePlan } from "@/lib/practice/plan";
@@ -74,7 +75,9 @@ export function PracticeSetup({
       className="setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (scope === "plan") onStart(plan?.picks ?? [], "today");
+        if (scope === "plan") {
+          if (state === "ready") onStart(plan?.picks ?? [], "today");
+        }
         else if (today) {
           onStart(
             chosen.map((question) => ({ question, why: whyOf(question, history, today) })),
@@ -127,10 +130,9 @@ export function PracticeSetup({
               : `Day ${day}의 ${total}문제 중 ${solved}문제를 풀어 ${days[day - 1].rights}문제를 한 번에 맞혔어요.`}
           </p>
           {partly && (
-            <label className="switch">
-              <input type="checkbox" checked={onlyNew} onChange={(event) => setOnlyNew(event.target.checked)} />
-              안 푼 문제만
-            </label>
+            <div className="cells">
+              <Switch label="안 푼 문제만" on={onlyNew} onChange={setOnlyNew} />
+            </div>
           )}
         </fieldset>
       )}
@@ -139,12 +141,13 @@ export function PracticeSetup({
         <>
           <fieldset className="choice">
             <legend>유형</legend>
-            <ul className="kind-rows">
+            <ul className="kind-rows cells">
               {stats.list.map(({ kind, total: all, solved: done, wrongs, isWeak }) => (
                 <li key={kind}>
                   <label>
                     <input
                       type="checkbox"
+                      className="tick"
                       checked={kinds.includes(kind)}
                       onChange={() =>
                         setKinds((before) =>
@@ -167,13 +170,13 @@ export function PracticeSetup({
 
       {scope === "wrong" &&
         (missed.length === 0 ? (
-          <div className="empty-note">
+          <div className="empty-note panel">
             <h2>다시 풀 문제가 없어요</h2>
             <p>틀린 문제가 여기에 모여요. 서로 다른 날에 두 번 맞히면 빠져요.</p>
           </div>
         ) : (
           <>
-            <p>
+            <p className="range-count">
               서로 다른 날에 두 번 맞히면 빠져요. 답을 외워서 맞히지 않게, 추천은 틀린 지 3일 뒤와 다시 맞힌 지
               10일 뒤에 내요.
             </p>
@@ -184,8 +187,10 @@ export function PracticeSetup({
       {scope === "plan" ? (
         <>
           <Effects />
-          <button type="submit" className="primary start" disabled={!plan || plan.picks.length === 0}>
-            {!plan || plan.done === 0 ? "시작하기" : plan.left === 0 ? `${plan.picks.length}문제 더 풀기` : "이어서 풀기"}
+          <button type="submit" className="primary start" disabled={state !== "ready" || !plan || plan.picks.length === 0}>
+            {state === "checking"
+              ? "다른 기기의 기록을 확인하는 중…"
+              : !plan || plan.done === 0 ? "시작하기" : plan.left === 0 ? `${plan.picks.length}문제 더 풀기` : "이어서 풀기"}
           </button>
         </>
       ) : (
@@ -211,7 +216,7 @@ function TodayPlan({ plan }: { plan: PracticePlan }) {
   const [first, last] = [fresh[0]?.question.day, fresh.at(-1)?.question.day];
   if (picks.length === 0) {
     return (
-      <div className="plan">
+      <div className="plan panel">
         <h2>지금 낼 문제가 없어요</h2>
         <p>
           {waiting === 0 && unsolved === 0
@@ -222,7 +227,7 @@ function TodayPlan({ plan }: { plan: PracticePlan }) {
     );
   }
   return (
-    <div className="plan">
+    <div className="plan panel">
       <h2>{finished ? "오늘 몫을 마쳤어요" : <>오늘 남은 문제 <strong>{left}개</strong></>}</h2>
       <p>
         {finished
@@ -266,7 +271,7 @@ function TodayPlan({ plan }: { plan: PracticePlan }) {
 function Waiting({ unread }: { unread: boolean }) {
   const { recorder } = useRecords();
   return unread ? (
-    <div className="plan">
+    <div className="plan panel">
       <h2>아직 기록을 읽지 못했어요</h2>
       <p>시트의 기록을 한 번 읽어야 무엇을 풀었는지 알 수 있어요.</p>
       <button type="button" onClick={() => void recorder?.sync()}>

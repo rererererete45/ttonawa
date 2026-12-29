@@ -60,16 +60,21 @@ export function WordList({ opened }: { opened: string | null }) {
         )}
         {data && (
           <>
-            <input
-              type="search"
-              aria-label="단어나 뜻 검색"
-              placeholder="단어나 뜻 검색"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={filter.query}
-              onChange={(event) => change({ query: event.target.value })}
-            />
+            <div className="search">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 10.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.5 15.5L20 20" />
+              </svg>
+              <input
+                type="search"
+                aria-label="단어나 뜻 검색"
+                placeholder="단어나 뜻 검색"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={filter.query}
+                onChange={(event) => change({ query: event.target.value })}
+              />
+            </div>
             <fieldset>
               <legend className="hidden">책</legend>
               <div className="picks books">
@@ -88,28 +93,32 @@ export function WordList({ opened }: { opened: string | null }) {
               </div>
             </fieldset>
             <div className="selects">
-              <select
-                aria-label="Day"
-                value={filter.day}
-                onChange={(event) => change({ day: Number(event.target.value) })}
-              >
-                <option value={0}>모든 Day</option>
-                {days.map(([day, topic]) => (
-                  <option key={day} value={day}>
-                    Day {day} {(!filter.book || hasDayTopic(filter.book)) && topic}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="품사"
-                value={filter.pos}
-                onChange={(event) => change({ pos: event.target.value })}
-              >
-                <option value="">모든 품사</option>
-                {pos.map((each) => (
-                  <option key={each}>{each}</option>
-                ))}
-              </select>
+              <div className="menu">
+                <select
+                  aria-label="Day"
+                  value={filter.day}
+                  onChange={(event) => change({ day: Number(event.target.value) })}
+                >
+                  <option value={0}>모든 Day</option>
+                  {days.map(([day, topic]) => (
+                    <option key={day} value={day}>
+                      Day {day} {(!filter.book || hasDayTopic(filter.book)) && topic}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="menu">
+                <select
+                  aria-label="품사"
+                  value={filter.pos}
+                  onChange={(event) => change({ pos: event.target.value })}
+                >
+                  <option value="">모든 품사</option>
+                  {pos.map((each) => (
+                    <option key={each}>{each}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="count-row">
               <p role="status">{count.format(found.length)}개</p>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RecordStatus, useRecords } from "@/app/records";
-import { usePlan, useStudy } from "@/app/study";
+import { useStudy } from "@/app/study";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import { clock } from "@/lib/clock";
@@ -29,7 +29,6 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   const { data, topics } = useWords();
   const { recorder } = useRecords();
   const { study } = useStudy();
-  const { plan } = usePlan();
   /** 시작할 때의 단어로 끝까지 푼다. 그사이 목록이 새로 와도 문제가 바뀌지 않는다. */
   const [session, setSession] = useState<Session | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -71,20 +70,6 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
     [words],
   );
 
-  /** 오늘 화면의 `시작하기`로 왔으면 준비되는 대로 한 번 시작한다. */
-  const started = useRef(false);
-  useEffect(() => {
-    if (initialScope !== "today" || started.current || !plan || !recorder) return;
-    const timer = setTimeout(() => {
-      started.current = true;
-      if (!new URLSearchParams(window.location.search).has("start")) return;
-      // 새로 고치거나 돌아왔을 때 또 시작하지 않게 한다.
-      window.history.replaceState(null, "", "/quiz?scope=today");
-      if (plan.picks.length > 0) startPlan(plan);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [initialScope, plan, recorder, startPlan]);
-
   if (session && solving) {
     return (
       <QuizRound
@@ -110,7 +95,7 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
     <main className="quiz">
       <h1>단어 시험</h1>
       <LoadStatus />
-      <RecordStatus />
+      <RecordStatus onlyLeft />
       {/* 답을 남길 준비가 된 뒤에 시작할 수 있게 한다. */}
       {data && recorder && (
         <QuizSetup

@@ -52,16 +52,19 @@ const choicesOf = ({ en }: Line): string[] =>
   blanksOf(en).map((text, index) =>
     index === 0 && /^\W*\[\[[A-Z][a-z]/.test(en) ? text[0].toLowerCase() + text.slice(1) : text);
 
-/** 고를 보기. 정답을 모두 넣고, 같은 편의 다른 빈칸에서 낱말 수가 비슷한 것을 골라 섞는다. */
-export function chipsOf(line: Line, lines: readonly Line[], random: Random): string[] {
+/**
+ * 고를 보기. 정답을 모두 넣고, 같은 편의 다른 빈칸에서 낱말 수가 비슷한 것을 골라 섞는다.
+ * 짧은 편이라 모자라면 같은 책의 다른 편(more)에서 채운다.
+ */
+export function chipsOf(line: Line, lines: readonly Line[], random: Random, more: readonly Line[] = []): string[] {
   const answers = choicesOf(line);
   const size = (text: string) => text.split(" ").length;
   const taken = [...answers];
-  const others = shuffle(lines.flatMap(choicesOf), random)
+  const near = (from: readonly Line[]) => shuffle(from.flatMap(choicesOf), random)
     .map((text) => ({ text, far: Math.min(...answers.map((answer) => Math.abs(size(answer) - size(text)))) }))
     .sort((a, b) => a.far - b.far);
   const extra = Math.max(3, 4 - answers.length);
-  for (const { text } of others) {
+  for (const { text } of [...near(lines), ...near(more)]) {
     if (taken.length === answers.length + extra) break;
     if (!taken.some((each) => isSame(each, text))) taken.push(text);
   }

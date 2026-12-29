@@ -1,36 +1,42 @@
-/* 색, 글꼴, 모양은 명세서 11장을 따른다. */
+/* 색, 글꼴, 모양은 명세서 11장을 따른다. iOS의 묶은 목록처럼, 회색 바탕에 흰 묶음을 얹는다. */
 :root {
   color-scheme: light dark;
-  --background: #ffffff;
+  /* 바탕. 카드와 묶음이 놓이는 책상이다. */
+  --stage: #e9ecf1;
+  /* 바탕에 놓는 묶음, 버튼, 답 */
   --surface: #ffffff;
   --text: #17191e;
-  --text-muted: #596070;
+  --text-muted: #545b69;
   --accent: #2b50c8;
-  --right: #157a3f;
-  --wrong: #be3527;
-  /* 칸과 버튼의 테두리. 바탕과 3:1을 넘는다. */
+  --right: #12692f;
+  --wrong: #b02c1f;
+  /* 체크하는 동그라미의 테두리. 바탕과 3:1을 넘는다. */
   --line: #7d8492;
-  /* 줄 사이를 나누기만 하는 선 */
-  --hair: #e3e6ec;
+  /* 묶음 안에서 줄 사이를 나누는 선 */
+  --hair: #e0e3e9;
+  /* 바탕이나 묶음 위의 옅은 칸. 고르는 띠, 검색, 묶음 안의 버튼에 쓴다. */
+  --soft: rgb(118 118 128 / 0.12);
   /* 여럿 중에 고른 칸 */
   --pick: #ffffff;
-  /* 누르는 버튼. 검은 면은 여기와 지금 보는 탭에만 쓴다. */
+  /* 주로 누르는 버튼. 검은 면은 여기에만 쓴다. */
   --go: #17191e;
   --on-go: #ffffff;
-
-  /* 책상. 카드가 놓이는 면과 그 위의 글자, 버튼 */
-  --stage: #e9ecf1;
-  --on-stage: #17191e;
-  --on-stage-muted: #545b69;
-  --slab: #ffffff;
-  --slab-line: #d0d5de;
+  /* 켠 스위치 */
+  --on: #34c759;
+  /* 바탕에 놓인 버튼은 희고, 묶음 안의 버튼은 회색이다. */
+  --button: var(--surface);
+  /* 내용이 비쳐 보이는 아래쪽 탭 */
+  --bar-tint: rgb(249 250 252 / 0.9);
 
   /* 카드 */
   --card: #ffffff;
   --on-card: #17191e;
   --on-card-muted: #596070;
+  /* 카드는 어두운 화면에서도 밝은 종이라, 맞음과 틀림의 색도 그대로다. */
+  --card-right: #12692f;
+  --card-wrong: #b02c1f;
   --card-hair: #e3e6ec;
-  --card-shadow: 0 1px 2px rgb(23 25 30 / 0.08), 0 0.5rem 1.5rem rgb(23 25 30 / 0.07);
+  --card-shadow: 0 1px 2px rgb(23 25 30 / 0.06), 0 0.5rem 1.5rem rgb(23 25 30 / 0.07);
   /* 고리 구멍 */
   --ring: #c4cad5;
   --edge-near: #d6dbe4;
@@ -40,9 +46,7 @@
   --flag: #ffd766;
   --on-flag: #4d3500;
 
-  /* 책상 위의 채점 색. 글자, 막대, 칠한 칸 순서 */
-  --stage-right: #12692f;
-  --stage-wrong: #b02c1f;
+  /* 채점한 막대와 칠한 칸 */
   --right-bar: #2fa866;
   --wrong-bar: #e8604c;
   --again-bar: #6d8fe8;
@@ -61,39 +65,37 @@
 
   --word-font:
     "Atkinson Hyperlegible Next Variable", "Pretendard Variable", "Malgun Gothic", sans-serif;
-  --corner: 0.625rem;
-  --corner-card: 1rem;
+  --corner: 0.75rem;
+  --corner-card: 1.125rem;
+  /* 아래쪽 탭이 가리는 높이. 탭이 없으면 0 */
+  --bar: calc(3.375rem + env(safe-area-inset-bottom));
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #131416;
-    --surface: #1d1f22;
+    --stage: #131416;
+    --surface: #222428;
     --text: #ededef;
-    --text-muted: #a9adb5;
+    --text-muted: #b0b4bc;
     --accent: #9db8ff;
     --right: #66d693;
     --wrong: #ff9a8b;
     --line: #7e838d;
-    --hair: #2e3136;
-    --pick: #4c5058;
+    --hair: #35383e;
+    --soft: rgb(118 118 128 / 0.28);
+    --pick: #5a5e67;
     --go: #ededef;
     --on-go: #131416;
-    --stage: #1d1f22;
-    --on-stage: #ededef;
-    --on-stage-muted: #b3b7bf;
-    --slab: #2b2e33;
-    --slab-line: #41454c;
+    --on: #30d158;
+    --bar-tint: rgb(28 29 32 / 0.9);
     --card: #f1f1ef;
     --on-card: #17191e;
     --on-card-muted: #54585f;
     --card-hair: #cfd0d0;
     --card-shadow: none;
-    --ring: #1d1f22;
+    --ring: #131416;
     --edge-near: #a3a5a8;
     --edge-far: #6a6d72;
-    --stage-right: #66d693;
-    --stage-wrong: #ff9a8b;
     --right-bar: #52c987;
     --wrong-bar: #ff8a78;
     --again-bar: #9db8ff;
@@ -115,13 +117,15 @@
 
 body {
   margin: 0;
-  background: var(--background);
+  background: var(--stage);
   color: var(--text);
   font-family:
     "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   line-height: 1.5;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  /* 누른 표시는 아래의 :active로 한다. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 h1,
@@ -180,9 +184,10 @@ button,
   justify-content: center;
   min-height: 2.75rem;
   padding: 0 1rem;
-  border: 1px solid var(--line);
+  /* 고대비 화면에서는 이 자리에 선이 보인다. */
+  border: 1px solid transparent;
   border-radius: var(--corner);
-  background: var(--surface);
+  background: var(--button);
   color: var(--text);
   font: inherit;
   font-weight: 600;
@@ -191,13 +196,20 @@ button,
   cursor: pointer;
 }
 
+button,
+summary,
+label {
+  touch-action: manipulation;
+  user-select: none;
+}
+
 button:active:not(:disabled, [aria-disabled="true"]),
 .button:active {
+  opacity: 0.7;
   transform: scale(0.98);
 }
 
 .primary {
-  border-color: transparent;
   background: var(--go);
   color: var(--on-go);
 }
@@ -213,13 +225,208 @@ textarea {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
+  padding: 0.5rem 0.875rem;
+  border: 1px solid transparent;
   border-radius: var(--corner);
   background: var(--surface);
   color: var(--text);
   /* 16px보다 작으면 휴대폰이 입력할 때 화면을 확대한다. */
   font: inherit;
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* 고르는 칸. 오른쪽 끝에 위아래 화살표가 붙는다. */
+select {
+  appearance: none;
+  padding-right: 2rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+select:disabled {
+  opacity: 0.5;
+}
+
+.menu {
+  position: relative;
+  min-width: 0;
+}
+
+.menu::after {
+  --arrows: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E");
+  content: "";
+  position: absolute;
+  inset: 0 0.75rem 0 auto;
+  width: 0.625rem;
+  background: var(--text-muted);
+  mask: var(--arrows) center / 0.625rem 1rem no-repeat;
+  pointer-events: none;
+}
+
+/* 여러 개를 고르는 동그라미 */
+.tick {
+  appearance: none;
+  display: grid;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
+  padding: 0;
+  place-content: center;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.tick:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.tick:checked::before,
+.picks.many label:has(:checked)::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.4375rem;
+  border: solid currentcolor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-0.125rem) rotate(-45deg);
+}
+
+.tick:checked::before {
+  color: var(--surface);
+}
+
+/* 켜고 끄는 스위치. 누르는 자리는 줄 전체다. */
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toggle input {
+  appearance: none;
+  flex: none;
+  width: 3.1875rem;
+  height: 1.9375rem;
+  min-height: 0;
+  padding: 0.0625rem;
+  border-radius: 1rem;
+  background: var(--track, #e2e3e9);
+  cursor: pointer;
+  transition: background 200ms ease-out;
+}
+
+.toggle input::before {
+  content: "";
+  display: block;
+  width: 1.6875rem;
+  height: 1.6875rem;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0.1875rem 0.5rem rgb(0 0 0 / 15%), 0 0.0625rem 0.0625rem rgb(0 0 0 / 16%);
+  transition: transform 200ms ease-out;
+}
+
+.toggle input:checked {
+  background: var(--on);
+}
+
+.toggle input:checked::before {
+  transform: translateX(1.25rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  .toggle {
+    --track: #55585f;
+  }
+}
+
+@media (forced-colors: active) {
+  .toggle input,
+  .tick {
+    appearance: auto;
+  }
+}
+
+/* 흰 묶음. .cells는 줄을 쌓은 것이고, .panel은 제목까지 담은 것이다. */
+.cells,
+.panel {
+  --button: var(--soft);
+  overflow: hidden;
+  padding-inline: 1rem;
+  border-radius: var(--corner-card);
+  background: var(--surface);
+}
+
+.panel {
+  padding-block: 1rem;
+}
+
+.cells > * + *,
+:is(.lines, .facts, .word-rows, .kind-rows, .plan ul) > * + * {
+  border-top: 1px solid var(--hair);
+}
+
+/* 이름과 값을 양 끝에 놓은 줄 */
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.25rem;
+}
+
+.cell > :is(label, span) {
+  flex: none;
+  font-weight: 500;
+}
+
+/* 줄 안의 고르는 칸. 고른 것을 오른쪽 끝에 적는다. */
+.cell select {
+  flex: 1;
+  height: 3.25rem;
+  margin-right: -1rem;
+  padding: 0 2rem 0 0;
+  background: none;
+  color: var(--text-muted);
+  text-align: right;
+  text-align-last: right;
+}
+
+.cell.menu::after {
+  right: 0;
+}
+
+/* 묶음의 끝에서 초점 테두리가 잘리지 않게 안쪽에 그린다. */
+:is(.cell, .field) :is(input, select, textarea):focus-visible {
+  outline-offset: -3px;
+}
+
+.cell input[type="number"] {
+  width: 5.5rem;
+  padding-inline: 0.5rem;
+  background: var(--soft);
+  text-align: center;
+  appearance: textfield;
+}
+
+.cell input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+:is(.cells, .picks) + :is(.hint, .field-problem) {
+  margin: 0.5rem 0.25rem 0;
 }
 
 summary {
@@ -239,29 +446,31 @@ summary {
   outline: none;
 }
 
-/* 메뉴와 내용으로 나눈 화면 */
+/* 메뉴와 내용으로 나눈 화면. 휴대폰에서는 내용이 아래쪽 탭 밑으로 지나가며 비쳐 보인다. */
 .app {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
-/* 책상이 있는 화면은 상태 표시줄 자리까지 같은 색으로 잇는다. */
-.app:has(.desk, .round) {
-  background: var(--stage);
-}
-
 .app > main {
+  grid-area: 1 / 1 / -1 / -1;
   min-width: 0;
   min-height: 0;
+  /* 키보드로 옮겨 간 것이 탭 밑에 숨지 않게 */
+  scroll-padding-bottom: calc(var(--bar) + 1rem);
 }
 
 .app-nav {
+  z-index: 10;
+  grid-area: 2 / 1;
   display: flex;
-  border-top: 1px solid var(--hair);
-  background: var(--surface);
+  height: var(--bar);
   padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--soft);
+  background: var(--bar-tint);
+  backdrop-filter: saturate(1.8) blur(1.25rem);
 }
 
 .app-nav a {
@@ -271,18 +480,18 @@ summary {
   align-items: center;
   justify-content: center;
   gap: 0.125rem;
-  min-height: 4rem;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .app-nav svg {
-  width: 3.5rem;
-  height: 1.75rem;
-  padding: 0.125rem 0;
-  border-radius: 1rem;
+  width: 1.625rem;
+  height: 1.625rem;
+  stroke-width: 1.75;
 }
 
 .app-nav a[aria-current] {
@@ -291,42 +500,52 @@ summary {
 }
 
 .app-nav a[aria-current] svg {
-  background: var(--go);
-  color: var(--on-go);
+  fill: color-mix(in srgb, currentcolor 20%, transparent);
+  stroke-width: 2.25;
+}
+
+.app-nav a:active {
+  opacity: 0.5;
 }
 
 .app-nav a:focus-visible {
   outline-offset: -4px;
 }
 
-/* 좁은 화면의 탭은 5개다 (명세서 10.1). */
+/* 좁은 화면의 탭은 6개다 (명세서 10.1). */
 @media (max-width: 1023.98px) {
   .app-nav .wide-only {
     display: none;
   }
 }
 
-/* 넓은 화면에서는 메뉴도 책상의 일부다. */
+/* 넓은 화면에서는 메뉴도 바탕의 일부다. */
 @media (min-width: 1024px) {
+  :root {
+    --bar: 0rem;
+  }
+
   .app {
     grid-template: minmax(0, 1fr) / 13rem minmax(0, 1fr);
   }
 
   .app > main {
-    order: 1;
+    grid-area: 1 / 2;
   }
 
   .app-nav {
+    grid-area: 1 / 1;
     flex-direction: column;
     gap: 0.25rem;
+    height: auto;
     padding: 1.75rem 0.875rem;
     border: 0;
-    background: var(--stage);
+    background: none;
+    backdrop-filter: none;
   }
 
   .app-nav > b {
     padding: 0 0.75rem 1.25rem;
-    color: var(--on-stage);
     font-size: 1.5rem;
     font-weight: 800;
     letter-spacing: -0.03em;
@@ -340,62 +559,34 @@ summary {
     min-height: 2.75rem;
     padding: 0 0.75rem;
     border-radius: var(--corner);
-    color: var(--on-stage-muted);
     font-size: 1rem;
   }
 
   .app-nav svg {
     width: 1.375rem;
     height: 1.375rem;
-    padding: 0;
-    border-radius: 0;
   }
 
   .app-nav a:hover {
-    color: var(--on-stage);
+    color: var(--text);
   }
 
   .app-nav a[aria-current] {
-    background: var(--slab);
-    color: var(--on-stage);
-  }
-
-  .app-nav a[aria-current] svg {
-    background: none;
-    color: inherit;
+    background: var(--surface);
   }
 }
 
 /* 책상: 카드를 올려 두는 면 */
-.desk,
-.round,
-.cover {
-  background: var(--stage);
-  color: var(--on-stage);
-}
-
-:is(.desk, .round, .cover) :where(button, .button) {
-  border-color: var(--slab-line);
-  background: var(--slab);
-  color: var(--on-stage);
-}
-
-:is(.desk, .round, .cover) .primary {
-  border-color: transparent;
-  background: var(--go);
-  color: var(--on-go);
-}
-
 .desk {
   display: grid;
   grid-template-columns: minmax(0, 30rem);
   justify-content: center;
   gap: 1.25rem;
-  padding: 1rem 1.25rem 1.75rem;
+  padding: 1rem 1.25rem 0.25rem;
 }
 
 .desk p {
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
 }
 
 .desk > .status {
@@ -482,10 +673,6 @@ summary {
 
 .flash {
   grid-area: auto;
-  border: 1px solid var(--card-hair);
-  background:
-    radial-gradient(circle at 50% 1.375rem, var(--ring) 0.4375rem, transparent 0.5rem),
-    var(--card);
 }
 
 .flash .pos {
@@ -571,24 +758,28 @@ summary {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  padding: 0.1875rem;
-  border-radius: calc(var(--corner) + 0.1875rem);
-  background: var(--hair);
+  padding: 0.125rem;
+  border-radius: calc(var(--corner) - 0.125rem);
+  background: var(--soft);
 }
 
 .choice legend {
   margin-bottom: 0.5rem;
-  padding: 0;
+  padding: 0 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.picks label {
+.picks :is(label, button) {
   position: relative;
   display: grid;
-  min-height: 2.625rem;
+  min-height: 2.25rem;
   place-content: center;
   padding: 0 0.25rem;
-  border-radius: var(--corner);
+  border: 0;
+  border-radius: calc(var(--corner) - 0.25rem);
+  background: none;
   color: var(--text-muted);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -597,9 +788,16 @@ summary {
   cursor: pointer;
 }
 
-.picks label:has(:checked) {
+/* 띠는 얇아도 누르는 자리는 44px이다. */
+.picks :is(label, button)::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem 0;
+}
+
+.picks :is(label:has(:checked), [aria-pressed="true"]) {
   background: var(--pick);
-  box-shadow: 0 1px 3px rgb(23 25 30 / 0.16);
+  box-shadow: 0 1px 4px rgb(23 25 30 / 0.16);
   color: var(--text);
   font-weight: 700;
 }
@@ -629,23 +827,17 @@ summary {
   grid-auto-flow: column;
   align-items: center;
   gap: 0.375rem;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  min-height: 2.75rem;
+  border-radius: var(--corner);
+  background: var(--soft);
 }
 
 .picks.many label:has(:checked) {
-  border-color: var(--text);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--text);
+  background: var(--pick);
 }
 
 .picks.many label:has(:checked)::before {
-  content: "";
-  width: 0.75rem;
-  height: 0.4375rem;
-  border: solid currentcolor;
-  border-width: 0 0 2px 2px;
-  transform: translateY(-0.125rem) rotate(-45deg);
+  color: var(--accent);
 }
 
 /* 안내와 오류 */
@@ -660,44 +852,54 @@ summary {
 }
 
 .problem {
+  --button: var(--soft);
   display: grid;
   justify-items: start;
   gap: 0.5rem;
   padding: 0.875rem 1rem;
   border: 1px solid var(--wrong);
-  border-radius: var(--corner);
+  border-radius: var(--corner-card);
   background: var(--surface);
   color: var(--text);
 }
 
 .desk > .problem {
   padding: 0.875rem 1rem;
-  border-color: var(--stage-wrong);
-  background: none;
-  color: inherit;
 }
 
 /* 나가기 확인 */
-.leave {
-  width: min(26rem, calc(100vw - 2rem));
-  padding: 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: var(--corner-card);
+dialog.leave {
+  --button: var(--soft);
+  width: min(21rem, calc(100vw - 3rem));
+  padding: 1.375rem 1.25rem 1.25rem;
+  border: 0;
+  border-radius: 1.625rem;
   background: var(--surface);
   color: var(--text);
   text-align: left;
 }
 
 .leave::backdrop {
-  background: rgb(14 20 39 / 0.6);
+  background: rgb(0 0 0 / 0.4);
 }
 
-.leave h2 {
-  font-size: 1.25rem;
+.leave[open] {
+  animation: alert 180ms ease-out;
+}
+
+@keyframes alert {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+dialog.leave h2 {
+  font-size: 1.1875rem;
 }
 
 .leave p {
-  margin: 0.5rem 0 1.25rem;
+  margin: 0.375rem 0 1.25rem;
   color: var(--text-muted);
 }
 
@@ -708,33 +910,22 @@ summary {
 
 .leave .actions > * {
   flex: none;
-}
-
-.leave button {
-  border-color: var(--line);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.leave .primary {
-  border-color: transparent;
-  background: var(--go);
-  color: var(--on-go);
+  min-height: 3rem;
 }
 
 /* 휴대폰에서 뒤로 가기를 눌렀을 때의 안내. 아래쪽 탭 위에 뜬다. */
 .exit-note {
   position: fixed;
   z-index: 20;
-  inset: auto 1rem calc(5rem + env(safe-area-inset-bottom));
+  inset: auto 1rem calc(var(--bar) + 1rem);
   display: grid;
   justify-items: center;
   pointer-events: none;
 }
 
 .exit-note p {
-  padding: 0.75rem 1.125rem;
-  border-radius: var(--corner);
+  padding: 0.75rem 1.25rem;
+  border-radius: 1.5rem;
   background: var(--go);
   color: var(--on-go);
   font-size: 0.9375rem;
@@ -744,6 +935,7 @@ summary {
 
 /* 못 올린 기록과 오프라인 준비 */
 .records {
+  --button: var(--soft);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -751,8 +943,7 @@ summary {
   gap: 0.5rem 1rem;
   min-height: 1.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--corner);
+  border-radius: var(--corner-card);
   background: var(--surface);
 }
 
@@ -763,11 +954,14 @@ summary {
 
 /* 알릴 것이 없으면 자리를 차지하지 않게 글 한 줄로 둔다. */
 .records[data-calm="true"] {
-  padding: 0;
-  border: 0;
+  padding: 0 0.25rem;
   background: none;
   color: var(--text-muted);
   font-size: 0.9375rem;
+}
+
+.panel .records {
+  padding: 0;
 }
 
 .records[data-calm="true"] b {
@@ -792,15 +986,18 @@ summary {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
   padding: 1.25rem;
-  background: var(--background);
 }
 
 main.page,
 .today,
 .result {
   overflow-y: auto;
+}
+
+main.page {
+  padding-bottom: calc(1.25rem + var(--bar));
 }
 
 .page > * {
@@ -810,9 +1007,12 @@ main.page,
   margin-inline: auto;
 }
 
-.page > h1 {
-  font-size: 1.75rem;
-  letter-spacing: -0.03em;
+/* 화면의 이름 */
+:is(.page, .quiz, .today, .title-row) h1 {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
 }
 
 .page h2 {
@@ -833,21 +1033,19 @@ main.page,
   margin-top: -0.5rem;
 }
 
+/* 묶음 밖의 제목은 묶음 안의 글과 나란하게 들여 쓴다. */
+.page section:not(.panel) > :is(h2, .hint) {
+  padding-inline: 0.25rem;
+}
+
 @media (min-width: 1024px) {
-  .page {
+  .page,
+  main.page {
     padding: 2.5rem 2rem;
   }
 }
 
-/* 이름과 값을 양 끝에 놓은 줄 */
-.lines li {
-  border-bottom: 1px solid var(--hair);
-}
-
-.lines li:first-child {
-  border-top: 1px solid var(--hair);
-}
-
+/* 이름과 값을 양 끝에 놓은 목록 */
 .lines li:not(:has(> a)),
 .lines a {
   display: flex;
@@ -857,17 +1055,35 @@ main.page,
   min-height: 3.25rem;
 }
 
+/* 누른 표시가 묶음의 끝까지 닿게 한다. */
 .lines a {
+  margin-inline: -1rem;
+  padding-inline: 1rem;
   color: inherit;
   text-decoration: none;
+}
+
+.lines a:active {
+  background: var(--soft);
+}
+
+.lines a:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .lines a:hover {
+    background: var(--soft);
+  }
 }
 
 /* 누르면 다른 화면으로 가는 줄 */
 .ways a::after {
   content: "";
+  flex: none;
   width: 0.5rem;
   height: 0.5rem;
-  margin-right: 0.25rem;
+  margin: 0 0.125rem 0 -0.25rem;
   border: solid var(--line);
   border-width: 2px 2px 0 0;
   transform: rotate(45deg);
@@ -875,7 +1091,7 @@ main.page,
 
 .ways span {
   flex: 1;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .ways b {
@@ -888,7 +1104,7 @@ main.page,
 .result {
   display: flex;
   flex-direction: column;
-  background: var(--background);
+  padding-bottom: var(--bar);
 }
 
 .today > .desk,
@@ -901,15 +1117,15 @@ main.page,
   flex: 1 0 auto;
 }
 
+/* 넓은 화면에서도 위의 카드와 아래의 묶음이 같은 너비로 이어지게 */
+:is(.today, .result) > .page > * {
+  max-width: 30rem;
+}
+
 .today header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-}
-
-.today h1 {
-  font-size: 1.75rem;
-  letter-spacing: -0.03em;
 }
 
 .today .face {
@@ -954,12 +1170,12 @@ main.page,
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.25rem 1.25rem;
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
 }
 
 .kinds b {
   margin-right: 0.125rem;
-  color: var(--on-stage);
+  color: var(--text);
   font-size: 1.25rem;
 }
 
@@ -969,8 +1185,10 @@ main.page,
   font-size: 1.0625rem;
 }
 
+/* 로그아웃 */
 .today > .page > button {
-  width: auto;
+  min-height: 3.25rem;
+  border-radius: var(--corner-card);
 }
 
 .week {
@@ -1037,11 +1255,11 @@ main.page,
 /* 추천이 고른 단어 (시험의 범위 고르기) */
 .plan {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.375rem;
 }
 
 .plan h2 {
-  font-size: 1.375rem;
+  font-size: 1.25rem;
 }
 
 .plan p {
@@ -1050,18 +1268,20 @@ main.page,
 
 .plan button {
   justify-self: start;
+  margin-top: 0.5rem;
+}
+
+.plan ul {
+  margin-block: 0.375rem;
 }
 
 .plan li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.625rem 0;
-  border-bottom: 1px solid var(--hair);
-}
-
-.plan li:first-child {
-  border-top: 1px solid var(--hair);
+  min-height: 3rem;
+  padding-block: 0.5rem;
 }
 
 .plan .plan-notice {
@@ -1074,30 +1294,63 @@ main.page,
   font-size: 0.875rem;
 }
 
-.desk .plan button {
-  margin-top: 0.5rem;
-}
-
 /* 제목을 눌러 여닫는 묶음. 세모가 오른쪽이면 닫힌 것, 아래면 열린 것이다. */
 .fold {
+  --button: var(--soft);
   interpolate-size: allow-keywords;
+  border-radius: var(--corner-card);
+  background: var(--surface);
 }
 
-/* 닫힌 것끼리는 목록처럼 붙여 놓는다. */
-.page > .fold:not([open]) + .fold {
-  margin-top: -1.25rem;
+/* 이어진 묶음은 조금 붙여 놓는다. */
+.page > .fold + .fold {
+  margin-top: -0.5rem;
 }
 
 .fold > summary {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  /* 세모의 눌리는 자리는 넓게, 보이는 자리는 본문과 나란하게 둔다. */
-  margin-left: -0.375rem;
-  padding-block: 0.25rem;
-  border-radius: var(--corner);
+  gap: 0.25rem;
+  min-height: 3.25rem;
+  padding: 0.25rem 1rem 0.25rem 0.625rem;
+  border-radius: var(--corner-card);
   color: var(--text);
   list-style: none;
+}
+
+.fold > summary:active {
+  background: var(--soft);
+}
+
+.fold > summary:focus-visible {
+  outline-offset: -3px;
+}
+
+/* 묶음 안의 묶음. 바깥 제목은 바탕에 적고, 안쪽 묶음들을 한 칸에 담는다. */
+.fold.group {
+  background: none;
+}
+
+.fold.group > summary {
+  padding-left: 0;
+}
+
+.fold[data-level="3"] {
+  border-radius: 0;
+  background: none;
+}
+
+.fold[data-level="3"] + .fold[data-level="3"] {
+  background: linear-gradient(var(--hair) 0 0) 1rem 0 / calc(100% - 2rem) 1px no-repeat;
+}
+
+.fold > summary h2 {
+  font-size: 1.1875rem;
+}
+
+.fold > summary h3 {
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .fold > summary::-webkit-details-marker {
@@ -1119,7 +1372,10 @@ main.page,
 }
 
 .fold > summary > span {
+  flex: none;
+  max-width: 60%;
   margin-left: auto;
+  padding-left: 0.5rem;
   color: var(--text-muted);
   font-size: 0.9375rem;
   font-weight: 400;
@@ -1134,7 +1390,14 @@ main.page,
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  padding-top: 0.25rem;
+  padding: 0 1rem 1rem;
+}
+
+.fold.group > div {
+  gap: 0;
+  padding: 0;
+  border-radius: var(--corner-card);
+  background: var(--surface);
 }
 
 .fold::details-content {
@@ -1319,45 +1582,18 @@ main.page,
 
 /* 설정 */
 .settings-form,
-.settings-form > fieldset,
-.setting {
+.settings-form > fieldset {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
-.settings-form {
-  justify-items: start;
-}
-
-.settings-form > fieldset {
-  width: 100%;
-}
-
-.setting {
-  gap: 0.5rem;
-}
-
-.setting label,
-.setting legend {
-  padding: 0;
-  font-weight: 600;
-}
-
-.setting legend {
-  margin-bottom: 0.5rem;
-}
-
-.setting input[type="number"] {
-  max-width: 8rem;
-}
-
-.setting [aria-invalid] {
+.settings-form [aria-invalid] {
   border-color: var(--wrong);
   border-width: 2px;
 }
 
-.setting .field-problem {
+.settings-form .field-problem {
   color: var(--wrong);
   font-weight: 600;
 }
@@ -1367,8 +1603,22 @@ main.page,
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--hair);
+  padding: 0.625rem 0;
+}
+
+/* 단어로 가는 줄은 줄 전체가 눌린다. */
+.word-rows li:has(> a) {
+  position: relative;
+}
+
+.word-rows a::after {
+  content: "";
+  position: absolute;
+  inset: 0 -1rem;
+}
+
+.word-rows a:active::after {
+  background: var(--soft);
 }
 
 .word-rows b,

@@ -9,7 +9,14 @@ export function GET(_request: Request, { params }: { params: Promise<{ id: strin
   return ownerOnly(async () => {
     const { id } = await params;
     if (!isArticleId(id)) throw new RequestError(404, "not_found", "없는 음원이에요.");
-    const audio = await getDriveFiles().read(await audioFileOf(getSheetsClient(), id));
-    return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" } });
+    const { body, bytes } = await getDriveFiles().open(await audioFileOf(getSheetsClient(), id));
+    return new Response(body, {
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "private, no-store",
+        // 중간에 끊긴 것을 화면이 알아채고 기기에 저장하지 않게 한다.
+        ...(bytes !== null && { "X-Audio-Bytes": String(bytes) }),
+      },
+    });
   });
 }

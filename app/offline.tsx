@@ -71,7 +71,7 @@ export function OfflineProvider({ account, children }: { account: string; childr
           if (registration.active) void prepare();
         } else if (worker.state === "redundant" && !installed) {
           // 여기서 다시 준비하면 실패할 때마다 끝없이 받는다. 사용자가 누르거나 다시 연결되면 받는다.
-          setFiles((now) => (now === "ready" ? "update_failed" : now));
+          setFiles((now) => (now === "ready" || now === "newer" ? "update_failed" : now));
         }
       });
     };
@@ -103,6 +103,20 @@ export function OfflineProvider({ account, children }: { account: string; childr
 
 const number = new Intl.NumberFormat("ko-KR");
 
+/** 저장한 화면으로 열었는데 그사이 새 버전을 다 받았다. 보던 것이 사라지지 않게 누를 때만 바꾼다. */
+export function NewVersion() {
+  const { files } = useContext(OfflineContext);
+  if (files !== "newer") return null;
+  return (
+    <div className="records">
+      <p role="status">새 버전을 받았어요.</p>
+      <button type="button" onClick={() => window.location.reload()}>
+        바꾸기
+      </button>
+    </div>
+  );
+}
+
 /** 인터넷 없이 쓸 준비가 됐는지. 화면 파일, 단어, 기록이 모두 기기에 있을 때만 준비됐다고 한다. */
 export function OfflineStatus() {
   const { files, prepare } = useContext(OfflineContext);
@@ -110,7 +124,7 @@ export function OfflineStatus() {
   const { hasRead, storageBroken } = useRecords().records;
   if (!WORKER_ENABLED) return null;
 
-  if (files === "ready" && typeof kept === "number" && hasRead && !storageBroken) {
+  if ((files === "ready" || files === "newer") && typeof kept === "number" && hasRead && !storageBroken) {
     return (
       <div className="records" data-calm="true" data-offline="ready">
         <p role="status">

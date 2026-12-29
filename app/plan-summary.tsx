@@ -2,14 +2,14 @@
 
 import { summarize, type Plan } from "@/lib/study/today";
 import { useRecords } from "./records";
-import { usePlan } from "./study";
+import type { PlanState } from "./study";
 
 /** 오늘 몫과 까닭. 답을 미리 알려 주지 않게 단어는 보여 주지 않고 수만 보인다. */
 export function PlanSummary({ plan }: { plan: Plan }) {
   const { goal, done, left, picks, reviewsOnly } = plan;
   const finished = left === 0;
   return (
-    <div className="plan">
+    <div className="plan panel">
       <h2>{finished ? "오늘 몫을 마쳤어요" : <>오늘 남은 단어 <strong>{left}개</strong></>}</h2>
       {done > 0 && (
         <p>{finished ? `추천 단어 ${done}개를 풀었어요.` : `오늘 ${goal}개 중 ${done}개를 풀었어요.`}</p>
@@ -44,16 +44,15 @@ export function PlanSummary({ plan }: { plan: Plan }) {
 }
 
 /** 추천을 아직 만들 수 없을 때 */
-export function PlanWaiting() {
-  const plan = usePlan();
+export function PlanWaiting({ state }: { state: PlanState["state"] }) {
   const { recorder } = useRecords();
-  if (plan.ready) return null;
-  return plan.why === "loading" ? (
+  if (state === "ready" || state === "checking") return null;
+  return state === "loading" ? (
     <p className="status" role="status">
       오늘의 추천을 준비하는 중이에요…
     </p>
   ) : (
-    <div className="plan">
+    <div className="plan panel">
       <h2>아직 기록을 읽지 못했어요</h2>
       <p>시트의 기록을 한 번 읽어야 오늘의 추천을 만들 수 있어요.</p>
       <button type="button" onClick={() => void recorder?.sync()}>

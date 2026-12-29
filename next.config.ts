@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: {
     agentUpgrade: false,
+    // 미리 받은 화면을 쓰는 시간(초). 화면의 틀뿐이라 앱을 켜 둔 동안 그대로 써도 된다.
+    staleTimes: { static: 60 * 60 },
   },
   poweredByHeader: false,
   env: { APP_VERSION },

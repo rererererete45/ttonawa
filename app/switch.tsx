@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { keep, readKept } from "@/app/kept";
+import { keep, readKept } from "./kept";
 
 /** 켜고 끄는 스위치. iOS의 기본 스위치와 같은 모양이다. */
 export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {

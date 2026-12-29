@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PlanSummary, PlanWaiting } from "@/app/plan-summary";
 import { usePlan } from "@/app/study";
 import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
@@ -33,7 +33,18 @@ export function QuizSetup({
   );
   const available = booksIn(words);
   const wrongWords = useWrongWords(words);
-  const { plan } = usePlan();
+  const { plan, state } = usePlan();
+  // 오늘 화면의 `시작하기`로 왔으면 준비되는 대로 한 번 시작한다.
+  useEffect(() => {
+    if (state !== "ready") return;
+    const timer = setTimeout(() => {
+      if (!new URLSearchParams(window.location.search).has("start")) return;
+      // 새로 고치거나 돌아왔을 때 또 시작하지 않게 한다.
+      window.history.replaceState(null, "", "/quiz?scope=today");
+      if (plan.picks.length > 0) onStartPlan(plan);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [plan, state, onStartPlan]);
   const inNote = scope === "wrong";
   const chosen = inNote ? wrongWords.map(({ word }) => word) : wordsInRange(words, setup);
   const questions = setup.count > 0 ? Math.min(setup.count, chosen.length) : chosen.length;
@@ -47,8 +58,8 @@ export function QuizSetup({
     }));
 
   const daySelect = (label: string, value: number, change: (day: number) => Partial<Setup>) => (
-    <label className="labeled">
-      {label}
+    <label className="cell menu">
+      <span>{label}</span>
       <select
         value={value}
         disabled={!usesDays}
@@ -71,7 +82,7 @@ export function QuizSetup({
       onSubmit={(event) => {
         event.preventDefault();
         if (scope === "today") {
-          if (plan && plan.picks.length > 0) onStartPlan(plan);
+          if (state === "ready" && plan.picks.length > 0) onStartPlan(plan);
         } else if (questions > 0) onStart(setup, chosen);
       }}
     >
@@ -98,11 +109,11 @@ export function QuizSetup({
       </fieldset>
       {scope === "today" ? (
         <>
-          <PlanWaiting />
+          <PlanWaiting state={state} />
           {plan && <PlanSummary plan={plan} />}
           <Effects />
-          <button type="submit" className="primary start" disabled={!plan || plan.picks.length === 0}>
-            {plan?.left === 0 ? "더 풀기" : "시작하기"}
+          <button type="submit" className="primary start" disabled={state !== "ready" || plan.picks.length === 0}>
+            {state === "checking" ? "다른 기기의 기록을 확인하는 중…" : plan?.left === 0 ? "더 풀기" : "시작하기"}
           </button>
         </>
       ) : inNote ? (
@@ -126,7 +137,7 @@ export function QuizSetup({
             </div>
           </fieldset>
           {days.length > 0 && (
-            <div className="day-range">
+            <div className="cells">
               {daySelect("처음 Day", setup.from, (from) => ({ from, to: Math.max(from, setup.to) }))}
               {daySelect("마지막 Day", setup.to, (to) => ({ to, from: Math.min(to, setup.from) }))}
             </div>

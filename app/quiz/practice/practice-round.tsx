@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { RecordStatus } from "@/app/records";
-import { useStageThemeColor } from "@/app/theme-color";
 import { useWords } from "@/app/words/words-context";
 import { createWordFinder } from "@/lib/practice/link";
 import { RETRY_DAYS } from "@/lib/practice/config";
@@ -51,7 +50,6 @@ export function PracticeRound({
   const { data } = useWords();
   const find = useMemo(() => createWordFinder(data?.words ?? []), [data]);
   const { dialog, leave } = useLeaveGuard(true, LEAVE, onQuit);
-  useStageThemeColor();
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   /** 화면이 다시 그려지기 전에 또 눌러도 한 번만 받도록 최신 상태를 따로 둔다. */
   const latest = useRef(session);

@@ -14,6 +14,8 @@ export function AppNav() {
         <Link
           key={href}
           href={href}
+          // 화면의 틀에는 단어나 기록이 없다. 미리 받아 두면 누르자마자 바뀐다.
+          prefetch
           className={wideOnly ? "wide-only" : undefined}
           aria-current={href === here ? "page" : undefined}
         >

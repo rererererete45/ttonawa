@@ -1,11 +1,16 @@
 import { expect, test } from "vitest";
 import { rangeOf, wordAt } from "./player";
-import { articleIdOf, blanksOf, isSame, parseLineId, piecesOf, plainOf, readTimes, writeTimes } from "./rules";
-import { sampleLine } from "./fixture";
+import {
+  articleIdOf, blanksOf, filled, isArticleId, isSame, lastToHear, parseLineId, piecesOf, plainOf, readTimes, secondsOf,
+  toeicPartOf, writeTimes, type Article,
+} from "./rules";
+import { sampleArticle, sampleLine } from "./fixture";
 
 test("줄 번호를 읽고, 모양이 다르면 받지 않는다", () => {
   expect(parseLineId("L1-02-013")).toEqual({ book: 1, no: 2, line: 13 });
   expect(articleIdOf({ book: 1, no: 2 })).toBe("1-02");
+  expect(parseLineId("L35-02-013")).toEqual({ book: 35, no: 2, line: 13 });
+  expect([isArticleId("35-02"), isArticleId("1-02"), isArticleId("135-02"), isArticleId("05-02")]).toEqual([true, true, false, false]);
   for (const id of ["L0-02-001", "L1-00-001", "L1-02-000", "L1-2-1", "A-02-001", "P-02-101", ""]) {
     expect(parseLineId(id), id).toBeNull();
   }
@@ -47,4 +52,24 @@ test("한 줄만 틀 때 끝소리는 조금 넉넉히, 다음 줄의 첫소리�
   const lines = [sampleLine(1, "One two", 0.05), sampleLine(2, "Three four", 1.1), sampleLine(3, "Five six", 9)];
   const near = (index: number) => rangeOf(lines, index).map((each) => Number(each.toFixed(2)));
   expect([near(0), near(1), near(2)]).toEqual([[0, 1.1], [1, 2.28], [8.9, 10.18]]);
+});
+
+test("Part 3과 4를 이어 들을 때는 뒤의 물음을 뺀다", () => {
+  const article = sampleArticle("One two.", "Three four.", "What is it?");
+  const asked = { ...article, lines: article.lines.map((line, index) => ({ ...line, role: index === 2 ? ("Q" as const) : ("M" as const) })) };
+  const last = (section: string) => lastToHear({ ...asked, section });
+  expect([last("Part 3"), last("Part 4"), last("Part 2"), last("표현"), last("")]).toEqual([1, 1, 2, 2, 2]);
+  expect(secondsOf({ ...asked, section: "Part 3" })).toBe(11);
+  expect(["Part 1", "Part 4", "Part 5", "표현", "Part 11"].map((section) => toeicPartOf({ section }))).toEqual([1, 4, null, null, null]);
+});
+
+test("예전 앱이 기기에 둔 글에는 음원의 번호와 문제를 채운다", () => {
+  const before: Partial<Article> = sampleArticle("One two.");
+  delete before.unit;
+  delete before.track;
+  delete before.questions;
+  const kept = { articles: [before as Article], skipped: [], ready: true, etag: "x" };
+  expect(filled(kept)).toMatchObject({ etag: "x", articles: [{ unit: "", track: before.id, questions: [] }] });
+  const now = { ...sampleArticle("One two."), unit: "교재 / 1강", track: "11-01" };
+  expect(filled({ ...kept, articles: [now] }).articles).toEqual([now]);
 });

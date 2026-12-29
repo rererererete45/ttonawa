@@ -2,8 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { WordScreen } from "./[id]/word-screen";
-import { NewWordScreen } from "./new/new-word-screen";
+import { WordScreen } from "./word-screen";
+import { NewWordScreen } from "./new-word-screen";
 import { WordList } from "./word-list";
 
 /** 주소에서 열린 단어의 번호나 `new`. 목록이면 null */

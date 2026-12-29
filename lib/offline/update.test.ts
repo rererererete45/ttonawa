@@ -104,15 +104,15 @@ test("인터넷이 없으면 이 화면과 같은 버전만 준비됐다고 한�
   expect(await ready()).toBe("update_failed");
 });
 
-test("화면을 켜 둔 사이 더 새로운 버전으로 바뀌었으면 끊긴 뒤에도 준비됐다고 한다", async () => {
+test("화면을 켜 둔 사이 더 새로운 버전으로 바뀌었으면 새로 열라고 한다. 끊긴 뒤에도 같다", async () => {
   let online = true;
   const it = register({
     active: new FakeWorker("activated", { version: "newer" }),
     update: () => (online ? Promise.resolve() : offline()),
   });
-  expect(await prepareFiles(it, "new")).toBe("ready");
+  expect(await prepareFiles(it, "new")).toBe("newer");
   online = false;
-  expect(await prepareFiles(it, "new")).toBe("ready");
+  expect(await prepareFiles(it, "new")).toBe("newer");
 });
 
 test("저장된 화면이 없으면 준비하지 못했다고 한다", async () => {

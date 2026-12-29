@@ -59,7 +59,7 @@ export function PracticeResult({
         <RecordStatus />
         <section aria-labelledby="kinds-title">
           <h2 id="kinds-title">유형마다 맞힌 수</h2>
-          <dl className="facts">
+          <dl className="facts cells">
             {kinds.map(({ kind, total, right }) => (
               <div key={kind}>
                 <dt>{KIND_NAMES[kind]}</dt>

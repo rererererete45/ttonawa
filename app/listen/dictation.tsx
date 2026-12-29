@@ -13,8 +13,8 @@ import {
 } from "@/lib/listening/session";
 import { createRandom } from "@/lib/quiz/random";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
-import { usePlaying } from "./article-screen";
-import { Switch, useKeptSwitch } from "./switch";
+import { usePlaying } from "./use-player";
+import { Switch, useKeptSwitch } from "@/app/switch";
 
 const LEAVE = {
   title: "빈칸 채우기를 끝낼까요?",
@@ -26,10 +26,12 @@ const LEAVE = {
 const SETTLE_MS = 300;
 
 export function DictationRound({
-  round, article, player, onChange, onAnswer, onQuit,
+  round, article, book, player, onChange, onAnswer, onQuit,
 }: {
   round: Dictation;
   article: Article;
+  /** 같은 책의 편들 */
+  book: readonly Article[];
   player: Player;
   onChange: (round: Dictation) => void;
   onAnswer: (answer: DictationAnswer) => void;
@@ -57,7 +59,7 @@ export function DictationRound({
         <RecordStatus brief />
       </header>
       <Question
-        key={turn} line={round.queue[0]} article={article} player={player} typing={typing}
+        key={turn} line={round.queue[0]} article={article} book={book} player={player} typing={typing}
         answered={round.phase === "answered" ? round.answers.at(-1)! : null}
         onTyping={setTyping}
         onAnswer={(filled, ms) => {
@@ -83,10 +85,11 @@ export function DictationRound({
 }
 
 function Question({
-  line, article: { lines }, player, typing, answered, onTyping, onAnswer, onNext,
+  line, article: { lines }, book, player, typing, answered, onTyping, onAnswer, onNext,
 }: {
   line: Line;
   article: Article;
+  book: readonly Article[];
   player: Player;
   typing: boolean;
   answered: DictationAnswer | null;
@@ -95,7 +98,10 @@ function Question({
   onNext: () => void;
 }) {
   const answers = useMemo(() => blanksOf(line.en), [line]);
-  const [chips] = useState(() => chipsOf(line, lines, createRandom(crypto.getRandomValues(new Uint32Array(1))[0])));
+  const [chips] = useState(() => {
+    const random = createRandom(crypto.getRandomValues(new Uint32Array(1))[0]);
+    return chipsOf(line, lines, random, book.flatMap((each) => each.lines));
+  });
   const [filled, setFilled] = useState<readonly string[]>(() => answers.map(() => ""));
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   const shownAt = useRef(0);

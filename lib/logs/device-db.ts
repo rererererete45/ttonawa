@@ -50,6 +50,17 @@ interface Schema extends DBSchema {
   meta: { key: string; value: unknown };
 }
 
+/**
+ * known에 한 줄씩 둔 기록을 모두 꺼내면 5,000개에 0.2초가 넘게 걸린다. 같은 것을 한 덩어리로 묶은 사본은
+ * 그 10분의 1이면 꺼낸다. 앱을 열 때와 맞출 때마다 꺼내므로, 사본을 두고 그 뒤에 늘어난 것만 따로 꺼낸다.
+ * 시트에서 읽은 것만 담는다. 그런 기록은 처음부터 다시 읽을 때 말고는 바뀌지 않고, 그때 사본을 버린다.
+ */
+const PACK = "pack";
+/** known을 비울 때마다 바뀌는 값. 그 전에 꺼낸 것으로 사본을 만들지 않게 한다. */
+const FILLED = "filled";
+/** 사본에 없는 것이 이보다 많으면 다시 묶는다. */
+export const REPACK_AFTER = 100;
+
 type Names = ("outbox" | "known" | "meta")[];
 const STORES: Names = ["outbox", "known", "meta"];
 type Transaction = IDBPTransaction<Schema, Names, "readwrite">;
@@ -60,6 +71,11 @@ const storesOf = (tx: Transaction) => ({
   meta: tx.objectStore("meta"),
 });
 type Stores = ReturnType<typeof storesOf>;
+
+/** 시트에서 읽어 둔 것을 모두 버린다. */
+const clearKnown = ({ known, meta }: Stores): Promise<unknown>[] => [
+  known.clear(), meta.delete(PACK), meta.put(crypto.randomUUID(), FILLED),
+];
 
 export function openDeviceDb(name = "ttonawa"): DeviceDb {
   let opening: Promise<IDBPDatabase<Schema>> | null = null;
@@ -99,22 +115,39 @@ export function openDeviceDb(name = "ttonawa"): DeviceDb {
       await Promise.all([...run(storesOf(tx)), tx.done]);
     });
 
+  /** 없어도 되는 사본이라 저장하지 못하면 그만둔다. 다음에는 한 줄씩 꺼낸다. */
+  async function pack(rows: readonly KnownLog[], filled: unknown): Promise<void> {
+    const tx = (await open()).transaction("meta", "readwrite");
+    const same = (await tx.store.get(FILLED)) === filled;
+    await Promise.all([same && tx.store.put(rows.filter(({ seen }) => seen), PACK), tx.done]);
+  }
+
   return {
     load: (account) =>
       attempt(async (db) => {
         const tx = db.transaction(STORES, "readwrite");
-        const { outbox, known, meta } = storesOf(tx);
+        const stores = storesOf(tx);
+        const { outbox, known, meta } = stores;
         // 다른 계정으로 읽어 둔 기록은 섞지 않는다.
         if ((await meta.get("account")) !== account) {
-          await Promise.all([known.clear(), meta.delete("cursor"), meta.put(account, "account")]);
+          await Promise.all([...clearKnown(stores), meta.delete("cursor"), meta.put(account, "account")]);
         }
-        const [waiting, rows, cursor, sending] = await Promise.all([
+        const [waiting, ids, kept, filled, cursor, sending] = await Promise.all([
           outbox.getAll(),
-          known.getAll(),
+          known.getAllKeys(),
+          meta.get(PACK) as Promise<KnownLog[] | undefined>,
+          meta.get(FILLED),
           meta.get("cursor"),
           meta.get(`sending ${account}`),
         ]);
+        const missing = new Set(ids);
+        // 사본을 모르는 예전 버전의 화면이 기록을 지웠으면 쓰지 않는다.
+        const usable = kept?.every(({ entry }) => missing.delete(entry.log_id)) && missing.size <= REPACK_AFTER;
+        const rows = usable
+          ? [...kept!, ...(await Promise.all([...missing].map((id) => known.get(id)))).map((row) => row!)]
+          : await known.getAll();
         await tx.done;
+        if (!usable && rows.length > REPACK_AFTER) void pack(rows, filled).catch(() => undefined);
         const mine = waiting.filter((each) => each.account === account);
         return {
           outbox: mine.map(({ entry }) => entry),
@@ -127,11 +160,11 @@ export function openDeviceDb(name = "ttonawa"): DeviceDb {
     add: (account, entries) =>
       write(({ outbox }) => entries.map((entry) => outbox.put({ account, entry }))),
     applyPull: ({ clear, entries, cursor }) =>
-      write(({ outbox, known, meta }) => [
-        ...(clear ? [known.clear()] : []),
-        ...entries.map((entry) => known.put({ entry, seen: true })),
-        ...entries.map(({ log_id }) => outbox.delete(log_id)),
-        meta.put(cursor, "cursor"),
+      write((stores) => [
+        ...(clear ? clearKnown(stores) : []),
+        ...entries.map((entry) => stores.known.put({ entry, seen: true })),
+        ...entries.map(({ log_id }) => stores.outbox.delete(log_id)),
+        stores.meta.put(cursor, "cursor"),
       ]),
     settle: (entries) =>
       write(({ outbox, known }) => [
@@ -142,6 +175,6 @@ export function openDeviceDb(name = "ttonawa"): DeviceDb {
       write(({ meta }) => [
         sending ? meta.put(sending, `sending ${account}`) : meta.delete(`sending ${account}`),
       ]),
-    forget: () => write(({ known, meta }) => [known.clear(), meta.delete("cursor")]),
+    forget: () => write((stores) => [...clearKnown(stores), stores.meta.delete("cursor")]),
   };
 }
