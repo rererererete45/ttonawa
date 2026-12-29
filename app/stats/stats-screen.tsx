@@ -1,21 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { RecordStatus, useRecords } from "@/app/records";
 import { useStudy, useToday } from "@/app/study";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import { RECENT_DAYS } from "@/lib/study/config";
 import type { History } from "@/lib/study/history";
-import { createTopicKey, topicStats } from "@/lib/study/priority";
-import { countByDay, mostMissed, recentDays } from "@/lib/study/stats";
-import { dayLabel } from "@/lib/time";
+import { createTopicKey, topicStats, type TopicStat } from "@/lib/study/priority";
+import { dueDays, LEVELS, memoryOf } from "@/lib/study/memory";
+import { countByDay, depthOf, mostMissed } from "@/lib/study/stats";
+import { addDays, dayLabel, weekdayIndex, weekdayOf } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
 import type { Topics } from "@/lib/words/view";
 
 const MISSED = 20;
-const DAYS = 14;
+const WEEKS = 5;
+const DUE_DAYS = 7;
+/** 주제는 약한 것부터 이만큼만 펼쳐 둔다. */
+const TOPICS = 6;
+
+const number = new Intl.NumberFormat("ko-KR");
 
 export function StatsScreen() {
   const { data, topics } = useWords();
@@ -37,6 +43,8 @@ export function StatsScreen() {
       {shown &&
         (history.size > 0 ? (
           <>
+            <MemoryState history={history} words={data.words} />
+            <Coming history={history} words={data.words} today={today} />
             <Days history={history} today={today} />
             <TopicList history={history} words={data.words} topics={topics} today={today} />
             <Missed history={history} words={data.words} />
@@ -59,27 +67,100 @@ export function StatsScreen() {
 const length = (value: number, most: number) =>
   ({ "--length": most > 0 ? value / most : 0 }) as CSSProperties;
 
-function Days({ history, today }: { history: History; today: string }) {
-  const days = useMemo(() => recentDays(countByDay(history), today, DAYS), [history, today]);
-  const most = Math.max(...days.map(({ count }) => count));
-  const total = days.reduce((sum, { count }) => sum + count, 0);
+/** 푼 단어를 기억이 버티는 기간으로 나눈다. */
+function MemoryState({ history, words }: { history: History; words: readonly Word[] }) {
+  const { counts, seen, unseen } = useMemo(() => memoryOf(history, words), [history, words]);
   return (
-    <section aria-labelledby="days-title">
-      <h2 id="days-title">날짜별 학습량</h2>
+    <section aria-labelledby="memory-title">
+      <h2 id="memory-title">외운 정도</h2>
       <p className="hint">
-        최근 {DAYS}일 동안 {total}문제를 풀었어요. 틀려서 다시 푼 것은 세지 않아요.
+        지금까지 {number.format(seen)}개를 풀었고, {number.format(unseen)}개가 남았어요.
       </p>
-      <ul className="bars">
-        {days.map(({ day, count, wrongs }) => (
-          <li key={day}>
-            <span>{day === today ? "오늘" : dayLabel(day)}</span>
-            <i style={length(count, most)} aria-hidden="true" />
-            <span className="bar-value">
-              {count === 0 ? "쉬었어요" : <><b>{count}문제</b> 중 {wrongs}개 틀림</>}
-            </span>
+      <div className="memory" aria-hidden="true">
+        {LEVELS.map(({ key }) => counts[key] > 0 && <i key={key} data-level={key} style={{ flexGrow: counts[key] }} />)}
+      </div>
+      <ul className="legend">
+        {LEVELS.map(({ key, label }) => (
+          <li key={key}>
+            <i data-level={key} aria-hidden="true" />
+            <span>{label}</span>
+            <b>{number.format(counts[key])}개</b>
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** 앞으로 나올 복습. 지난 것은 오늘에 넣는다. */
+function Coming({ history, words, today }: { history: History; words: readonly Word[]; today: string }) {
+  const days = useMemo(() => dueDays(history, words, today, DUE_DAYS), [history, words, today]);
+  const most = Math.max(...days.map(({ count }) => count));
+  return (
+    <section aria-labelledby="coming-title">
+      <h2 id="coming-title">앞으로 {DUE_DAYS}일의 복습</h2>
+      <ol className="coming">
+        {days.map(({ day, count }, index) => (
+          <li key={day}>
+            <b>
+              {count}
+              <span className="hidden">개</span>
+            </b>
+            {count > 0 && <i style={length(count, most)} aria-hidden="true" />}
+            <span>{index === 0 ? "오늘" : index === 1 ? "내일" : weekdayOf(day)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** 월요일부터 시작하는 달력. 날을 누르면 그날 푼 수를 아래에 적는다. */
+function Days({ history, today }: { history: History; today: string }) {
+  const days = useMemo(() => countByDay(history), [history]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const monday = addDays(today, -((weekdayIndex(today) + 6) % 7));
+  const start = addDays(monday, -7 * (WEEKS - 1));
+  const shown = Array.from({ length: WEEKS * 7 }, (_, index) => addDays(start, index));
+  const studied = shown.flatMap((day) => days.get(day) ?? []);
+  const total = studied.reduce((sum, { count }) => sum + count, 0);
+  const day = picked && shown.includes(picked) ? picked : today;
+  const { count, wrongs } = days.get(day) ?? { count: 0, wrongs: 0 };
+  return (
+    <section aria-labelledby="days-title">
+      <h2 id="days-title">공부한 날</h2>
+      <p className="hint">
+        최근 {WEEKS}주 동안 {studied.length}일, {number.format(total)}문제를 풀었어요.
+      </p>
+      <div className="calendar">
+        {shown.slice(0, 7).map((each) => (
+          <span key={each} aria-hidden="true">
+            {weekdayOf(each)}
+          </span>
+        ))}
+        {shown.map((each) =>
+          each > today ? (
+            <i key={each} />
+          ) : (
+            <button
+              key={each}
+              type="button"
+              data-depth={depthOf(days.get(each)?.count ?? 0)}
+              aria-pressed={each === day}
+              aria-label={dayLabel(each)}
+              onClick={() => setPicked(each)}
+            >
+              {Number(each.slice(8))}
+            </button>
+          ),
+        )}
+      </div>
+      <p role="status">
+        <b>{dayLabel(day)}</b>{" "}
+        {count === 0
+          ? day === today ? "아직 풀지 않았어요" : "쉬었어요"
+          : `${count}문제를 풀어 ${count - wrongs}개를 한 번에 맞혔어요`}
+      </p>
     </section>
   );
 }
@@ -104,6 +185,18 @@ function TopicList({
     return `Day ${key} ${topics.get(Number(key)) ?? ""}`.trim();
   };
   const percent = (rate: number) => `${Math.round(rate * 100)}`;
+  const row = ({ key, attempts, wrongs, weakness, isWeak }: TopicStat) => (
+    <li key={key} data-weak={isWeak}>
+      <span>
+        {name(key)}
+        {isWeak && <em> 약해요</em>}
+      </span>
+      <span>
+        <b>{percent(weakness)}점</b> {attempts}번 중 {wrongs}번 틀림
+      </span>
+      <i style={length(weakness, 1)} aria-hidden="true" />
+    </li>
+  );
   return (
     <section aria-labelledby="topics-title">
       <h2 id="topics-title">주제별 약점</h2>
@@ -115,20 +208,13 @@ function TopicList({
             최근 {RECENT_DAYS}일의 첫 시도로 낸 약점 점수예요. 100에 가까울수록 약해요. 내 평균은{" "}
             {percent(average)}점이고, 평균보다 약한 주제의 새 단어를 먼저 내요.
           </p>
-          <ul className="bars topics">
-            {list.map(({ key, attempts, wrongs, weakness, isWeak }) => (
-              <li key={key}>
-                <span>
-                  {name(key)}
-                  {isWeak && <em> 약해요</em>}
-                </span>
-                <i style={length(weakness, 1)} aria-hidden="true" />
-                <span className="bar-value">
-                  <b>{percent(weakness)}점</b> · {attempts}번 중 {wrongs}번 틀림
-                </span>
-              </li>
-            ))}
-          </ul>
+          <ul className="topics">{list.slice(0, TOPICS).map(row)}</ul>
+          {list.length > TOPICS && (
+            <details>
+              <summary>나머지 주제 {list.length - TOPICS}개 보기</summary>
+              <ul className="topics">{list.slice(TOPICS).map(row)}</ul>
+            </details>
+          )}
         </>
       )}
     </section>

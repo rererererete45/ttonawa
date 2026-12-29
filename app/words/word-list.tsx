@@ -65,21 +65,22 @@ export function WordList({ opened }: { opened: string | null }) {
               value={filter.query}
               onChange={(event) => change({ query: event.target.value })}
             />
-            <fieldset className="books">
+            <fieldset>
               <legend className="hidden">책</legend>
-              {(["", ...BOOKS] as const).map((book) => (
-                <label key={book}>
-                  <input
-                    type="radio"
-                    name="book"
-                    className="hidden"
-                    checked={filter.book === book}
-                    onChange={() => change({ book })}
-                  />
-                  <span className="bubble" aria-hidden="true" />
-                  {book ? BOOK_NAMES[book] : "전체"}
-                </label>
-              ))}
+              <div className="picks books">
+                {(["", ...BOOKS] as const).map((book) => (
+                  <label key={book}>
+                    <input
+                      type="radio"
+                      name="book"
+                      className="hidden"
+                      checked={filter.book === book}
+                      onChange={() => change({ book })}
+                    />
+                    {book ? BOOK_NAMES[book] : "전체"}
+                  </label>
+                ))}
+              </div>
             </fieldset>
             <div className="selects">
               <select

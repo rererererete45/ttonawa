@@ -17,7 +17,7 @@
     "words:import": "node --env-file=.env.local --conditions=react-server --import tsx scripts/words-import.mts"
   },
   "dependencies": {
-    "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
     "idb": "^8.0.4",
     "next": "^16.5.3",
     "next-auth": "^4.24.15",

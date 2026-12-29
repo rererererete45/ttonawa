@@ -143,7 +143,7 @@ function SettingsFields({
         </div>
         <fieldset className="setting" aria-describedby="books-hint">
           <legend>새 단어를 낼 책</legend>
-          <div className="book-picks">
+          <div className="picks many">
             {available.map((book) => (
               <label key={book}>
                 <input
@@ -157,7 +157,6 @@ function SettingsFields({
                     );
                   }}
                 />
-                <span className="bubble" aria-hidden="true" />
                 {BOOK_NAMES[book]}
               </label>
             ))}

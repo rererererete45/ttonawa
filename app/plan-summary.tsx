@@ -1,6 +1,5 @@
 "use client";
 
-import type { CSSProperties } from "react";
 import { summarize, type Plan } from "@/lib/study/today";
 import { useRecords } from "./records";
 import { usePlan } from "./study";
@@ -14,11 +13,6 @@ export function PlanSummary({ plan }: { plan: Plan }) {
       <h2>{finished ? "오늘 몫을 마쳤어요" : <>오늘 남은 단어 <strong>{left}개</strong></>}</h2>
       {done > 0 && (
         <p>{finished ? `추천 단어 ${done}개를 풀었어요.` : `오늘 ${goal}개 중 ${done}개를 풀었어요.`}</p>
-      )}
-      {done > 0 && !finished && (
-        <div className="progress" aria-hidden="true">
-          <i style={{ "--length": done / goal } as CSSProperties} />
-        </div>
       )}
       {picks.length === 0 ? (
         <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>

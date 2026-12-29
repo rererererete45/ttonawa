@@ -7,7 +7,7 @@ import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
 import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOK_NAMES, BOOKS, type Topics } from "@/lib/words/view";
-import { canVibrate, readSetupText, setVibration, vibrationOn } from "./device";
+import { canVibrate, readSetupText, setSound, setVibration, soundOn, vibrationOn } from "./device";
 import { useWrongWords, WrongNote } from "./wrong-note";
 
 export type QuizScope = "today" | "range" | "wrong";
@@ -31,6 +31,7 @@ export function QuizSetup({
     parseSetup(readSetupText(), days.map(([day]) => day)),
   );
   const [vibrate, setVibrate] = useState(vibrationOn);
+  const [sound, setSoundState] = useState(soundOn);
   const available = BOOKS.filter((book) => words.some((word) => word.book === book && !word.archived));
   const wrongWords = useWrongWords(words);
   const { plan } = usePlan();
@@ -64,18 +65,33 @@ export function QuizSetup({
     </label>
   );
 
-  const vibration = canVibrate() && (
-    <label className="switch">
-      <input
-        type="checkbox"
-        checked={vibrate}
-        onChange={(event) => {
-          setVibrate(event.target.checked);
-          setVibration(event.target.checked);
-        }}
-      />
-      틀리면 진동하기
-    </label>
+  const effects = (
+    <div className="switches">
+      <label className="switch">
+        <input
+          type="checkbox"
+          checked={sound}
+          onChange={(event) => {
+            setSoundState(event.target.checked);
+            setSound(event.target.checked);
+          }}
+        />
+        효과음
+      </label>
+      {canVibrate() && (
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={vibrate}
+            onChange={(event) => {
+              setVibrate(event.target.checked);
+              setVibration(event.target.checked);
+            }}
+          />
+          틀리면 진동
+        </label>
+      )}
+    </div>
   );
 
   return (
@@ -88,31 +104,32 @@ export function QuizSetup({
         } else if (questions > 0) onStart(setup, chosen);
       }}
     >
-      <fieldset className="picks">
+      <fieldset className="choice">
         <legend>범위</legend>
-        {(["today", "range", "wrong"] as const).map((each) => (
-          <label key={each}>
-            <input
-              type="radio"
-              name="scope"
-              className="hidden"
-              checked={scope === each}
-              onChange={() => onScope(each)}
-            />
-            <span className="bubble" aria-hidden="true" />
-            {each === "today"
-              ? "오늘의 추천"
-              : each === "range"
-                ? "Day 범위"
-                : `오답노트 ${number.format(wrongWords.length)}개`}
-          </label>
-        ))}
+        <div className="picks">
+          {(["today", "range", "wrong"] as const).map((each) => (
+            <label key={each}>
+              <input
+                type="radio"
+                name="scope"
+                className="hidden"
+                checked={scope === each}
+                onChange={() => onScope(each)}
+              />
+              {each === "today"
+                ? "오늘의 추천"
+                : each === "range"
+                  ? "Day 범위"
+                  : `오답노트 ${number.format(wrongWords.length)}`}
+            </label>
+          ))}
+        </div>
       </fieldset>
       {scope === "today" ? (
         <>
           <PlanWaiting />
           {plan && <PlanSummary plan={plan} />}
-          {vibration}
+          {effects}
           <button type="submit" className="primary start" disabled={!plan || plan.picks.length === 0}>
             {plan?.left === 0 ? "더 풀기" : "시작하기"}
           </button>
@@ -121,20 +138,21 @@ export function QuizSetup({
         <WrongNote items={wrongWords} onLeave={() => onScope("range")} />
       ) : (
         <>
-          <fieldset className="picks">
+          <fieldset className="choice">
             <legend>책</legend>
-            {available.map((book) => (
-              <label key={book}>
-                <input
-                  type="checkbox"
-                  className="hidden"
-                  checked={setup.books.includes(book)}
-                  onChange={() => toggle(book)}
-                />
-                <span className="bubble" aria-hidden="true" />
-                {BOOK_NAMES[book]}
-              </label>
-            ))}
+            <div className="picks many">
+              {available.map((book) => (
+                <label key={book}>
+                  <input
+                    type="checkbox"
+                    className="hidden"
+                    checked={setup.books.includes(book)}
+                    onChange={() => toggle(book)}
+                  />
+                      {BOOK_NAMES[book]}
+                </label>
+              ))}
+            </div>
           </fieldset>
           {days.length > 0 && (
             <div className="day-range">
@@ -146,23 +164,24 @@ export function QuizSetup({
       )}
       {scope !== "today" && !(inNote && wrongWords.length === 0) && (
         <>
-          <fieldset className="picks">
+          <fieldset className="choice">
             <legend>문제 수</legend>
-            {COUNTS.map((count) => (
-              <label key={count}>
-                <input
-                  type="radio"
-                  name="count"
-                  className="hidden"
-                  checked={setup.count === count}
-                  onChange={() => setSetup((before) => ({ ...before, count }))}
-                />
-                <span className="bubble" aria-hidden="true" />
-                {count || "전체"}
-              </label>
-            ))}
+            <div className="picks">
+              {COUNTS.map((count) => (
+                <label key={count}>
+                  <input
+                    type="radio"
+                    name="count"
+                    className="hidden"
+                    checked={setup.count === count}
+                    onChange={() => setSetup((before) => ({ ...before, count }))}
+                  />
+                      {count || "전체"}
+                </label>
+              ))}
+            </div>
           </fieldset>
-          {vibration}
+          {effects}
           <p role="status" className="range-count">
             {chosen.length === 0
               ? "고른 범위에 단어가 없어요."

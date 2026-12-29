@@ -4,7 +4,7 @@ import type { LogEntry } from "@/lib/logs/rules";
 import { dayLabel } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
 import { historyOf } from "./history";
-import { countByDay, mostMissed, recentDays, streakOf } from "./stats";
+import { countByDay, depthOf, mostMissed, recentDays, streakOf } from "./stats";
 
 const log = (day: string, changes: Partial<LogEntry> = {}) =>
   sampleLog({ answered_at: `2026-${day}T00:30:00.000+09:00`, ...changes });
@@ -27,6 +27,10 @@ test("날짜별 학습량은 첫 시도만 세고 쉰 날은 0이다", () => {
     { day: "2026-12-26", count: 1, wrongs: 0 },
   ]);
   expect(dayLabel("2026-12-28")).toBe("12월 28일 (월)");
+});
+
+test("달력의 칸은 많이 푼 날일수록 진하다", () => {
+  expect([0, 1, 9, 10, 19, 20, 39, 40, 500].map(depthOf)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
 });
 
 test("자주 틀린 단어는 많이 틀린 순, 같으면 적게 푼 순이고 시트에 없는 단어는 뺀다", () => {

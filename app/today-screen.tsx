@@ -1,62 +1,146 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { countByDay, streakOf } from "@/lib/study/stats";
-import { dayLabel } from "@/lib/time";
+import { useMemo, type CSSProperties } from "react";
+import { countByDay, depthOf, recentDays, streakOf } from "@/lib/study/stats";
+import { summarize, type Plan } from "@/lib/study/today";
+import { dayLabel, weekdayOf } from "@/lib/time";
 import { OfflineStatus } from "./offline";
-import { PlanSummary, PlanWaiting } from "./plan-summary";
+import { PlanWaiting } from "./plan-summary";
+import { useWrongWords } from "./quiz/wrong-note";
 import { RecordStatus } from "./records";
 import { SignOutButton } from "./sign-out-button";
 import { usePlan, useStudy, useToday } from "./study";
+import { useStageThemeColor } from "./theme-color";
 import { LoadStatus } from "./words/load-status";
 import { useWords } from "./words/words-context";
 
 export function TodayScreen() {
   const { data } = useWords();
-  const { history } = useStudy();
   const today = useToday();
   const { plan, ready } = usePlan();
-  const streak = useMemo(() => (today ? streakOf(countByDay(history), today) : 0), [history, today]);
+  const wrongWords = useWrongWords(data?.words ?? NO_WORDS);
+  useStageThemeColor();
   return (
-    <main className="page today">
-      <header className="page-title">
-        <h1>오늘</h1>
-        {today && <p>{dayLabel(today)}</p>}
-      </header>
-      <LoadStatus />
-      {data && <PlanWaiting />}
-      {ready && (
+    <main className="today">
+      <section className="desk">
+        <header>
+          <h1>오늘</h1>
+          {today && <p>{dayLabel(today)}</p>}
+        </header>
+        <LoadStatus />
+        {data && <PlanWaiting />}
+        {ready && <TodayDeck plan={plan} />}
+      </section>
+      <div className="page">
+        {ready && today && <Week today={today} />}
+        <nav aria-label="바로 가기">
+          <ul className="lines ways">
+            <li>
+              <Link href="/quiz?scope=wrong">
+                <span>오답노트 풀기</span>
+                {ready && <b>{wrongWords.length}개</b>}
+              </Link>
+            </li>
+            {ready && plan.overdue > 0 && (
+              <li>
+                <Link href="/stats">
+                  <span>복습일이 된 단어</span>
+                  <b>{plan.overdue}개</b>
+                </Link>
+              </li>
+            )}
+            <li>
+              <Link href="/settings">
+                <span>설정</span>
+              </Link>
+            </li>
+          </ul>
+        </nav>
+        <RecordStatus onlyLeft />
+        <OfflineStatus />
+        <SignOutButton />
+      </div>
+    </main>
+  );
+}
+const NO_WORDS: never[] = [];
+
+/** 오늘 몫의 카드 묶음. 답을 미리 알려 주지 않게 단어는 보여 주지 않고 수만 보인다. */
+function TodayDeck({ plan: { goal, done, left, picks, reviewsOnly } }: { plan: Plan }) {
+  const finished = left === 0;
+  return (
+    <>
+      <div className="deck">
+        {[1, 2, 3].slice(0, Math.max(0, picks.length - 1)).map((depth) => (
+          <i key={depth} className="edge" style={{ "--depth": depth } as CSSProperties} />
+        ))}
+        <div className="card">
+          <div className="face" data-finished={finished}>
+            {finished ? (
+              <>
+                <h2>오늘 몫을 마쳤어요</h2>
+                <p>추천 단어 {done}개를 풀었어요.</p>
+              </>
+            ) : (
+              <>
+                <h2>
+                  오늘 남은 단어 <strong>{left}</strong>
+                </h2>
+                <div className="progress" aria-hidden="true">
+                  <i style={{ "--length": done / goal } as CSSProperties} />
+                </div>
+                <p>{done > 0 ? `${goal}개 중 ${done}개를 풀었어요.` : `하루에 ${goal}개씩 풀어요.`}</p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      {picks.length === 0 ? (
+        <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>
+      ) : (
         <>
-          <PlanSummary plan={plan} />
-          {plan.picks.length > 0 && (
-            <Link className="button primary start" href="/quiz?scope=today&start=1">
-              {plan.left === 0 ? "더 풀기" : plan.done > 0 ? "이어서 풀기" : "시작하기"}
-            </Link>
+          <ul className="kinds" aria-label={finished ? "더 풀면 나올 단어" : "이번에 나올 단어"}>
+            {summarize(picks).map(({ kind, label, count }) => (
+              <li key={kind}>
+                <b>{count}</b> {label}
+              </li>
+            ))}
+          </ul>
+          {reviewsOnly && (
+            <p>밀린 복습부터 봐요. 밀린 복습이 100개 이하로 줄면 새 단어를 다시 내요.</p>
           )}
-          <dl className="figures">
-            <div>
-              <dt>밀린 복습</dt>
-              <dd>{plan.overdue}개</dd>
-            </div>
-            <div className={streak > 0 ? "streak" : undefined}>
-              <dt>연속 학습일</dt>
-              <dd>{streak}일</dd>
-            </div>
-          </dl>
+          <Link className="button primary start" href="/quiz?scope=today&start=1">
+            {finished ? `${picks.length}개 더 풀기` : done > 0 ? "이어서 풀기" : "시작하기"}
+          </Link>
         </>
       )}
-      <nav className="actions" aria-label="바로 가기">
-        <Link className="button" href="/quiz?scope=wrong">
-          오답노트 풀기
-        </Link>
-        <Link className="button" href="/settings">
-          설정
-        </Link>
-      </nav>
-      <RecordStatus onlyLeft />
-      <OfflineStatus />
-      <SignOutButton />
-    </main>
+    </>
+  );
+}
+
+function Week({ today }: { today: string }) {
+  const { history } = useStudy();
+  const days = useMemo(() => countByDay(history), [history]);
+  const streak = streakOf(days, today);
+  return (
+    <section aria-labelledby="week-title">
+      <h2 id="week-title">
+        {streak > 0 ? `${streak}일째 이어서 공부하고 있어요` : "오늘 풀면 1일째가 돼요"}
+      </h2>
+      <ol className="week">
+        {recentDays(days, today, 7)
+          .reverse()
+          .map(({ day, count }) => (
+            <li key={day} data-depth={depthOf(count)} data-today={day === today}>
+              <span aria-hidden="true">{day === today ? "오늘" : weekdayOf(day)}</span>
+              <b aria-hidden="true">{count || ""}</b>
+              <span className="hidden">
+                {dayLabel(day)} {count > 0 ? `${count}문제` : "쉬었어요"}
+              </span>
+            </li>
+          ))}
+      </ol>
+    </section>
   );
 }

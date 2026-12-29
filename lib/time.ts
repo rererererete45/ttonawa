@@ -21,8 +21,12 @@ export const daysBetween = (from: string, to: string): number =>
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
+/** 0이 일요일 */
+export const weekdayIndex = (day: string): number => new Date(midnight(day)).getUTCDay();
+export const weekdayOf = (day: string): string => WEEKDAYS[weekdayIndex(day)];
+
 /** 화면에 보일 날짜. 예: `12월 28일 (월)` */
 export function dayLabel(day: string): string {
   const [, month, date] = day.split("-").map(Number);
-  return `${month}월 ${date}일 (${WEEKDAYS[new Date(midnight(day)).getUTCDay()]})`;
+  return `${month}월 ${date}일 (${weekdayOf(day)})`;
 }
