@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { createSerwistRoute } from "@serwist/turbopack";
 
 /**
@@ -12,6 +11,6 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   globIgnores: ["**/*.map"],
   esbuildOptions: {
     sourcemap: false,
-    define: { "self.__APP_VERSION": JSON.stringify(randomUUID()) },
+    define: { "self.__APP_VERSION": JSON.stringify(process.env.APP_VERSION) },
   },
 });

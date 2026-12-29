@@ -4,7 +4,8 @@ import { SerwistProvider, useSerwist } from "@serwist/turbopack/react";
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
-import { claimDevice, prepareFiles, removeWorker, type FilesState } from "@/lib/offline/browser";
+import { claimDevice, removeWorker } from "@/lib/offline/browser";
+import { prepareFiles, retrySwitch, type FilesState } from "@/lib/offline/update";
 import { useRecords } from "./records";
 import { SignInLink } from "./words/load-status";
 import { useWords } from "./words/words-context";
@@ -12,6 +13,8 @@ import { useWords } from "./words/words-context";
 /** 개발 모드에서는 서비스 워커를 끈다 (명세서 13.2). */
 const ENABLED = process.env.NODE_ENV === "production";
 const OPTIONS: RegistrationOptions = { scope: "/", updateViaCache: "none" };
+/** 새 버전으로 바꾸기를 미뤘으면 이만큼마다 시험이 끝났는지 본다. */
+const SWITCH_RETRY_MS = 5_000;
 
 type Files = FilesState | "preparing" | "unsupported";
 const OfflineContext = createContext<{ files: Files; prepare: () => void }>({
@@ -54,11 +57,12 @@ function Preparer({ account, children }: { account: string; children: ReactNode 
     show("preparing");
     try {
       await claimDevice(account);
-      // 등록하면 새 버전이 있는지도 함께 확인한다.
-      const registered = await serwist?.register();
+      // 이미 등록했으면 새 버전은 prepareFiles에서 한 번만 확인한다.
+      const known = await navigator.serviceWorker.getRegistration();
+      const registered = known?.active ? known : await serwist?.register();
       if (!registered) return show("failed");
       setRegistration(registered);
-      show(await prepareFiles(registered));
+      show(await prepareFiles(registered, process.env.APP_VERSION));
     } catch {
       show("failed");
     }
@@ -79,14 +83,39 @@ function Preparer({ account, children }: { account: string; children: ReactNode 
     if (!registration) return;
     const watch = () => {
       const worker = registration.installing;
+      let installed = false;
       worker?.addEventListener("statechange", () => {
-        if (worker.state === "installed" && registration.active) void prepare();
+        if (worker.state === "installed") {
+          installed = true;
+          if (registration.active) void prepare();
+        } else if (worker.state === "redundant" && !installed) {
+          // 여기서 다시 준비하면 실패할 때마다 끝없이 받는다. 사용자가 누르거나 다시 연결되면 받는다.
+          setFiles((now) => (now === "ready" ? "update_failed" : now));
+        }
       });
     };
+    const switched = () => void prepare();
     watch();
     registration.addEventListener("updatefound", watch);
-    return () => registration.removeEventListener("updatefound", watch);
+    // 다른 창이나 서비스 워커가 새 버전으로 바꿨다. 화면은 그대로 두고 준비됐는지만 다시 본다.
+    navigator.serviceWorker.addEventListener("controllerchange", switched);
+    return () => {
+      registration.removeEventListener("updatefound", watch);
+      navigator.serviceWorker.removeEventListener("controllerchange", switched);
+    };
   }, [registration, prepare]);
+
+  useEffect(() => {
+    if (!registration || files !== "held") return;
+    const retry = () =>
+      void retrySwitch(registration).then((done) => (done ? prepare() : undefined), () => undefined);
+    const timer = setInterval(retry, SWITCH_RETRY_MS);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [registration, files, prepare]);
 
   return <OfflineContext value={{ files, prepare }}>{children}</OfflineContext>;
 }
@@ -119,6 +148,7 @@ export function OfflineStatus() {
   let canRetry = false;
   if (problem?.kind === "signed_out") return <SignedOut />;
   if (files === "unsupported") text = "이 브라우저에서는 오프라인으로 쓸 수 없어요.";
+  else if (offline && files === "update_failed") text = "새 버전을 아직 받지 못했어요. 인터넷에 연결되면 받아요.";
   else if (offline) text = "아직 오프라인 준비가 안 됐어요. 인터넷에 연결되면 준비해요.";
   else if (kept === "failed" || storageBroken) {
     text = "이 기기에 저장하지 못했어요. 남은 저장 공간을 확인해 주세요.";
@@ -126,13 +156,16 @@ export function OfflineStatus() {
   } else if (files === "failed" || problem) {
     text = "오프라인 준비를 마치지 못했어요.";
     canRetry = true;
-  } else if (files === "reopen") text = "앱을 완전히 닫았다가 다시 열면 오프라인 준비가 끝나요.";
+  } else if (files === "update_failed") {
+    text = "새 버전을 받지 못했어요. 지금 인터넷이 끊기면 예전 화면이 열려요.";
+    canRetry = true;
+  } else if (files === "held") text = "새 버전을 받았어요. 다른 창에 열린 시험을 닫으면 바뀌어요.";
   return (
     <div className="records" data-calm={!canRetry} data-offline="waiting">
       <p role="status">{text}</p>
       {canRetry && (
         <button type="button" disabled={loading} onClick={retry}>
-          다시 준비하기
+          {files === "update_failed" ? "다시 받기" : "다시 준비하기"}
         </button>
       )}
     </div>
