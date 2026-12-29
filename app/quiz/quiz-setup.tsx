@@ -1,25 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import { PlanSummary, PlanWaiting } from "@/app/plan-summary";
+import { usePlan } from "@/app/study";
 import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
+import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOK_NAMES, BOOKS, type Topics } from "@/lib/words/view";
 import { canVibrate, readSetupText, setVibration, vibrationOn } from "./device";
 import { useWrongWords, WrongNote } from "./wrong-note";
 
-export type QuizScope = "range" | "wrong";
+export type QuizScope = "today" | "range" | "wrong";
 
 const number = new Intl.NumberFormat("ko-KR");
 
 /** 단어를 받은 뒤에 브라우저에서만 그린다. */
 export function QuizSetup({
-  words, topics, scope, onScope, onStart,
+  words, topics, scope, onScope, onStart, onStartPlan,
 }: {
   words: readonly Word[];
   topics: Topics;
   scope: QuizScope;
   onScope: (scope: QuizScope) => void;
   onStart: (setup: Setup, chosen: readonly Word[]) => void;
+  /** 오늘의 추천을 시작한다. */
+  onStartPlan: (plan: Plan) => void;
 }) {
   const days = [...topics].sort(([a], [b]) => a - b);
   const [setup, setSetup] = useState(() =>
@@ -28,6 +33,7 @@ export function QuizSetup({
   const [vibrate, setVibrate] = useState(vibrationOn);
   const available = BOOKS.filter((book) => words.some((word) => word.book === book && !word.archived));
   const wrongWords = useWrongWords(words);
+  const { plan } = usePlan();
   const inNote = scope === "wrong";
   const chosen = inNote ? wrongWords.map(({ word }) => word) : wordsInRange(words, setup);
   const questions = setup.count > 0 ? Math.min(setup.count, chosen.length) : chosen.length;
@@ -58,17 +64,33 @@ export function QuizSetup({
     </label>
   );
 
+  const vibration = canVibrate() && (
+    <label className="switch">
+      <input
+        type="checkbox"
+        checked={vibrate}
+        onChange={(event) => {
+          setVibrate(event.target.checked);
+          setVibration(event.target.checked);
+        }}
+      />
+      틀리면 진동하기
+    </label>
+  );
+
   return (
     <form
       className="setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (questions > 0) onStart(setup, chosen);
+        if (scope === "today") {
+          if (plan && plan.picks.length > 0) onStartPlan(plan);
+        } else if (questions > 0) onStart(setup, chosen);
       }}
     >
       <fieldset className="picks">
         <legend>범위</legend>
-        {(["range", "wrong"] as const).map((each) => (
+        {(["today", "range", "wrong"] as const).map((each) => (
           <label key={each}>
             <input
               type="radio"
@@ -78,11 +100,24 @@ export function QuizSetup({
               onChange={() => onScope(each)}
             />
             <span className="bubble" aria-hidden="true" />
-            {each === "range" ? "Day 범위" : `오답노트 ${number.format(wrongWords.length)}개`}
+            {each === "today"
+              ? "오늘의 추천"
+              : each === "range"
+                ? "Day 범위"
+                : `오답노트 ${number.format(wrongWords.length)}개`}
           </label>
         ))}
       </fieldset>
-      {inNote ? (
+      {scope === "today" ? (
+        <>
+          <PlanWaiting />
+          {plan && <PlanSummary plan={plan} />}
+          {vibration}
+          <button type="submit" className="primary start" disabled={!plan || plan.picks.length === 0}>
+            {plan?.left === 0 ? "더 풀기" : "시작하기"}
+          </button>
+        </>
+      ) : inNote ? (
         <WrongNote items={wrongWords} onLeave={() => onScope("range")} />
       ) : (
         <>
@@ -109,7 +144,7 @@ export function QuizSetup({
           )}
         </>
       )}
-      {!(inNote && wrongWords.length === 0) && (
+      {scope !== "today" && !(inNote && wrongWords.length === 0) && (
         <>
           <fieldset className="picks">
             <legend>문제 수</legend>
@@ -127,19 +162,7 @@ export function QuizSetup({
               </label>
             ))}
           </fieldset>
-          {canVibrate() && (
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={vibrate}
-                onChange={(event) => {
-                  setVibrate(event.target.checked);
-                  setVibration(event.target.checked);
-                }}
-              />
-              틀리면 진동하기
-            </label>
-          )}
+          {vibration}
           <p role="status" className="range-count">
             {chosen.length === 0
               ? "고른 범위에 단어가 없어요."

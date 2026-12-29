@@ -1,6 +1,7 @@
 // API가 함께 쓰는 틀: 주인 확인, 요청 읽기, 오류를 정해진 JSON으로 바꾸기
 import "server-only";
 import { createHash } from "node:crypto";
+import { accountOf } from "@/lib/auth/account";
 import { getOwner } from "@/lib/auth/owner";
 import type { Owner } from "@/lib/auth/verify";
 import { unauthorizedResponse } from "@/lib/auth/verify";
@@ -78,6 +79,13 @@ export async function ownerOnly(run: (owner: Owner) => Promise<Response>): Promi
     return await run(owner);
   } catch (error) {
     return errorResponse(error);
+  }
+}
+
+/** 기기의 기록이 지금 로그인한 계정의 것인지 본다. 화면을 연 뒤 다른 계정으로 바뀌었을 수 있다. */
+export function checkAccount(owner: Owner, account: unknown): void {
+  if (account !== accountOf(owner)) {
+    throw new RequestError(409, "other_account", "다른 계정의 기록이에요.");
   }
 }
 

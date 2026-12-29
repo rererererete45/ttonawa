@@ -1,0 +1,93 @@
+"use client";
+
+import {
+  createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode,
+} from "react";
+import { clock } from "@/lib/clock";
+import { EMPTY_SETTINGS, type SettingsState, type SettingsStore } from "@/lib/settings/store";
+import { openSettings, openStudy } from "@/lib/study/browser";
+import { EMPTY_STUDY, type Study, type StudyState } from "@/lib/study/study";
+import { planToday, type Plan } from "@/lib/study/today";
+import { kstDay } from "@/lib/time";
+import { useRecords } from "./records";
+import { useWords } from "./words/words-context";
+
+interface Opened {
+  study: Study;
+  settings: SettingsStore;
+}
+const StudyContext = createContext<Opened | null>(null);
+
+/** 기록이 바뀌면 추천에 쓸 상태를 다시 계산하고, 설정을 읽는다. */
+export function StudyProvider({ account, children }: { account: string; children: ReactNode }) {
+  const [opened, setOpened] = useState<Opened | null>(null);
+  useEffect(() => {
+    // 기기 저장소는 화면이 열린 뒤에만 쓸 수 있다.
+    const timer = setTimeout(
+      () => setOpened({ study: openStudy(account), settings: openSettings(account) }),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [account]);
+  return <StudyContext value={opened}>{children}</StudyContext>;
+}
+
+const nothing = () => () => undefined;
+const noStudy = () => EMPTY_STUDY;
+const noSettings = () => EMPTY_SETTINGS;
+
+export function useStudy(): StudyState & { study: Study | null } {
+  const study = useContext(StudyContext)?.study ?? null;
+  const state = useSyncExternalStore(study?.subscribe ?? nothing, study?.snapshot ?? noStudy, noStudy);
+  return { ...state, study };
+}
+
+export function useSettings(): SettingsState & { store: SettingsStore | null } {
+  const store = useContext(StudyContext)?.settings ?? null;
+  const state = useSyncExternalStore(store?.subscribe ?? nothing, store?.snapshot ?? noSettings, noSettings);
+  return { ...state, store };
+}
+
+const DAY_CHECK_MS = 10_000;
+
+function watchDay(changed: () => void) {
+  const timer = setInterval(changed, DAY_CHECK_MS);
+  document.addEventListener("visibilitychange", changed);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", changed);
+  };
+}
+
+/** 한국 시간의 오늘. 화면을 켜 둔 채 자정을 넘기면 바뀐다. 서버에서 그릴 때는 모른다. */
+export const useToday = (): string | null =>
+  useSyncExternalStore(watchDay, () => kstDay(clock.now()), () => null);
+
+/** 다른 기기의 기록을 확인하는 일이 이보다 오래 걸리면 알고 있는 기록으로 시작할 수 있게 한다. */
+const PATIENCE_MS = 5_000;
+
+/** loading: 준비하는 중, unread: 시트의 기록을 읽지 못해 추천할 수 없음 */
+export function usePlan(): { plan: Plan; ready: true } | { plan: null; ready: false; why: "loading" | "unread" } {
+  const { data, topics } = useWords();
+  const { records } = useRecords();
+  const { history, current } = useStudy();
+  const { settings, known, problem } = useSettings();
+  const today = useToday();
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setPatient(false), PATIENCE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const words = data?.words;
+  const plan = useMemo(
+    () => (words && today ? planToday({ words, topics, history, settings, today }) : null),
+    [words, topics, history, settings, today],
+  );
+  // 기록을 모르고 추천하면 이미 외운 단어를 처음 보는 단어로 낸다.
+  if (records.ready && records.checked && !records.hasRead) return { plan: null, ready: false, why: "unread" };
+  const settled =
+    records.hasRead && current &&
+    (records.checked || !patient) && (known || problem !== null || !patient);
+  return plan && settled ? { plan, ready: true } : { plan: null, ready: false, why: "loading" };
+}

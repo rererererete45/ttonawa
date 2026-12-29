@@ -24,6 +24,10 @@ export interface Records {
   ready: boolean;
   /** 시트의 기록을 한 번이라도 읽었는가 */
   hasRead: boolean;
+  /** 앱을 연 뒤 시트의 기록을 확인해 보았는가. 끊겨서 읽지 못했어도 참이다. */
+  checked: boolean;
+  /** 못 올린 기록이 없고, 알고 있는 기록을 모두 시트에서 읽었다. */
+  complete: boolean;
   /** 알고 있는 모든 기록. 못 올린 것도 들어 있고 log_id는 겹치지 않는다. */
   entries: readonly LogEntry[];
   /** 못 올린 기록의 수. 아래 unwritten과 rejected도 들어 있다. */
@@ -40,7 +44,7 @@ export interface Records {
 }
 
 export const EMPTY_RECORDS: Records = {
-  ready: false, hasRead: false, entries: [], pending: 0, unwritten: 0, rejected: 0, others: 0,
+  ready: false, hasRead: false, checked: false, complete: false, entries: [], pending: 0, unwritten: 0, rejected: 0, others: 0,
   storageBroken: false, sync: { kind: "idle" },
 };
 
@@ -80,6 +84,9 @@ export class Recorder {
   private turn: Promise<void> = Promise.resolve();
   private running: Promise<void> | null = null;
   private again = false;
+  private checked = false;
+  /** 다음에 읽을 때 시트를 처음부터 다시 읽는다. */
+  private fromStart = false;
   private sinceSync = 0;
   private failures = 0;
   private cancelRetry: (() => void) | null = null;
@@ -126,6 +133,18 @@ export class Recorder {
     return this.running;
   }
 
+  /**
+   * 시트의 기록을 처음부터 다시 읽는다. 끝까지 읽은 뒤에만 읽어 둔 것을 바꾸고, 못 올린 기록은 건드리지 않는다.
+   * 다 읽고 다 올렸으면 참
+   */
+  async reread(): Promise<boolean> {
+    this.fromStart = true;
+    await this.sync();
+    const done = !this.fromStart && this.state.kind === "idle";
+    this.fromStart = false;
+    return done;
+  }
+
   private async syncUntilDone(): Promise<void> {
     try {
       while (this.again) {
@@ -133,6 +152,8 @@ export class Recorder {
         this.cancelRetry?.();
         this.cancelRetry = null;
         await this.deps.lock(() => this.syncOnce());
+        this.checked = true;
+        this.emit(false);
       }
     } finally {
       // 위의 확인과 같은 순간에 비워야 그사이 부른 sync()가 묻히지 않는다.
@@ -204,8 +225,9 @@ export class Recorder {
 
   /** 마지막으로 읽은 행 다음부터 끝까지 읽는다. */
   private async pull(): Promise<ApiFailure | null> {
-    let cursor = this.cursor;
-    let clear = false;
+    const { fromStart } = this;
+    let clear = fromStart;
+    let cursor = clear ? null : this.cursor;
     let entries: LogEntry[] = [];
     for (let more = true; more; ) {
       const result = await this.deps.api.pull(this.deps.account, cursor);
@@ -226,6 +248,8 @@ export class Recorder {
       more = page.more;
     }
     const pulled: Pulled = { clear, entries, cursor: cursor! };
+    // 읽는 도중에 부탁받은 것은 다음 차례에 한다.
+    if (fromStart) this.fromStart = false;
     const same = this.cursor?.row === cursor!.row && this.cursor.last === cursor!.last;
     if (same && !clear && entries.length === 0) return null;
     await this.inTurn(async () => {
@@ -342,6 +366,9 @@ export class Recorder {
     this.records = {
       ready: this.ready,
       hasRead: this.cursor !== null,
+      checked: this.checked,
+      complete:
+        this.cursor !== null && pending.size === 0 && [...known.values()].every(({ seen }) => seen),
       entries: changed
         ? [
             ...[...known.values()].map(({ entry }) => entry).filter(({ log_id }) => !pending.has(log_id)),

@@ -18,6 +18,8 @@ export type RequestKind = "token" | "read" | "structure" | "append" | "update";
 
 interface FakeTab {
   id: number;
+  /** 시트의 마지막 행. 없으면 maxRows */
+  rowCount?: number;
   values: Cell[][];
   note: string;
   protections: { range: object; warningOnly?: boolean }[];
@@ -25,13 +27,21 @@ interface FakeTab {
 
 type Interceptor = () => Response;
 
+interface FakeValue {
+  stringValue?: string;
+  numberValue?: number;
+  boolValue?: boolean;
+}
+
 interface StructureRequest {
   addSheet?: { properties: { sheetId: number; title: string } };
   updateCells?: {
-    start: { sheetId: number };
+    start?: { sheetId: number };
+    range?: { sheetId: number; startRowIndex: number; startColumnIndex: number; endColumnIndex: number };
     fields: string;
-    rows: { values: { note?: string; userEnteredValue?: { stringValue: string } }[] }[];
+    rows: { values: { note?: string; userEnteredValue?: FakeValue }[] }[];
   };
+  appendDimension?: { sheetId: number; dimension: "ROWS"; length: number };
   addProtectedRange?: {
     protectedRange: { range: { sheetId: number }; warningOnly: boolean };
   };
@@ -139,9 +149,9 @@ export class FakeGoogle {
     }
     return Response.json({
       properties: { title: "가짜 시트" },
-      sheets: [...this.tabs].map(([title, { id }]) => ({
+      sheets: [...this.tabs].map(([title, { id, rowCount = this.maxRows }]) => ({
         // 실제처럼 값이 0인 숫자는 뺀다.
-        properties: { title, ...(id !== 0 && { sheetId: id }) },
+        properties: { title, ...(id !== 0 && { sheetId: id }), gridProperties: { rowCount } },
       })),
     });
   }
@@ -150,13 +160,30 @@ export class FakeGoogle {
   private changeStructure(requests: StructureRequest[]): Response {
     const next = structuredClone(this.tabs);
     const byId = (id: number) => [...next.values()].find((tab) => tab.id === id);
-    for (const { addSheet, updateCells, addProtectedRange } of requests) {
+    for (const { addSheet, updateCells, addProtectedRange, appendDimension } of requests) {
       if (addSheet) {
         const { sheetId, title } = addSheet.properties;
         const taken = [...next.keys()].some((each) => each.toLowerCase() === title.toLowerCase());
         if (taken || byId(sheetId)) return failure(400)();
         next.set(title, { id: sheetId, values: [], note: "", protections: [] });
-      } else if (updateCells) {
+      } else if (appendDimension) {
+        const tab = byId(appendDimension.sheetId);
+        if (!tab) return failure(400)();
+        tab.rowCount = (tab.rowCount ?? this.maxRows) + appendDimension.length;
+      } else if (updateCells?.range) {
+        // 범위를 통째로 바꾼다. 넘긴 행이 채우지 못한 칸은 비운다.
+        const { sheetId, startRowIndex: top, startColumnIndex: left, endColumnIndex: right } = updateCells.range;
+        const tab = byId(sheetId);
+        if (!tab || top + updateCells.rows.length > (tab.rowCount ?? this.maxRows)) return failure(400)();
+        const last = Math.max(tab.values.length, top + updateCells.rows.length);
+        for (let row = top; row < last; row += 1) {
+          const cells = (tab.values[row] ??= []);
+          for (let column = left; column < right; column += 1) {
+            const value = updateCells.rows[row - top]?.values[column - left]?.userEnteredValue;
+            cells[column] = value?.stringValue ?? value?.numberValue ?? value?.boolValue ?? "";
+          }
+        }
+      } else if (updateCells?.start) {
         const tab = byId(updateCells.start.sheetId);
         if (!tab) return failure(400)();
         const { values } = updateCells.rows[0];

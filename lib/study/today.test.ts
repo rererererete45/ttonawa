@@ -1,0 +1,269 @@
+// 단어는 지어낸 것이다.
+import { describe, expect, test } from "vitest";
+import { sampleLog } from "@/lib/logs/fixture";
+import type { LogEntry } from "@/lib/logs/rules";
+import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings/rules";
+import { addDays } from "@/lib/time";
+import { formatWordId, type Book, type Word } from "@/lib/words/rules";
+import { topicsByDay } from "@/lib/words/view";
+import { historyOf } from "./history";
+import {
+  createTopicKey, reasonOf, reasonText, scoreOf, topicStats, type Reason,
+} from "./priority";
+import { planToday, summarize, type Plan } from "./today";
+
+const TODAY = "2026-12-28";
+const TOPICS = ["채용", "규칙", "사무", "계약"];
+
+const makeWord = (book: Book, day: number, no: number, changes: Partial<Word> = {}): Word => ({
+  word_id: formatWordId({ book, day, no }), book, day, no, topic: TOPICS[day - 1] ?? "",
+  word: `${book.toLowerCase()}word${day}x${no}`, pos: "명사", meaning: `가짜 뜻 ${book}${day}-${no}`,
+  memo: "", archived: false, updated_at: "", ...changes,
+});
+const makeBook = (book: Book, days: number, size: number) =>
+  Array.from({ length: days }, (_, day) => Array.from({ length: size }, (_, no) => makeWord(book, day + 1, no + 1))).flat();
+
+/** 며칠 전 몇 시에 푼 답 */
+const answer = (word: Word, ago: number, correct = true, changes: Partial<LogEntry> = {}): LogEntry =>
+  sampleLog({
+    word_id: word.word_id, word: word.word, answered_at: `${addDays(TODAY, -ago)}T12:00:00.000+09:00`, correct, ...changes,
+  });
+
+function plan(words: readonly Word[], logs: readonly LogEntry[], settings: Partial<Settings> = {}, today = TODAY): Plan {
+  return planToday({
+    words, topics: topicsByDay(words), history: historyOf(logs), settings: { ...DEFAULT_SETTINGS, ...settings }, today,
+  });
+}
+const ids = ({ picks }: Plan) => picks.map(({ word }) => word.word_id);
+const counts = ({ picks }: Plan) => {
+  const fresh = picks.filter(({ reason }) => reason.kind === "new").length;
+  return [picks.length - fresh, fresh];
+};
+/** 추천을 모두 첫 시도로 푼다. */
+const solve = ({ picks }: Plan, count = picks.length, today = TODAY) =>
+  picks.slice(0, count).map(({ word }) =>
+    sampleLog({ word_id: word.word_id, word: word.word, answered_at: `${today}T13:00:00.000+09:00`, scope: "today" }));
+
+describe("우선순위 (명세서 6.2)", () => {
+  test.each([
+    ["가", 0.7, [5, 3], [40, 14], [0.3, 0.571, 0.357, 0.393]],
+    ["나", 0.9, [4, 0], [30, 3], [0.1, 0.167, 0.125, 0.125]],
+  ])("명세서의 계산 예시 %s", (_name, recall, word, topic, expected) => {
+    const tally = ([attempts, wrongs]: number[]) => ({ attempts, wrongs });
+    const { forgetting, misses, topic: weakness, priority } = scoreOf(recall, tally(word), tally(topic));
+    expect([forgetting, misses, weakness, priority].map((value) => Number(value.toFixed(3)))).toEqual(expected);
+  });
+
+  test("최근 30일의 시험만 센다. 카드와 가져온 기록, 31일째는 빠진다", () => {
+    const [word] = makeBook("A", 1, 1);
+    const key = createTopicKey([word], topicsByDay([word]));
+    const stats = (logs: LogEntry[]) => topicStats(historyOf(logs), key, TODAY);
+    const { byKey, average } = stats([
+      answer(word, 29, false), answer(word, 30, false), answer(word, 0),
+      answer(word, 1, false, { q_type: "card" }), answer(word, 2, false, { q_type: "import" }),
+    ]);
+    expect(byKey.get("1")).toMatchObject({ attempts: 2, wrongs: 1, weakness: 0.5, isWeak: false });
+    expect(average).toBe(0.5);
+    expect(stats([answer(word, 30, false)]).byKey.size).toBe(0);
+  });
+
+  test("세 책의 같은 Day와, 주제 이름이 같은 내 단어는 한 주제다", () => {
+    const own = [makeWord("D", 0, 1, { topic: "규칙" }), makeWord("D", 0, 2, { topic: "여행" }), makeWord("D", 0, 3)];
+    const words = [makeWord("A", 2, 1), makeWord("B", 2, 1, { topic: "규 칙" }), ...own];
+    const key = createTopicKey(words, topicsByDay(words));
+    expect(words.map(({ word_id }) => key(word_id))).toEqual(["2", "2", "2", "D 여행", "D "]);
+    expect(key("C-02-009")).toBe("2");
+  });
+});
+
+describe("추천 이유 (명세서 6.4)", () => {
+  const facts = (changes: Partial<Parameters<typeof reasonOf>[1]> = {}) => ({
+    isDue: true, tally: { attempts: 5, wrongs: 3 }, topic: { name: "계약", isWeak: true }, ...changes,
+  });
+  const because = (recall: number, changes: Parameters<typeof facts>[0] = {}, topic = { attempts: 40, wrongs: 14 }) => {
+    const all = facts(changes);
+    return reasonText(reasonOf(scoreOf(recall, all.tally, topic), all));
+  };
+
+  test("가장 크게 기여한 항목을 쓴다", () => {
+    expect(because(0.7)).toBe("최근 5번 중 3번 틀렸어요");
+    expect(because(0.3)).toBe("잊을 때가 됐어요");
+    expect(because(0.95, { tally: { attempts: 9, wrongs: 1 } }, { attempts: 40, wrongs: 38 })).toBe("'계약' 주제가 약해요");
+    expect(reasonText({ kind: "new" })).toBe("처음 보는 단어예요");
+  });
+
+  test("사실과 맞지 않는 문구는 건너뛰고 다음으로 큰 항목을 쓴다", () => {
+    const none = { attempts: 0, wrongs: 0 };
+    // 오답 항목이 가장 크지만 틀린 적이 없다.
+    expect(because(0.9, { tally: none })).toBe("'계약' 주제가 약해요");
+    expect(because(0.9, { tally: none, topic: { name: "계약", isWeak: false } })).toBe("잊을 때가 됐어요");
+    expect(because(0.9, { tally: none, topic: { name: "", isWeak: true } })).toBe("잊을 때가 됐어요");
+    // 복습일이 아직 안 됐으면 잊을 때가 된 것이 아니다.
+    expect(because(0.3, { isDue: false })).toBe("최근 5번 중 3번 틀렸어요");
+    expect(because(0.95, { isDue: false, tally: none, topic: { name: "계약", isWeak: false } })).toBe("오답노트에 있어요");
+  });
+});
+
+describe("오늘의 추천 (명세서 6.3)", () => {
+  const A = makeBook("A", 4, 60);
+
+  test("첫날은 A책 Day 1부터 순서대로 낸다", () => {
+    const first = plan([...A, ...makeBook("B", 1, 5)], []);
+    expect(first).toMatchObject({ goal: 20, done: 0, left: 20, overdue: 0, reviewsOnly: false });
+    expect(ids(first)).toEqual(A.slice(0, 20).map(({ word_id }) => word_id));
+    expect(summarize(first.picks)).toEqual([{ kind: "new", label: "새 단어", count: 20 }]);
+  });
+
+  test.each([[20, 14, 6], [10, 7, 3], [100, 70, 30], [25, 17, 8]])(
+    "하루 %d개면 복습 %d개와 새 단어 %d개다", (dailyWords, reviews, fresh) => {
+      const logs = A.slice(0, 90).map((word) => answer(word, 10));
+      expect(counts(plan(A, logs, { dailyWords }))).toEqual([reviews, fresh]);
+    });
+
+  test("한쪽이 모자라면 다른 쪽으로 채운다", () => {
+    expect(counts(plan(A, A.slice(0, 5).map((word) => answer(word, 10))))).toEqual([5, 15]);
+    const few = A.slice(0, 32);
+    expect(counts(plan(few, few.slice(0, 30).map((word) => answer(word, 10))))).toEqual([18, 2]);
+    expect(counts(plan(few.slice(0, 8), few.slice(0, 5).map((word) => answer(word, 10))))).toEqual([5, 3]);
+    expect(plan([], []).picks).toEqual([]);
+  });
+
+  test.each([[100, false, [14, 6]], [101, true, [20, 0]]])(
+    "밀린 복습이 %d개면 새 단어를 멈추는가: %s", (count, reviewsOnly, expected) => {
+      const result = plan(A, A.slice(0, count).map((word) => answer(word, 10)));
+      expect(result).toMatchObject({ overdue: count, reviewsOnly });
+      expect(counts(result)).toEqual(expected);
+    });
+
+  test("복습은 우선순위가 높은 순, 같으면 책 순서로 낸다", () => {
+    const [a, b, c, d] = A;
+    const result = plan(A, [answer(a, 5), answer(b, 20), answer(c, 5, false), answer(d, 5)], { dailyWords: 10 });
+    expect(ids(result).slice(0, 4)).toEqual([c, b, a, d].map(({ word_id }) => word_id));
+  });
+
+  test("복습일이 안 됐으면 오답노트에 있는 단어만 낸다. 오늘 답한 단어는 어느 범위든 내지 않는다", () => {
+    const [right, note, today, card, imported] = A;
+    const result = plan(A, [
+      answer(right, 1),
+      answer(note, 3, false), answer(note, 1),
+      answer(today, 9), answer(today, 0, false, { scope: "range" }),
+      answer(card, 9), answer(card, 0, true, { q_type: "card" }),
+      answer(imported, 9, false), answer(imported, 0, false, { q_type: "import", scope: "words" }),
+    ]);
+    const picked = ids(result);
+    expect(result.overdue).toBe(0);
+    expect(picked).toContain(note.word_id);
+    for (const word of [right, today, card]) expect(picked).not.toContain(word.word_id);
+    expect(picked).toContain(imported.word_id);
+    expect(result.done).toBe(0);
+  });
+
+  test("보관했거나 시트에서 없어진 단어는 내지 않고, 책 선택은 새 단어에만 쓴다", () => {
+    const B = makeBook("B", 1, 30);
+    const words = [{ ...A[0], archived: true }, ...A.slice(2, 40), { ...B[0], archived: true }, ...B.slice(1)];
+    const result = plan(words, [A[0], A[1], A[2]].map((word) => answer(word, 10)), { books: ["B"] });
+    expect(ids(result)).toEqual([A[2], ...B.slice(1, 20)].map(({ word_id }) => word_id));
+    expect(result.overdue).toBe(1);
+    expect(ids(plan(words, [], { books: ["C"] }))).toEqual([]);
+  });
+});
+
+describe("새 단어의 순서 (주인의 결정)", () => {
+  const words = [...makeBook("A", 4, 12), ...makeBook("B", 4, 12)];
+  const inDay = (day: number, from: number, to: number) =>
+    words.filter((word) => word.book === "A" && word.day === day).slice(from, to);
+  const freshIds = (logs: LogEntry[]) =>
+    plan(words, logs).picks.filter(({ reason }) => reason.kind === "new").map(({ word }) => word.word_id);
+
+  test("Day 1만 배우고 있으면 기록이 없는 Day 2로 건너뛰지 않고 남은 Day 1부터 낸다", () => {
+    // 명세서대로면 Day 1의 약점(1/8)이 기록 없는 주제(1/2)보다 낮아 Day 2가 먼저 나왔다.
+    const logs = inDay(1, 0, 6).map((word) => answer(word, 1));
+    expect(freshIds(logs).slice(0, 7)).toEqual([...inDay(1, 6, 12), ...inDay(2, 0, 1)].map(({ word_id }) => word_id));
+    // 많이 틀렸어도 배운 주제가 하나면 내 평균과 같다.
+    const missed = inDay(1, 0, 6).map((word) => answer(word, 1, false));
+    expect(freshIds(missed).slice(0, 6)).toEqual(inDay(1, 6, 12).map(({ word_id }) => word_id));
+  });
+
+  test("내 평균보다 약한 주제를 약한 순으로 먼저 내고, 나머지는 책 순서다", () => {
+    const logs = [
+      ...inDay(1, 0, 6).map((word) => answer(word, 0)),
+      ...inDay(2, 0, 6).map((word, index) => answer(word, 0, index < 2)),
+      ...inDay(3, 0, 6).map((word) => answer(word, 0, false)),
+    ];
+    const all = plan(words, logs, { dailyWords: 40 }).picks.map(({ word: { word_id } }) => word_id);
+    const day = (book: Book, number: number) =>
+      words.filter((word) => word.book === book && word.day === number && !logs.some(({ word_id }) => word_id === word.word_id))
+        .map(({ word_id }) => word_id);
+    expect(all).toEqual(
+      [...day("A", 3), ...day("B", 3), ...day("A", 2), ...day("B", 2), ...day("A", 1), ...day("A", 4)].slice(0, 40),
+    );
+  });
+});
+
+describe("오늘 몫 (주인의 결정)", () => {
+  const words = makeBook("A", 4, 60);
+  const past = words.slice(0, 50).map((word) => answer(word, 10));
+
+  test("한 기기에서 12개를 풀었으면 8개가 남고, 복습과 새 단어는 하루 전체의 비율에서 뺀다", () => {
+    const first = plan(words, past);
+    const solved = solve(first, 12);
+    const rest = plan(words, [...past, ...solved]);
+    expect(rest).toMatchObject({ done: 12, left: 8 });
+    // 먼저 푼 12개는 모두 복습이었다. 14 − 12 = 2, 새 단어는 6
+    expect(counts(rest)).toEqual([2, 6]);
+    expect(ids(rest)).toEqual(ids(first).slice(12));
+  });
+
+  test("다 풀면 마치고, 더 풀기는 같은 규칙으로 하루치를 더 낸다", () => {
+    const first = plan(words, past);
+    const logs = [...past, ...solve(first)];
+    const more = plan(words, logs);
+    expect(more).toMatchObject({ done: 20, left: 0 });
+    expect(counts(more)).toEqual([14, 6]);
+    expect(ids(more).some((id) => ids(first).includes(id))).toBe(false);
+    // 더 푼 것이 하루 몫보다 많아도 남은 수는 0이다.
+    expect(plan(words, [...logs, ...solve(more, 5)])).toMatchObject({ done: 25, left: 0 });
+  });
+
+  test("다른 쪽으로 채워 풀었던 것도 센다", () => {
+    const few = words.slice(0, 5).map((word) => answer(word, 10));
+    const first = plan(words, few);
+    expect(counts(first)).toEqual([5, 15]);
+    expect(counts(plan(words, [...few, ...solve(first, 10)]))).toEqual([0, 10]);
+  });
+
+  test("다시 푼 답, 다른 범위, 두 기기에서 겹쳐 푼 단어는 두 번 세지 않는다", () => {
+    const [a, b] = words;
+    const today = (word: Word, changes: Partial<LogEntry> = {}) => answer(word, 0, true, { scope: "today", ...changes });
+    expect(plan(words, [
+      today(a), today(a), today(a, { attempt: 2 }), today(b, { scope: "range" }), today(b, { attempt: 2 }),
+    ])).toMatchObject({ done: 1, left: 19 });
+  });
+
+  test("하루 단어 수를 줄이면 이미 마친 것이 되고, 늘리면 남은 만큼 나온다", () => {
+    const logs = [...past, ...solve(plan(words, past), 12)];
+    expect(plan(words, logs, { dailyWords: 10 }).left).toBe(0);
+    expect(counts(plan(words, logs, { dailyWords: 30 }))).toEqual([9, 9]);
+  });
+
+  test("한국 시간 자정에 새 몫이 시작된다", () => {
+    const at = (time: string, word: Word) =>
+      sampleLog({ word_id: word.word_id, answered_at: `${time}+09:00`, scope: "today", correct: false });
+    const logs = [at("2026-12-28T23:59:59.999", words[0]), at("2026-12-29T00:00:00.000", words[1])];
+    expect(plan(words, logs, {}, "2026-12-28")).toMatchObject({ done: 1 });
+    const next = plan(words, logs, {}, "2026-12-29");
+    expect(next).toMatchObject({ done: 1, overdue: 1 });
+    expect(ids(next)).toContain(words[0].word_id);
+    expect(plan(words, logs, {}, "2026-12-30")).toMatchObject({ done: 0, left: 20, overdue: 2 });
+  });
+});
+
+test("요약은 이유마다 수만 알려 주고 단어는 넣지 않는다", () => {
+  const word = makeWord("A", 1, 1);
+  const reasons: Reason[] = [{ kind: "new" }, { kind: "note" }, { kind: "new" }, { kind: "misses", attempts: 2, wrongs: 1 }];
+  expect(summarize(reasons.map((reason) => ({ word, reason })))).toEqual([
+    { kind: "misses", label: "최근에 틀린 단어", count: 1 },
+    { kind: "note", label: "오답노트에 있는 단어", count: 1 },
+    { kind: "new", label: "새 단어", count: 2 },
+  ]);
+});

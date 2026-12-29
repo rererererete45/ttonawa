@@ -18,8 +18,13 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    // 아이콘을 길게 누르면 나온다 (명세서 10.1). `오늘의 추천`은 화면이 생기는 M3에서 더한다.
+    // 아이콘을 길게 누르면 나온다 (명세서 10.1).
     shortcuts: [
+      {
+        name: "오늘의 추천",
+        url: "/quiz?scope=today",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
       {
         name: "오답노트",
         url: "/quiz?scope=wrong",

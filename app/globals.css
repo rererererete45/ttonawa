@@ -161,6 +161,13 @@ textarea {
   outline-offset: -4px;
 }
 
+/* 좁은 화면의 탭은 4개다 (명세서 10.1). */
+@media (max-width: 1023.98px) {
+  .app-nav .wide-only {
+    display: none;
+  }
+}
+
 @media (min-width: 1024px) {
   .app {
     grid-template: minmax(0, 1fr) / 11rem minmax(0, 1fr);
@@ -384,21 +391,302 @@ textarea {
   font-weight: 600;
 }
 
-.cover > .records {
-  max-width: 22rem;
-  min-height: 0;
-}
-
-.cover > .records:empty {
+.today > .records:empty {
   display: none;
 }
 
-.cover > .records[data-calm="true"] {
-  justify-content: center;
-  text-align: center;
-}
-
-.cover > .records[data-offline="ready"] b {
+.today > .records[data-offline="ready"] b {
   color: var(--right);
   font-weight: 700;
+}
+
+/* 오늘, 기록, 설정 화면 */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.page > * {
+  flex: none;
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
+.page h1 {
+  font-size: 1.5rem;
+}
+
+.page h2 {
+  font-size: 1.125rem;
+}
+
+.page section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hair);
+}
+
+.page .hint {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.page-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-title p {
+  color: var(--text-muted);
+}
+
+.start {
+  min-height: 3.5rem;
+}
+
+.today > button {
+  width: auto;
+}
+
+/* 오늘 몫 */
+.plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 1.25rem 1rem;
+  background: var(--surface);
+}
+
+.plan h2 {
+  font-size: 1.375rem;
+}
+
+.plan h2 strong {
+  color: var(--accent);
+}
+
+.plan p {
+  color: var(--text-muted);
+}
+
+.plan ul {
+  width: 100%;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--hair);
+}
+
+.plan .plan-notice {
+  color: var(--text);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block: 1px solid var(--hair);
+}
+
+.figures div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+}
+
+.figures div + div {
+  padding-left: 1rem;
+  border-left: 1px solid var(--hair);
+}
+
+.figures div:first-child {
+  padding-right: 1rem;
+}
+
+.figures dt {
+  color: var(--text-muted);
+}
+
+.figures dd {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+/* 막대로 보는 기록 */
+.bars {
+  width: 100%;
+  list-style: none;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 8.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+}
+
+.bars i {
+  width: calc(var(--length) * 100%);
+  height: 0.75rem;
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: var(--accent);
+}
+
+.bar-value {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.bar-value b {
+  color: var(--text);
+}
+
+/* 주제 이름은 길어서 막대 위에 둔다. */
+.bars.topics li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.bars.topics i {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.bars em {
+  color: var(--wrong);
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* 설정 */
+.settings-form,
+.settings-form > fieldset,
+.setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.settings-form {
+  justify-items: start;
+}
+
+.settings-form > fieldset {
+  width: 100%;
+}
+
+.setting {
+  gap: 0.375rem;
+}
+
+.setting label,
+.setting legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.setting input[type="number"] {
+  max-width: 8rem;
+}
+
+.setting [aria-invalid] {
+  border-color: var(--wrong);
+  border-width: 2px;
+}
+
+.setting .field-problem {
+  color: var(--wrong);
+  font-weight: 600;
+}
+
+.book-picks {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.book-picks label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  border-radius: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.book-picks label:has(:checked) {
+  font-weight: 700;
+}
+
+.book-picks label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+}
+
+/* 단어 줄 */
+.word-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.word-rows b {
+  font-size: 1.125rem;
+}
+
+.word-rows span {
+  grid-row: 2;
+}
+
+.word-rows em {
+  color: var(--wrong);
+  font-size: 0.9375rem;
+  font-style: normal;
+}
+
+.word-rows small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}
+
+.word-rows a {
+  font-family: var(--word-font);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+@media (min-width: 1024px) {
+  .page {
+    padding: 2rem;
+  }
 }

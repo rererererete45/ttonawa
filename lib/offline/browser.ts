@@ -1,6 +1,7 @@
 // 이 기기에 저장한 것(단어와 화면)을 지금 로그인한 계정에 맞춘다.
+import type { Settings } from "@/lib/settings/rules";
 import { openDeviceWords, type KeptWords } from "@/lib/words/device-words";
-import { deletePages, PREPARE, withPagesLock, type PrepareReply } from "./pages";
+import { deletePages, hasEveryPage, PREPARE, withPagesLock, type PrepareReply } from "./pages";
 
 /** 서비스 워커가 화면을 모두 받을 수 있는 시간 */
 const PREPARE_TIMEOUT_MS = 40_000;
@@ -33,7 +34,17 @@ export async function keepWords(account: string, words: KeptWords): Promise<numb
   return deviceWords.save(account, words).catch(() => null);
 }
 
-/** 로그아웃한 뒤에 부른다. 단어와 로그인 뒤의 화면을 지운다. 하나가 실패해도 나머지는 지운다. */
+export async function loadKeptSettings(account: string): Promise<Settings | null> {
+  await claimDevice(account);
+  return deviceWords.loadSettings(account);
+}
+
+export async function keepSettings(account: string, settings: Settings): Promise<void> {
+  await claimDevice(account);
+  await deviceWords.saveSettings(account, settings);
+}
+
+/** 로그아웃한 뒤에 부른다. 단어와 설정, 로그인 뒤의 화면을 지운다. 하나가 실패해도 나머지는 지운다. */
 export async function forgetDevice(): Promise<void> {
   const results = await Promise.allSettled([
     deviceWords.forget(),
@@ -50,34 +61,45 @@ export type FilesState = "ready" | "reopen" | "failed";
 /** 화면과 파일을 모두 저장했는지 서비스 워커에 묻는다. 빠진 것이 있으면 받게 한다. */
 export async function prepareFiles(registration: ServiceWorkerRegistration): Promise<FilesState> {
   if (!registration.active) await settled(registration.installing ?? registration.waiting);
-  const { active, waiting } = registration;
-  const [now, next] = await Promise.all([ask(active), waiting ? ask(waiting) : null]);
-  if (next === null) return now ? "ready" : "failed";
+  let now = await ask(registration.active);
+  if (now === "old") {
+    // 이 화면보다 예전 버전이 돌고 있다. 새 버전을 다 받을 때까지 기다린다.
+    await registration.update().catch(() => undefined);
+    await settled(registration.installing, ["installed"]);
+    now = await ask(registration.active);
+  }
+  const { waiting } = registration;
+  const next = waiting && (await ask(waiting));
+  if (!next) return now === "ready" ? "ready" : "failed";
   // 기다리는 새 버전은 다음에 앱을 열 때 쓰인다. 둘 다 돼야 언제 끊겨도 열린다.
-  return next ? (now ? "ready" : "reopen") : "failed";
+  return next === "ready" ? (now === "ready" ? "ready" : "reopen") : "failed";
 }
 
-function settled(worker: ServiceWorker | null): Promise<void> {
+function settled(worker: ServiceWorker | null, also: ServiceWorkerState[] = []): Promise<void> {
   return new Promise((resolve) => {
     const check = () => {
-      if (!worker || ["activated", "redundant"].includes(worker.state)) resolve();
+      if (!worker || ["activated", "redundant", ...also].includes(worker.state)) resolve();
     };
     worker?.addEventListener("statechange", check);
     check();
   });
 }
 
-function ask(worker: ServiceWorker | null): Promise<boolean> {
-  if (!worker) return Promise.resolve(false);
+/** old면 이 화면이 아는 화면을 모두 저장하지는 않는 예전 버전이다. */
+type Answer = "ready" | "old" | "failed";
+
+function ask(worker: ServiceWorker | null): Promise<Answer> {
+  if (!worker) return Promise.resolve("failed");
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
-    const finish = (ready: boolean) => {
+    const finish = (answer: Answer) => {
       clearTimeout(timer);
       port1.close();
-      resolve(ready);
+      resolve(answer);
     };
-    const timer = setTimeout(() => finish(false), PREPARE_TIMEOUT_MS);
-    port1.onmessage = ({ data }: MessageEvent<PrepareReply>) => finish(data.ready);
+    const timer = setTimeout(() => finish("failed"), PREPARE_TIMEOUT_MS);
+    port1.onmessage = ({ data }: MessageEvent<PrepareReply>) =>
+      finish(!hasEveryPage(data) ? "old" : data.ready ? "ready" : "failed");
     worker.postMessage(PREPARE, [port2]);
   });
 }

@@ -121,7 +121,7 @@ describe("POST", () => {
     ["번호가 아님", { word_id: "1" }],
     ["빈 단어", { word: "" }],
     ["모르는 유형", { q_type: "blank" }],
-    ["모르는 범위", { scope: "today" }],
+    ["모르는 범위", { scope: "words" }],
     ["0번째 시도", { attempt: 0 }],
     ["정답이 글자", { correct: "true" }],
     ["너무 긴 답", { user_answer: "가".repeat(501) }],

@@ -44,7 +44,7 @@ async function expectDenied() {
 test("허용 이메일의 세션이면 첫 화면이 열린다", async () => {
   jar.value = await sessionFor(OWNER);
   expect(await getOwner()).toEqual({ email: OWNER });
-  expect(renderToStaticMarkup(await HomePage())).toContain("<h1>또나와</h1>");
+  expect(renderToStaticMarkup(await HomePage())).toContain("<h1>오늘</h1>");
 });
 
 test.each<[string, () => Promise<string | undefined>]>([

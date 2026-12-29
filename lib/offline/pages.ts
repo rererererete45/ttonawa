@@ -4,7 +4,10 @@
 export const OFFLINE_PAGES = [
   "/",
   "/quiz",
+  "/quiz?scope=today",
   "/quiz?scope=wrong",
+  "/stats",
+  "/settings",
   "/words",
   "/words/new",
   // 단어 상세는 어느 단어든 서버가 같은 화면을 준다. 단어는 기기에서 채운다.
@@ -15,9 +18,12 @@ export type OfflinePage = (typeof OFFLINE_PAGES)[number];
 /** 이 주소를 열 때 쓸 저장된 화면. 없으면 null */
 export function offlinePageOf({ pathname, searchParams }: URL): OfflinePage | null {
   if (pathname === "/quiz") {
-    return searchParams.get("scope") === "wrong" ? "/quiz?scope=wrong" : "/quiz";
+    const page = `/quiz?scope=${searchParams.get("scope")}`;
+    return page === "/quiz?scope=today" || page === "/quiz?scope=wrong" ? page : "/quiz";
   }
-  if (pathname === "/" || pathname === "/words" || pathname === "/words/new") return pathname;
+  switch (pathname) {
+    case "/": case "/stats": case "/settings": case "/words": case "/words/new": return pathname;
+  }
   return /^\/words\/[^/]+$/.test(pathname) ? "/words/word" : null;
 }
 
@@ -42,4 +48,10 @@ export const PREPARE = "PREPARE_OFFLINE";
 export interface PrepareReply {
   /** 화면과 파일이 모두 저장돼 있다. */
   ready: boolean;
+  /** 그 서비스 워커가 저장하는 화면. 이 칸이 생기기 전의 버전은 보내지 않는다. */
+  pages?: readonly string[];
 }
+
+/** 이 버전의 화면을 모두 저장하는 서비스 워커가 보낸 답인가 */
+export const hasEveryPage = ({ pages = [] }: PrepareReply): boolean =>
+  OFFLINE_PAGES.every((page) => pages.includes(page));
