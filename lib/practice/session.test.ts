@@ -1,0 +1,73 @@
+import { expect, test } from "vitest";
+import { readEntries } from "@/lib/logs/input";
+import { wrongNote } from "@/lib/logs/wrong-note";
+import { formatWordId, type Word } from "@/lib/words/rules";
+import { practiceLog, sampleQuestion } from "./fixture";
+import { practiceHistoryOf } from "./history";
+import { askedWord, createWordFinder, missedInPractice } from "./link";
+import { answer, goOn, indexOf, startPractice, toPracticeEntry } from "./session";
+
+const first = sampleQuestion();
+const second = sampleQuestion({ question_id: "T-02-010", kind: "part7", answer: 2, text: 'A zorp plan.\n[Q] The word "zorp" is closest in meaning to' });
+const start = () => startPractice([first, second].map((question) => ({ question, why: { kind: "day" } })));
+const run = { session_id: "11111111-1111-4111-8111-111111111111", scope: "today", device: "android" } as const;
+
+test("답하면 해설을 보고, 직접 넘겨야 다음 문제로 간다. 두 번 눌러도 답은 하나다", () => {
+  const asked = start();
+  expect(indexOf(asked)).toBe(0);
+  const answered = answer(asked, 1, 1234.6);
+  expect(answered).toMatchObject({ phase: "answered", answers: [{ picked: 1, correct: false, ms: 1235 }] });
+  expect(answer(answered, 0, 1)).toBe(answered);
+  expect(indexOf(answered)).toBe(0);
+  const next = goOn(answered);
+  expect([next.phase, indexOf(next), goOn(next)]).toEqual(["ask", 1, next]);
+  expect(answer(next, 4, 1)).toBe(next);
+  // 틀린 문제를 같은 시험에서 또 내지 않는다.
+  expect(goOn(answer(next, 2, 1)).phase).toBe("done");
+  expect(startPractice([]).phase).toBe("done");
+});
+
+test("기록 한 줄로 바꾸고, 서버의 검사를 지난다", () => {
+  const id = "22222222-2222-4222-8222-222222222222";
+  const now = Date.parse("2026-12-28T00:00:00Z");
+  const entry = toPracticeEntry({ picked: 1, correct: false, ms: 900 }, second, run, now, id);
+  expect(entry).toEqual({
+    ...run, log_id: id, answered_at: "2026-12-28T09:00:00.000+09:00", word_id: "T-02-010", word: "blom",
+    q_type: "part7", attempt: 1, correct: false, user_answer: "blam", response_ms: 900, grade: null, example_id: "",
+  });
+  const skipped = toPracticeEntry({ picked: null, correct: false, ms: 1 }, first, run, now, crypto.randomUUID());
+  expect(skipped.user_answer).toBe("");
+  expect(readEntries([entry, skipped])).toEqual({ entries: [entry, skipped], rejected: [] });
+  // 등급이 있거나, 번호가 유형과 맞지 않으면 받지 않는다.
+  for (const wrong of [{ grade: 1 }, { word_id: "A-01-001" }, { q_type: "en2ko", grade: 1 }]) {
+    expect(readEntries([{ ...entry, ...wrong }]).rejected).toEqual([id]);
+  }
+  expect(wrongNote([entry])).toEqual([]);
+});
+
+const makeWord = (no: number, word: string, changes: Partial<Word> = {}): Word => ({
+  word_id: formatWordId({ book: "A", day: 1, no }), book: "A", day: 1, no, topic: "", word, pos: "동사",
+  meaning: "지어낸 뜻", memo: "", archived: false, updated_at: "", ...changes,
+});
+
+test("문장에서 어미가 바뀐 단어도 단어장에서 찾는다", () => {
+  const find = createWordFinder([
+    makeWord(1, "zorp"), makeWord(2, "blane"), makeWord(3, "flim"), makeWord(4, "carfy"), makeWord(5, "zorp up A"),
+    makeWord(6, "gone", { archived: true }), makeWord(7, "zorp"),
+  ]);
+  const found = (text: string) => find(text)?.word_id;
+  expect(["zorps", "Zorped", "zorping", "blaned", "blaning", "flimmed", "carfies", "carfied", "zorp up"].map(found)).toEqual([
+    "A-01-001", "A-01-001", "A-01-001", "A-01-002", "A-01-002", "A-01-003", "A-01-004", "A-01-004", "A-01-005",
+  ]);
+  expect(["gone", "zor", "", "가짜"].map(found)).toEqual([undefined, undefined, undefined, undefined]);
+});
+
+test("뜻을 몰라 틀린 단어만, 다시 두 번 맞힐 때까지 알려 준다", () => {
+  const find = createWordFinder([makeWord(1, "blim"), makeWord(2, "zorp")]);
+  expect([askedWord(first), askedWord(second), askedWord({ ...first, kind: "pos" })]).toEqual(["blim", "zorp", null]);
+  const missed = (...logs: ReturnType<typeof practiceLog>[]) => missedInPractice([first, second], practiceHistoryOf(logs), find);
+  const wrong = practiceLog(first, "2026-12-01", false);
+  expect(missed(wrong, practiceLog(second, "2026-12-01"))).toEqual(new Map([["A-01-001", Date.parse(wrong.answered_at)]]));
+  expect(missed(wrong, practiceLog(first, "2026-12-04")).size).toBe(1);
+  expect(missed(wrong, practiceLog(first, "2026-12-04"), practiceLog(first, "2026-12-14")).size).toBe(0);
+});

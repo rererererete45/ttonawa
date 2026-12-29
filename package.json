@@ -15,7 +15,8 @@
     "test:http": "vitest run --config vitest.http.config.mts",
     "sheets:init": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sheets-init.mts",
     "words:import": "node --env-file=.env.local --conditions=react-server --import tsx scripts/words-import.mts",
-    "voca:import": "node --env-file=.env.local --conditions=react-server --import tsx scripts/voca-import.mts"
+    "voca:import": "node --env-file=.env.local --conditions=react-server --import tsx scripts/voca-import.mts",
+    "questions:import": "node --env-file=.env.local --conditions=react-server --import tsx scripts/questions-import.mts"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",

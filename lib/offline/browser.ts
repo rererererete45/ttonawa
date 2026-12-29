@@ -1,6 +1,6 @@
-// 이 기기에 저장한 것(단어와 화면)을 지금 로그인한 계정에 맞춘다.
+// 이 기기에 저장한 것(단어, 실전 문제와 화면)을 지금 로그인한 계정에 맞춘다.
 import type { Settings } from "@/lib/settings/rules";
-import { openDeviceWords, type KeptWords } from "@/lib/words/device-words";
+import { openDeviceWords, type KeptQuestions, type KeptWords } from "@/lib/words/device-words";
 import { deletePages, withPagesLock } from "./pages";
 
 const deviceWords = openDeviceWords();
@@ -41,7 +41,17 @@ export async function keepSettings(account: string, settings: Settings): Promise
   await deviceWords.saveSettings(account, settings);
 }
 
-/** 로그아웃한 뒤에 부른다. 단어와 설정, 로그인 뒤의 화면을 지운다. 하나가 실패해도 나머지는 지운다. */
+export async function loadKeptQuestions(account: string): Promise<KeptQuestions | null> {
+  await claimDevice(account);
+  return deviceWords.loadQuestions(account);
+}
+
+export async function keepQuestions(account: string, questions: KeptQuestions): Promise<void> {
+  await claimDevice(account);
+  await deviceWords.saveQuestions(account, questions);
+}
+
+/** 로그아웃한 뒤에 부른다. 단어와 설정, 실전 문제, 로그인 뒤의 화면을 지운다. 하나가 실패해도 나머지는 지운다. */
 export async function forgetDevice(): Promise<void> {
   const results = await Promise.allSettled([
     deviceWords.forget(),

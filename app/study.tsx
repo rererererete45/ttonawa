@@ -4,11 +4,13 @@ import {
   createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode,
 } from "react";
 import { clock } from "@/lib/clock";
+import { createWordFinder, missedInPractice } from "@/lib/practice/link";
 import { EMPTY_SETTINGS, type SettingsState, type SettingsStore } from "@/lib/settings/store";
 import { openSettings, openStudy } from "@/lib/study/browser";
 import { EMPTY_STUDY, type Study, type StudyState } from "@/lib/study/study";
 import { planToday, type Plan } from "@/lib/study/today";
 import { kstDay } from "@/lib/time";
+import { usePractice } from "./practice";
 import { useRecords } from "./records";
 import { useWords } from "./words/words-context";
 
@@ -67,27 +69,44 @@ export const useToday = (): string | null =>
 const PATIENCE_MS = 5_000;
 
 /** loading: 준비하는 중, unread: 시트의 기록을 읽지 못해 추천할 수 없음 */
-export function usePlan(): { plan: Plan; ready: true } | { plan: null; ready: false; why: "loading" | "unread" } {
-  const { data, topics } = useWords();
+export type Readiness = "ready" | "loading" | "unread";
+
+/** 추천을 만들 만큼 기록과 설정을 읽었는가 */
+export function useReadiness(): Readiness {
   const { records } = useRecords();
-  const { history, current } = useStudy();
-  const { settings, known, problem } = useSettings();
-  const today = useToday();
+  const { known, problem } = useSettings();
   const [patient, setPatient] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setPatient(false), PATIENCE_MS);
     return () => clearTimeout(timer);
   }, []);
+  // 기록을 모르고 추천하면 이미 외운 단어를 처음 보는 단어로 낸다.
+  if (records.ready && records.checked && !records.hasRead) return "unread";
+  const settled =
+    records.hasRead && (records.checked || !patient) && (known || problem !== null || !patient);
+  return settled ? "ready" : "loading";
+}
+
+export function usePlan(): { plan: Plan; ready: true } | { plan: null; ready: false; why: "loading" | "unread" } {
+  const { data, topics } = useWords();
+  const { history, current } = useStudy();
+  const { settings } = useSettings();
+  const practice = usePractice();
+  const today = useToday();
+  const readiness = useReadiness();
 
   const words = data?.words;
-  const plan = useMemo(
-    () => (words && today ? planToday({ words, topics, history, settings, today }) : null),
-    [words, topics, history, settings, today],
+  const find = useMemo(() => createWordFinder(words ?? []), [words]);
+  const missed = useMemo(
+    () => missedInPractice(practice.questions ?? [], practice.history, find),
+    [practice.questions, practice.history, find],
   );
-  // 기록을 모르고 추천하면 이미 외운 단어를 처음 보는 단어로 낸다.
-  if (records.ready && records.checked && !records.hasRead) return { plan: null, ready: false, why: "unread" };
-  const settled =
-    records.hasRead && current &&
-    (records.checked || !patient) && (known || problem !== null || !patient);
-  return plan && settled ? { plan, ready: true } : { plan: null, ready: false, why: "loading" };
+  const plan = useMemo(
+    () => (words && today ? planToday({ words, topics, history, settings, today, missed }) : null),
+    [words, topics, history, settings, today, missed],
+  );
+  if (readiness === "unread") return { plan: null, ready: false, why: "unread" };
+  return plan && current && readiness === "ready"
+    ? { plan, ready: true }
+    : { plan: null, ready: false, why: "loading" };
 }

@@ -106,7 +106,7 @@ export function QuizResult({
 }
 
 /** 한 번에 맞힌 카드와 틀린 카드를 두 더미로 쌓는다. 높이가 수에 비례한다. */
-function Piles({ clean, missed }: { clean: number; missed: number }) {
+export function Piles({ clean, missed }: { clean: number; missed: number }) {
   const most = Math.max(clean, missed, 1);
   const pile = (kind: "clean" | "missed", count: number, label: string) => (
     <div className="pile" data-kind={kind} data-empty={count === 0}>

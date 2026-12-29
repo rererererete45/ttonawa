@@ -88,7 +88,7 @@ test("이미 있던 기록 저장소는 단어를 저장하고 지워도 버전�
 
 test("설정은 계정마다 따로 보고, 계정이 바뀌거나 로그아웃하면 지운다", async () => {
   const kept = openDeviceWords(crypto.randomUUID());
-  const settings = { dailyWords: 30, books: ["A"] } as const;
+  const settings = { dailyWords: 30, books: ["A"], dailyQuestions: 25 } as const;
   // 로그인한 계정의 기기가 되기 전에는 저장하지 않는다.
   await kept.saveSettings("me", settings);
   expect(await kept.loadSettings("me")).toBeNull();
@@ -102,4 +102,29 @@ test("설정은 계정마다 따로 보고, 계정이 바뀌거나 로그아웃�
   await kept.saveSettings("me", settings);
   await kept.forget();
   expect(await kept.loadSettings("me")).toBeNull();
+});
+
+test("예전 버전이 저장한 설정은 없는 칸만 기본값으로 채워 쓴다", async () => {
+  const name = crypto.randomUUID();
+  const kept = openDeviceWords(name);
+  await kept.claim("me");
+  await kept.saveSettings("me", { dailyWords: 30, books: null } as never);
+  expect(await kept.loadSettings("me")).toEqual({ dailyWords: 30, books: null, dailyQuestions: 25 });
+});
+
+test("실전 문제도 계정마다 따로 보고, 계정이 바뀌거나 로그아웃하면 지운다", async () => {
+  const kept = openDeviceWords(crypto.randomUUID());
+  const questions = { questions: [], skipped: [], ready: true, etag: '"q"' };
+  await kept.saveQuestions("me", questions);
+  expect(await kept.loadQuestions("me")).toBeNull();
+  await kept.claim("me");
+  await kept.saveQuestions("me", questions);
+  expect(await kept.loadQuestions("me")).toEqual(questions);
+  expect(await kept.loadQuestions("you")).toBeNull();
+  await kept.claim("you");
+  await kept.claim("me");
+  expect(await kept.loadQuestions("me")).toBeNull();
+  await kept.saveQuestions("me", questions);
+  await kept.forget();
+  expect(await kept.loadQuestions("me")).toBeNull();
 });

@@ -704,3 +704,27 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 단어 시험과 실전 문제 */
+.quiz-tabs {
+  display: flex;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--hair);
+}
+
+.quiz-tabs a {
+  display: grid;
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  align-content: center;
+  border-bottom: 3px solid transparent;
+  color: var(--text-muted);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quiz-tabs a[aria-current] {
+  border-color: var(--text);
+  color: var(--text);
+}

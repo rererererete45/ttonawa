@@ -10,6 +10,8 @@ test.each([
   ["/quiz?scope=today", "/quiz?scope=today"],
   ["/quiz?scope=today&start=1", "/quiz?scope=today"],
   ["/quiz?scope=else", "/quiz"],
+  ["/quiz/practice", "/quiz/practice"],
+  ["/quiz/other", null],
   ["/stats", "/stats"],
   ["/settings", "/settings"],
   ["/stats/x", null],

@@ -30,9 +30,13 @@ const answer = (word: Word, ago: number, correct = true, changes: Partial<LogEnt
     word_id: word.word_id, word: word.word, answered_at: `${addDays(TODAY, -ago)}T12:00:00.000+09:00`, correct, ...changes,
   });
 
-function plan(words: readonly Word[], logs: readonly LogEntry[], settings: Partial<Settings> = {}, today = TODAY): Plan {
+function plan(
+  words: readonly Word[], logs: readonly LogEntry[], settings: Partial<Settings> = {}, today = TODAY,
+  missed?: ReadonlyMap<string, number>,
+): Plan {
   return planToday({
     words, topics: topicsByDay(words), history: historyOf(logs), settings: { ...DEFAULT_SETTINGS, ...settings }, today,
+    missed,
   });
 }
 const ids = ({ picks }: Plan) => picks.map(({ word }) => word.word_id);
@@ -301,5 +305,30 @@ describe("비밀과외 (명세서 3.3)", () => {
   test("비밀과외에만 있는 단어는 Day가 같아도 A책의 주제로 세지 않는다", () => {
     const key = createTopicKey(words, topicsByDay(words));
     expect(["A-01-001", "A-02-003", "E-01-002"].map(key)).toEqual(["1", "2", "D "]);
+  });
+});
+
+describe("실전 문제에서 틀린 단어 (명세서 6.5)", () => {
+  const words = [...makeBook("A", 2, 20), ...makeBook("B", 1, 20)];
+  const [seen, unseen, other] = ["A-01-001", "A-02-020", "B-01-007"];
+  const missedAt = (id: string, ago: number) => [id, Date.parse(`${addDays(TODAY, -ago)}T18:00:00+09:00`)] as const;
+  const known = [answer(words[0], 1), answer(words[1], 1)];
+
+  test("복습일이 아니어도, 고르지 않은 책에 있어도 맨 먼저 낸다", () => {
+    const missed = new Map([missedAt(seen, 1), missedAt(unseen, 1), missedAt(other, 1)]);
+    const before = plan(words, known, { books: ["A"] });
+    expect(ids(before)).not.toContain(seen);
+    const { picks } = plan(words, known, { books: ["A"] }, TODAY, missed);
+    expect(picks.slice(0, 3).map(({ word, reason }) => [word.word_id, reason.kind])).toEqual([
+      [seen, "practice"], [unseen, "practice"], [other, "practice"],
+    ]);
+    expect(picks).toHaveLength(before.picks.length);
+    expect(reasonText({ kind: "practice" })).toBe("실전 문제에서 뜻을 몰라 틀렸어요");
+    expect(summarize(picks)[0]).toEqual({ kind: "practice", label: "실전에서 틀린 단어", count: 3 });
+  });
+
+  test("틀린 뒤에 단어 시험으로 답했으면 원래 순서로 돌아간다", () => {
+    const missed = new Map([missedAt(seen, 2)]);
+    expect(ids(plan(words, known, {}, TODAY, missed))).toEqual(ids(plan(words, known)));
   });
 });

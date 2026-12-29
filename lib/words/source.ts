@@ -15,7 +15,7 @@ const DAYS = 30;
 /** 원본이 명세서와 다르다. 문제를 모두 담고, 단어 내용은 넣지 않는다. */
 export class SourceError extends Error {
   constructor(readonly issues: readonly string[]) {
-    super(`원본 단어장이 명세서와 다릅니다.\n${issues.join("\n")}`);
+    super(`원본 파일이 명세서와 다릅니다.\n${issues.join("\n")}`);
     this.name = "SourceError";
   }
 }

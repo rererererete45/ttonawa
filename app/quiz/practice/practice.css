@@ -1,0 +1,367 @@
+/* 실전 문제 (명세서 5.7). 풀이의 틀은 quiz.css의 .round를 함께 쓴다. */
+
+/* Day 1~30. 아래의 막대가 푼 만큼 찬다. */
+.day-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.day-grid label {
+  position: relative;
+  display: grid;
+  min-height: 3.25rem;
+  place-content: center;
+  padding-bottom: 0.375rem;
+  border: 1px solid var(--hair);
+  border-radius: var(--corner);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.day-grid label:has(:checked) {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.day-grid label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.day-grid i {
+  position: absolute;
+  inset: auto 0.5rem 0.4375rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: linear-gradient(var(--accent) 0 0) 0 / calc(var(--length) * 100%) 100% no-repeat var(--hair);
+}
+
+.day-grid [data-done="true"] {
+  color: var(--accent);
+}
+
+.day-grid + .range-count {
+  margin-top: 0.75rem;
+}
+
+.kind-rows li {
+  border-bottom: 1px solid var(--hair);
+}
+
+.kind-rows li:first-child {
+  border-top: 1px solid var(--hair);
+}
+
+.kind-rows label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.75rem;
+  min-height: 3.5rem;
+  padding-block: 0.5rem;
+  cursor: pointer;
+}
+
+.kind-rows input {
+  grid-row: span 2;
+  width: 1.25rem;
+  min-height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.kind-rows span {
+  grid-column: 2;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.kind-rows em {
+  color: var(--wrong);
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* 문제지. 문장이라 가운데가 아니라 왼쪽에 맞춘다. */
+.practice .paper {
+  align-content: center;
+  gap: 0.75rem;
+  padding: 2.75rem 1.375rem 1.5rem;
+  text-align: left;
+}
+
+.practice .kind {
+  font-size: 0.9375rem;
+}
+
+.sentence {
+  display: grid;
+  gap: 0.875rem;
+  font-family: var(--word-font);
+  font-size: 1.25rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.paper[data-long="true"] .sentence {
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+.sentence:focus {
+  outline: none;
+}
+
+.blank {
+  display: inline-block;
+  width: 5.5rem;
+  border-bottom: 2px solid currentcolor;
+}
+
+.sentence mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.asked {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--card-hair);
+}
+
+.sentence del {
+  color: #be3527;
+  text-decoration-thickness: 2px;
+}
+
+.sentence ins {
+  position: relative;
+  color: #157a3f;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sentence ins[data-right="false"] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.sentence ins[data-right="true"] {
+  /* 동그라미가 옆 글자에 닿지 않게 한 줄로 두고 틈을 준다. */
+  display: inline-block;
+  margin-inline: 0.5em;
+}
+
+/* 양 끝으로 갈수록 낮아지는 모양이라, 긴 말일수록 옆을 더 넉넉히 두른다. */
+.circled {
+  position: absolute;
+  top: -0.25em;
+  left: 50%;
+  width: calc(110% + 0.8em);
+  height: calc(100% + 0.5em);
+  transform: translateX(-50%);
+  overflow: visible;
+  color: #1e9e55;
+  pointer-events: none;
+}
+
+.circled path {
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 선의 굵기를 지키면 길이를 재는 방법이 브라우저마다 달라, 그리는 대신 나타나게 한다. */
+.practice .circled path {
+  animation: appear 200ms ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 가장 긴 보기가 한 줄에 들어가면 두 줄로, 아니면 한 줄에 하나씩 놓는다. */
+.practice .options {
+  --needed: calc(var(--longest) * 0.6rem + 5.25rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(50% - 0.25rem, var(--needed))), 1fr));
+}
+
+.practice .options button {
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  padding-inline: 0.75rem;
+}
+
+.practice .options [lang="en"] {
+  font-size: 1.0625rem;
+}
+
+/* 해설이 펼쳐지는 만큼 카드가 줄어든다. 문제가 갑자기 튀지 않는다. */
+.explanation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 320ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+@starting-style {
+  .explanation {
+    grid-template-rows: 0fr;
+  }
+}
+
+.explanation > div {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 0.25rem;
+}
+
+.explanation h2 {
+  margin-top: 1rem;
+  color: var(--on-stage-muted);
+  font-size: 0.9375rem;
+}
+
+.outcome {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.5rem;
+}
+
+.outcome b {
+  color: var(--stage-right);
+  font-size: 1.125rem;
+}
+
+.outcome[data-correct="false"] b {
+  color: var(--stage-wrong);
+}
+
+.outcome span,
+.explanation .source {
+  color: var(--on-stage-muted);
+  font-size: 0.875rem;
+}
+
+.explanation .source {
+  padding-block: 1rem 0.25rem;
+}
+
+.terms li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  padding-block: 0.375rem;
+  border-bottom: 1px solid var(--slab-line);
+}
+
+.terms b {
+  font-weight: 500;
+}
+
+.terms [data-key="true"] b {
+  font-weight: 700;
+}
+
+.terms span {
+  grid-column: 1;
+  color: var(--on-stage-muted);
+  font-size: 0.9375rem;
+}
+
+.terms :is(button, small) {
+  grid-area: 1 / 2 / span 2;
+}
+
+.terms button {
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+  font-size: 0.9375rem;
+}
+
+.terms small {
+  color: var(--on-stage-muted);
+}
+
+/* 해설이 길어도 다음으로 넘어가는 단추는 늘 엄지 아래에 있다. */
+.next {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(-1rem - env(safe-area-inset-bottom));
+  margin-inline: -1.25rem;
+  padding: 0.5rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--stage) 0.625rem);
+}
+
+.next button {
+  width: 100%;
+  min-height: 3.5rem;
+}
+
+.practice .answer > .next {
+  margin-bottom: calc(-1rem - env(safe-area-inset-bottom));
+}
+
+/* 결과의 틀린 문제 */
+.missed-questions {
+  display: grid;
+  gap: 1rem;
+}
+
+.missed-questions li {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--card-hair);
+  border-radius: var(--corner-card);
+  background: var(--card);
+  color: var(--on-card);
+}
+
+.missed-questions .sentence {
+  font-size: 1.0625rem;
+}
+
+.missed-questions summary {
+  color: #2b50c8;
+}
+
+.missed-questions details p + p {
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 40rem) {
+  .day-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .practice .deck {
+    max-height: none;
+  }
+
+  /* 해설이 길어 화면의 가운데에 두지 않는다. */
+  .practice > header {
+    margin-top: 0;
+  }
+
+  .next {
+    bottom: -1.5rem;
+    margin-inline: 0;
+    padding: 0.5rem 0 1.5rem;
+  }
+
+  .practice .answer > .next {
+    margin-bottom: -1.5rem;
+  }
+}

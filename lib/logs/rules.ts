@@ -1,6 +1,10 @@
 // 답안 기록의 모양 (명세서 8장 logs). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
+import { parseQuestionId } from "@/lib/practice/rules";
+import { parseWordId } from "@/lib/words/rules";
 
-export const Q_TYPES = ["en2ko", "ko2en", "type", "blank", "card", "import"] as const;
+/** 실전 문제의 답. word_id 칸에는 문제 번호를, word 칸에는 정답을 적는다. */
+export const PRACTICE_TYPES = ["part5", "part6", "part7"] as const;
+export const Q_TYPES = ["en2ko", "ko2en", "type", "blank", "card", "import", ...PRACTICE_TYPES] as const;
 export const SCOPES = ["today", "range", "wrong", "words"] as const;
 export const DEVICES = ["android", "windows", "mac", "other"] as const;
 
@@ -12,6 +16,7 @@ export interface LogEntry {
   session_id: string;
   /** 답한 시각. 한국 시간 ISO 8601 */
   answered_at: string;
+  /** 단어의 번호. 실전 문제면 문제의 번호 */
   word_id: string;
   word: string;
   q_type: (typeof Q_TYPES)[number];
@@ -20,11 +25,19 @@ export interface LogEntry {
   correct: boolean;
   user_answer: string;
   response_ms: number;
-  /** 1~4. 첫 시도만 적는다. */
+  /** 1~4. 단어의 첫 시도만 적는다. */
   grade: number | null;
   device: (typeof DEVICES)[number];
   example_id: string;
 }
+
+/** 단어가 아니라 실전 문제를 푼 기록인가. 단어의 복습일과 오답노트에는 넣지 않는다. */
+export const isPractice = ({ q_type }: Pick<LogEntry, "q_type">): boolean =>
+  (PRACTICE_TYPES as readonly string[]).includes(q_type);
+
+/** 기록이 가리키는 번호가 유형에 맞는가 */
+export const hasValidId = ({ word_id, q_type }: Pick<LogEntry, "word_id" | "q_type">): boolean =>
+  isPractice({ q_type }) ? parseQuestionId(word_id) !== null : parseWordId(word_id) !== null;
 
 /** 요청 하나에 담는 한도. 서버의 본문 한도보다 작게 나눈다. */
 export const MAX_ENTRIES = 100;

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { sampleLog } from "@/lib/logs/fixture";
 import type { LogEntry } from "@/lib/logs/rules";
+import { practiceHistoryOf } from "@/lib/practice/history";
 import { dayLabel } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
 import { historyOf } from "./history";
@@ -27,6 +28,16 @@ test("날짜별 학습량은 첫 시도만 세고 쉰 날은 0이다", () => {
     { day: "2026-12-26", count: 1, wrongs: 0 },
   ]);
   expect(dayLabel("2026-12-28")).toBe("12월 28일 (월)");
+});
+
+test("실전 문제만 푼 날도 공부한 날이고, 그날의 문제 수에 더한다", () => {
+  const practice = (day: string, word_id: string, correct = true) =>
+    log(day, { word_id, q_type: "part5", grade: null, correct });
+  const logs = [log("12-28"), practice("12-28", "P-01-101", false), practice("12-27", "P-01-102")];
+  // 단어의 상태에는 실전 문제가 섞이지 않는다.
+  expect([...historyOf(logs).keys()]).toEqual(["A-01-001"]);
+  const days = countByDay(historyOf(logs), practiceHistoryOf(logs));
+  expect([days.get("2026-12-28"), streakOf(days, "2026-12-28")]).toEqual([{ day: "2026-12-28", count: 2, wrongs: 1 }, 2]);
 });
 
 test("달력의 칸은 많이 푼 날일수록 진하다", () => {

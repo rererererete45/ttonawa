@@ -1,8 +1,7 @@
 import "server-only";
 import {
-  DEVICES, parseAnsweredAt, Q_TYPES, SCOPES, type LogEntry, type LogPage,
+  DEVICES, hasValidId, parseAnsweredAt, Q_TYPES, SCOPES, type LogEntry, type LogPage,
 } from "@/lib/logs/rules";
-import { parseWordId } from "@/lib/words/rules";
 import { StoreError } from "./errors";
 import { TAB_COLUMNS } from "./schema";
 import { OutOfGridError, type Cell, type SheetsClient } from "./sheets/client";
@@ -39,7 +38,7 @@ function toEntry(cells: readonly Cell[]): LogEntry | null {
   if (
     idOf(cells) === "" || q_type === null || correct === undefined ||
     !Number.isInteger(attempt) || attempt < 1 ||
-    parseAnsweredAt(answered_at) === null || parseWordId(word_id) === null
+    parseAnsweredAt(answered_at) === null || !hasValidId({ word_id, q_type })
   ) {
     return null;
   }

@@ -6,6 +6,7 @@ export const OFFLINE_PAGES = [
   "/quiz",
   "/quiz?scope=today",
   "/quiz?scope=wrong",
+  "/quiz/practice",
   "/stats",
   "/settings",
   "/words",
@@ -22,7 +23,7 @@ export function offlinePageOf({ pathname, searchParams }: URL): OfflinePage | nu
     return page === "/quiz?scope=today" || page === "/quiz?scope=wrong" ? page : "/quiz";
   }
   switch (pathname) {
-    case "/": case "/stats": case "/settings": case "/words": case "/words/new": return pathname;
+    case "/": case "/quiz/practice": case "/stats": case "/settings": case "/words": case "/words/new": return pathname;
   }
   return /^\/words\/[^/]+$/.test(pathname) ? "/words/word" : null;
 }
