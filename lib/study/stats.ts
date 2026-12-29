@@ -1,0 +1,52 @@
+// 기록 화면과 오늘 화면의 숫자
+import { addDays } from "@/lib/time";
+import type { Word } from "@/lib/words/rules";
+import type { History, WordStudy } from "./history";
+
+export interface DayCount {
+  day: string;
+  /** 그날 첫 시도로 답한 수. 카드도 센다. */
+  count: number;
+  wrongs: number;
+}
+
+/** 공부한 날마다 센다. 가져온 기록은 그날 공부한 것이 아니라 뺀다. */
+export function countByDay(history: History): ReadonlyMap<string, DayCount> {
+  const days = new Map<string, DayCount>();
+  for (const { tries } of history.values()) {
+    for (const { day, correct, isImport } of tries) {
+      if (isImport) continue;
+      const known = days.get(day) ?? { day, count: 0, wrongs: 0 };
+      days.set(day, { day, count: known.count + 1, wrongs: known.wrongs + (correct ? 0 : 1) });
+    }
+  }
+  return days;
+}
+
+/** 오늘까지 최근 며칠. 쉰 날은 0이고 최근 날이 앞에 온다. */
+export const recentDays = (days: ReadonlyMap<string, DayCount>, today: string, length: number): DayCount[] =>
+  Array.from({ length }, (_, index) => {
+    const day = addDays(today, -index);
+    return days.get(day) ?? { day, count: 0, wrongs: 0 };
+  });
+
+/** 연속 학습일. 오늘 아직 풀지 않았으면 어제까지로 센다. */
+export function streakOf(days: ReadonlyMap<string, DayCount>, today: string): number {
+  let day = days.has(today) ? today : addDays(today, -1);
+  let streak = 0;
+  for (; days.has(day); day = addDays(day, -1)) streak += 1;
+  return streak;
+}
+
+/** 많이 틀린 순. 같으면 오답률이 높은 것, 그다음 책 순서. 시트에서 없어진 단어는 뺀다. */
+export function mostMissed(
+  history: History, words: readonly Word[], count: number,
+): { word: Word; study: WordStudy }[] {
+  return words
+    .flatMap((word) => {
+      const study = history.get(word.word_id);
+      return study && study.wrongs > 0 ? [{ word, study }] : [];
+    })
+    .sort((a, b) => b.study.wrongs - a.study.wrongs || a.study.attempts - b.study.attempts)
+    .slice(0, count);
+}

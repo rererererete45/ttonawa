@@ -237,6 +237,15 @@
   white-space: pre-wrap;
 }
 
+.my-record h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.detail .my-record dl div {
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+}
+
 .word-form,
 .word-form fieldset {
   display: grid;

@@ -14,14 +14,14 @@ function tamper(session: string): string {
 
 async function expectDenied(server: Server, headers: Record<string, string> = {}) {
   // 아직 만들지 않은 경로도 넣어, 새 경로가 기본으로 막히는지 본다.
-  for (const path of ["/", "/quiz", "/words", "/words/new", "/words/A-01-001?x=1", "/robots.txt", "/_next/image"]) {
+  for (const path of ["/", "/quiz", "/words", "/words/new", "/words/A-01-001?x=1", "/stats", "/settings", "/quiz?scope=today", "/robots.txt", "/_next/image"]) {
     const page = await fetch(server.url + path, { redirect: "manual", headers });
     expect(page.status, path).toBe(307);
     expect(new URL(page.headers.get("location")!, server.url).href).toBe(
       `${server.url}/signin?callbackUrl=${encodeURIComponent(path)}`,
     );
   }
-  for (const path of ["/api", "/api/words", "/api/words/D-00-001", "/api/logs?after=1", "/api/cron/examples", "/api/authx"]) {
+  for (const path of ["/api", "/api/words", "/api/words/D-00-001", "/api/logs?after=1", "/api/states", "/api/settings", "/api/cron/examples", "/api/authx"]) {
     for (const method of ["GET", "POST", "PATCH", "PUT", "DELETE"]) {
       const api = await fetch(server.url + path, { method, redirect: "manual", headers });
       expect(api.status, `${method} ${path}`).toBe(401);
@@ -61,6 +61,12 @@ describe("설정이 모두 있을 때", () => {
     const html = await page.text();
     expect(html).toContain(`<title>${title} | 또나와</title>`);
     expect(html).toContain("단어를 불러오는 중이에요");
+  });
+
+  test.each([["/stats", "기록"], ["/settings", "설정"]])("%s 화면이 열린다", async (path, title) => {
+    const page = await fetch(server.url + path, { headers: cookie(await sessionFor(OWNER)) });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain(`<title>${title} | 또나와</title>`);
   });
 
   test("쿠키가 없으면 막는다", () => expectDenied(server));

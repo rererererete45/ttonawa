@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { RecordStatus } from "@/app/records";
+import { usePlan } from "@/app/study";
 import { countFirstTry, missedWords, type Session } from "@/lib/quiz/session";
 
 export function QuizResult({
-  session, onRetry, onNew,
+  session, reasons, onRetry, onNew,
 }: {
   session: Session;
+  /** 오늘의 추천이면 단어마다 추천한 이유 */
+  reasons: ReadonlyMap<string, string> | null;
   onRetry: () => void;
   onNew: () => void;
 }) {
@@ -30,15 +34,22 @@ export function QuizResult({
             : "틀린 단어를 다시 풀어 모두 한 번에 맞혔어요."}
         </p>
       )}
+      {reasons && <TodayLeft />}
       <div className="actions">
         {again > 0 && (
           <button type="button" className="primary" onClick={onRetry}>
             틀린 것만 다시
           </button>
         )}
-        <button type="button" className={again > 0 ? undefined : "primary"} onClick={onNew}>
-          범위 다시 고르기
-        </button>
+        {reasons ? (
+          <Link className={again > 0 ? "button" : "button primary"} href="/">
+            오늘 화면 보기
+          </Link>
+        ) : (
+          <button type="button" className={again > 0 ? undefined : "primary"} onClick={onNew}>
+            범위 다시 고르기
+          </button>
+        )}
       </div>
       <RecordStatus />
       {missed.length > 0 && (
@@ -55,6 +66,35 @@ export function QuizResult({
           </ul>
         </section>
       )}
+      {reasons && (
+        <details className="wrong-note">
+          <summary>나온 단어 {reasons.size}개와 까닭 보기</summary>
+          <ul className="word-rows">
+            {[...reasons].map(([id, reason]) => {
+              const { word } = session.pool.entries.get(id)!;
+              return (
+                <li key={id}>
+                  <b lang="en">{word.word}</b>
+                  <span>{word.meaning}</span>
+                  <small>{reason}</small>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
     </main>
+  );
+}
+
+function TodayLeft() {
+  const { plan } = usePlan();
+  if (!plan) return null;
+  return (
+    <p>
+      {plan.left === 0
+        ? "오늘 몫을 마쳤어요. 더 풀고 싶으면 오늘 화면에서 이어 갈 수 있어요."
+        : `오늘 몫이 ${plan.left}개 남았어요.`}
+    </p>
   );
 }

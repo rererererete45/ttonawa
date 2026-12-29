@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRecords } from "@/app/records";
+import { useStudy, useToday } from "@/app/study";
+import { daysBetween, dayLabel } from "@/lib/time";
 import { hasValues, updateWord } from "@/lib/words/client";
 import { readWordChanges } from "@/lib/words/input";
 import type { Word, WordChanges } from "@/lib/words/rules";
@@ -80,6 +83,7 @@ function WordDetail({
         <Info name="메모">{word.memo}</Info>
         {word.archived && <Info name="상태">보관함 (시험에 내지 않아요)</Info>}
       </dl>
+      <MyRecord id={word.word_id} archived={word.archived} />
       <div className="actions">
         <button
           ref={edit}
@@ -101,6 +105,37 @@ function WordDetail({
         </p>
       )}
     </div>
+  );
+}
+
+/** 내 기록 (명세서 4장). 다음 복습일은 카드로 넘긴 것까지 넣어 계산한다. */
+function MyRecord({ id, archived }: { id: string; archived: boolean }) {
+  const { records } = useRecords();
+  const { history, current } = useStudy();
+  const today = useToday();
+  const study = history.get(id);
+  if (!today || (!study && !current)) return null;
+  if (!study) {
+    return (
+      <section className="my-record" aria-labelledby="my-record">
+        <h3 id="my-record">내 기록</h3>
+        <p className="hint">{records.hasRead ? "아직 푼 적이 없어요." : "아직 기록을 읽지 못했어요."}</p>
+      </section>
+    );
+  }
+  const { attempts, wrongs, schedule, note } = study;
+  const away = daysBetween(today, schedule.due);
+  const when = away > 0 ? `${away}일 뒤` : away === 0 ? "오늘" : `${-away}일 지났어요`;
+  return (
+    <section className="my-record" aria-labelledby="my-record">
+      <h3 id="my-record">내 기록</h3>
+      <dl>
+        <Info name="시험">{attempts > 0 ? `${attempts}번 중 ${wrongs}번 틀렸어요` : "아직 시험에 나오지 않았어요"}</Info>
+        <Info name="마지막으로 푼 날">{dayLabel(schedule.day)}</Info>
+        <Info name="다음 복습일">{archived ? "보관해서 내지 않아요" : `${dayLabel(schedule.due)} · ${when}`}</Info>
+        <Info name="오답노트">{note ? "들어 있어요" : "없어요"}</Info>
+      </dl>
+    </section>
   );
 }
 

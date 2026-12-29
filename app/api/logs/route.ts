@@ -1,17 +1,8 @@
-import { accountOf } from "@/lib/auth/account";
-import type { Owner } from "@/lib/auth/verify";
-import { ownerOnly, privateJson, readJsonObject, RequestError } from "@/lib/http";
+import { checkAccount, ownerOnly, privateJson, readJsonObject, RequestError } from "@/lib/http";
 import { readEntries } from "@/lib/logs/input";
 import { MAX_PUSH_BYTES } from "@/lib/logs/rules";
 import { getSheetsClient } from "@/lib/store";
 import { appendLogs, readLogs } from "@/lib/store/logs";
-
-/** 기기의 기록이 지금 로그인한 계정의 것인지 본다. 화면을 연 뒤 다른 계정으로 바뀌었을 수 있다. */
-function checkAccount(owner: Owner, account: unknown): void {
-  if (account !== accountOf(owner)) {
-    throw new RequestError(409, "other_account", "다른 계정의 기록이에요.");
-  }
-}
 
 /** after행 뒤의 기록. last는 그 행의 log_id다. 처음이면 둘 다 보내지 않는다. */
 export function GET(request: Request): Promise<Response> {

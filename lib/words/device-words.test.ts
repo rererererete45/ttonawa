@@ -85,3 +85,21 @@ test("이미 있던 기록 저장소는 단어를 저장하고 지워도 버전�
   expect(await after.count("outbox")).toBe(2);
   after.close();
 });
+
+test("설정은 계정마다 따로 보고, 계정이 바뀌거나 로그아웃하면 지운다", async () => {
+  const kept = openDeviceWords(crypto.randomUUID());
+  const settings = { dailyWords: 30, books: ["A"] } as const;
+  // 로그인한 계정의 기기가 되기 전에는 저장하지 않는다.
+  await kept.saveSettings("me", settings);
+  expect(await kept.loadSettings("me")).toBeNull();
+  await kept.claim("me");
+  await kept.saveSettings("me", settings);
+  expect(await kept.loadSettings("me")).toEqual(settings);
+  expect(await kept.loadSettings("you")).toBeNull();
+  await kept.claim("you");
+  await kept.claim("me");
+  expect(await kept.loadSettings("me")).toBeNull();
+  await kept.saveSettings("me", settings);
+  await kept.forget();
+  expect(await kept.loadSettings("me")).toBeNull();
+});

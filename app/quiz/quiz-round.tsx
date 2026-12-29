@@ -29,9 +29,11 @@ const LEAVE = {
 };
 
 export function QuizRound({
-  session, onChange, onAnswer, onQuit,
+  session, reasons, onChange, onAnswer, onQuit,
 }: {
   session: Session;
+  /** 오늘의 추천이면 단어마다 추천한 이유. 답한 뒤에만 보여 준다. */
+  reasons: ReadonlyMap<string, string> | null;
   onChange: (session: Session) => void;
   /** 답 하나가 정해질 때마다 한 번 */
   onAnswer: (answer: Answer, word: Word) => void;
@@ -108,6 +110,7 @@ export function QuizRound({
   }, [press, watch]);
 
   const last = session.answers.at(-1);
+  const reason = reasons?.get(question.word.word_id) ?? null;
   return (
     <main className="quiz round" data-phase={phase}>
       <header>
@@ -139,12 +142,14 @@ export function QuizRound({
         {phase === "right" && (
           <p className="verdict right" role="status">
             <b>O</b> 정답이에요
+            {reason && <small>{reason}</small>}
           </p>
         )}
         {phase === "wrong" && (
           <WrongAnswer
             question={question}
             userAnswer={last?.user_answer ?? ""}
+            reason={reason}
             onNext={() => press(goOn)}
           />
         )}
@@ -286,10 +291,11 @@ function TypeAnswer({
 
 /** 정답과 뜻, 내가 고른 보기의 뜻을 보여 준다. 계속을 눌러야 넘어간다. */
 function WrongAnswer({
-  question: { word, type, options }, userAnswer, onNext,
+  question: { word, type, options }, userAnswer, reason, onNext,
 }: {
   question: Question;
   userAnswer: string;
+  reason: string | null;
   onNext: () => void;
 }) {
   const next = useRef<HTMLButtonElement>(null);
@@ -312,6 +318,12 @@ function WrongAnswer({
             <dd>
               <b lang="en">{picked.word}</b> {picked.meaning}
             </dd>
+          </div>
+        )}
+        {reason && (
+          <div>
+            <dt>나온 까닭</dt>
+            <dd>{reason}</dd>
           </div>
         )}
       </dl>

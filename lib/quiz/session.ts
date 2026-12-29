@@ -94,7 +94,7 @@ function ask(session: Session): Session {
 }
 
 /**
- * chosen에서 count개를 골라 시작한다. 0이면 모두 낸다.
+ * chosen에서 count개를 골라 시작한다. 0이면 모두 낸다. order가 given이면 넘긴 순서대로 낸다.
  * words는 보기를 고르고 뜻이 같은 단어를 찾는 데 쓰는 전체 단어장이다.
  */
 export function startSession(
@@ -102,9 +102,11 @@ export function startSession(
   chosen: readonly Word[],
   count: number,
   seed: number,
+  order: "mixed" | "given" = "mixed",
 ): Session {
   const random = createRandom(seed);
-  const mixed = shuffle(chosen.filter(({ archived }) => !archived), random);
+  const usable = chosen.filter(({ archived }) => !archived);
+  const mixed = order === "mixed" ? shuffle(usable, random) : usable;
   const queue = (count > 0 ? mixed.slice(0, count) : mixed).map((word) => ({ word, missedAt: null }));
   return ask({
     pool: createPool(words),

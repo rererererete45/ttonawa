@@ -71,6 +71,16 @@ function columnLetter(index: number): string {
   return letters;
 }
 
+/** 글자는 언제나 글자로 넣는다. `=`로 시작해도 수식이 되지 않는다. */
+const toCellData = (value: Cell) => ({
+  userEnteredValue:
+    typeof value === "string"
+      ? { stringValue: value }
+      : typeof value === "number"
+        ? { numberValue: value }
+        : { boolValue: value },
+});
+
 const rowRange = (tab: string, { row, values }: RowUpdate): string =>
   `${quoteTab(tab)}!A${row}:${columnLetter(values.length - 1)}${row}`;
 
@@ -327,6 +337,71 @@ export class SheetsClient {
     } catch (error) {
       throw maybeWritten ? this.unknownWrite() : error;
     }
+  }
+
+  /**
+   * 머리글 아래를 넘긴 행으로 통째로 바꾼다. Google은 요청 하나를 전부 적용하거나 전혀 적용하지 않고,
+   * 넘긴 행이 채우지 못한 칸은 비운다. 그래서 반만 쓰인 표나 예전 행이 남지 않는다.
+   * 두 번 해도 결과가 같으므로 결과를 몰라도 다시 보낸다.
+   */
+  async replaceRows(
+    tab: string,
+    header: readonly string[],
+    rows: readonly (readonly Cell[])[],
+    budget = this.newBudget(),
+  ): Promise<void> {
+    let maybeWritten = false;
+    try {
+      const { status, body } = await budget.retry(async () => {
+        // 보낼 때마다 크기를 다시 본다. 앞의 요청이 이미 행을 늘렸을 수 있다.
+        const { id, rowCount } = await this.gridOf(tab, budget);
+        const [[found = []]] = await this.batchGet([tab], budget, { headerOnly: true });
+        if (header.some((name, index) => String(found[index] ?? "").trim() !== name)) {
+          throw new StoreError(
+            "not_initialized",
+            `${tab} 탭의 첫 행이 명세서와 달라요. 머리글을 원래대로 고쳐 주세요.`,
+          );
+        }
+        const missing = Math.max(rows.length + 1, 2) - rowCount;
+        const requests = [
+          ...(missing > 0
+            ? [{ appendDimension: { sheetId: id, dimension: "ROWS", length: missing } }]
+            : []),
+          {
+            updateCells: {
+              // 끝 행을 적지 않으면 탭의 마지막 행까지다. 사용자가 오른쪽에 만든 열은 건드리지 않는다.
+              range: { sheetId: id, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: header.length },
+              rows: rows.map((cells) => ({ values: cells.map(toCellData) })),
+              fields: "userEnteredValue",
+            },
+          },
+        ];
+        try {
+          return await this.call(budget, "POST", ":batchUpdate", { requests });
+        } catch (error) {
+          if (error instanceof TemporaryFailure && !error.rejected) maybeWritten = true;
+          throw error;
+        }
+      });
+      if (status !== 200) throw this.failure(status, body, [tab]);
+    } catch (error) {
+      throw maybeWritten ? this.unknownWrite() : error;
+    }
+  }
+
+  /** 탭의 ID와 행 수 */
+  private async gridOf(tab: string, budget: Budget): Promise<{ id: number; rowCount: number }> {
+    const fields = "sheets.properties(sheetId,title,gridProperties.rowCount)";
+    const { status, body } = await this.call(budget, "GET", `?fields=${fields}`);
+    if (status !== 200) throw this.failure(status, body, [tab]);
+    const { sheets } = body as {
+      sheets: { properties: { sheetId?: number; title: string; gridProperties?: { rowCount?: number } } }[];
+    };
+    const found = sheets.find(({ properties }) => properties.title === tab)?.properties;
+    if (!found) {
+      throw new StoreError("not_initialized", `시트가 초기화되지 않았습니다. 탭이 없습니다: ${tab}`);
+    }
+    return { id: found.sheetId ?? 0, rowCount: found.gridProperties?.rowCount ?? 0 };
   }
 
   /**

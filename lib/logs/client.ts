@@ -1,4 +1,6 @@
-// 기기에서 기록 API를 부르는 곳. 무엇이 확실하고 무엇을 모르는지 나눠서 돌려준다.
+// 기기에서 기록 API를 부르는 곳. 상태와 설정 API도 여기의 callApi로 부른다.
+// 무엇이 확실하고 무엇을 모르는지 나눠서 돌려준다.
+import { clock } from "@/lib/clock";
 import type { LogEntry, LogPage, PushResult } from "./rules";
 
 /** 이 시간이 지나면 끊는다. 끊어도 서버는 일을 계속할 수 있다. */
@@ -26,16 +28,22 @@ export interface LogsApi {
   push: (account: string, entries: readonly LogEntry[]) => Promise<ApiResult<PushResult>>;
 }
 
-async function call<T>(isBody: (body: Partial<T>) => boolean, path: string, init: RequestInit = {}): Promise<ApiResult<T>> {
+export async function callApi<T>(
+  isBody: (body: Partial<T>) => boolean,
+  path: string,
+  init: RequestInit = {},
+): Promise<ApiResult<T>> {
   const lost = { kind: "unknown", message: "서버에 연결하지 못했어요." } as const;
   let status: number;
   let body: Partial<T> & { code?: unknown; error?: unknown };
   try {
+    const sentAt = Date.now();
     const response = await fetch(path, {
       cache: "no-store",
       ...init,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    clock.observe(response.headers.get("date"), sentAt, Date.now());
     status = response.status;
     body = ((await response.json()) as typeof body | null) ?? {};
   } catch {
@@ -59,10 +67,10 @@ export const logsApi: LogsApi = {
       query.set("after", String(cursor.row));
       query.set("last", cursor.last);
     }
-    return call<LogPage>(({ entries }) => Array.isArray(entries), `/api/logs?${query}`);
+    return callApi<LogPage>(({ entries }) => Array.isArray(entries), `/api/logs?${query}`);
   },
   push: (account, entries) =>
-    call<PushResult>(
+    callApi<PushResult>(
       ({ saved, rejected }) => Array.isArray(saved) && Array.isArray(rejected),
       "/api/logs",
       {

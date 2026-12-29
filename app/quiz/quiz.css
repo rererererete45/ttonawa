@@ -300,6 +300,12 @@
   text-align: center;
 }
 
+.verdict small {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .typed {
   min-height: 3.5rem;
   padding: 0.75rem 1rem;
@@ -367,34 +373,6 @@
 
 .result h2 {
   font-size: 1.125rem;
-}
-
-.word-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.word-rows li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--hair);
-}
-
-.word-rows b {
-  font-size: 1.125rem;
-}
-
-.word-rows span {
-  grid-row: 2;
-}
-
-.word-rows em {
-  color: var(--wrong);
-  font-size: 0.9375rem;
-  font-style: normal;
 }
 
 /* 휴대폰에서는 시험 중에 아래쪽 탭을 숨긴다 (명세서 10.1). */

@@ -135,8 +135,8 @@ self.addEventListener("message", (event) => {
   event.waitUntil(
     (async () => {
       const ready = (await savePages()) && (await checkFiles());
-      port.postMessage({ ready } satisfies PrepareReply);
-    })().catch(() => port.postMessage({ ready: false } satisfies PrepareReply)),
+      port.postMessage({ ready, pages: OFFLINE_PAGES } satisfies PrepareReply);
+    })().catch(() => port.postMessage({ ready: false, pages: OFFLINE_PAGES } satisfies PrepareReply)),
   );
 });
 

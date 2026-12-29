@@ -1,0 +1,119 @@
+// 기록에서 단어마다의 학습 상태를 계산한다 (명세서 6장, 9장 4번). 기록만 보므로 언제 다시 계산해도 같다.
+import { parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
+import { wrongNote, type WrongNoteItem } from "@/lib/logs/wrong-note";
+import { kstDay } from "@/lib/time";
+import { scheduleOf, type Schedule } from "./schedule";
+
+/** 첫 시도 하나 */
+export interface Try {
+  /** 푼 시각(밀리초)과 한국 시간의 날짜 */
+  time: number;
+  day: string;
+  correct: boolean;
+  scope: LogEntry["scope"];
+  /** 시험 문제인가. 카드와 가져온 기록은 시도와 오답 수에 넣지 않는다 (명세서 6.2). */
+  isQuiz: boolean;
+  /** 기존 암기장에서 가져왔는가. 그날 공부한 것이 아니다. */
+  isImport: boolean;
+}
+
+export interface WordStudy {
+  word_id: string;
+  /** 마지막 기록에 적힌 단어 */
+  word: string;
+  /** 푼 순서대로. 하나는 있다. */
+  tries: readonly Try[];
+  schedule: Schedule;
+  /** 마지막으로 푼 시각. 기록에 적힌 그대로 */
+  lastAnsweredAt: string;
+  /** 지금까지 시험에서 첫 시도한 수와 그중 틀린 수 */
+  attempts: number;
+  wrongs: number;
+  /** 오답노트에 있으면 그 내용 */
+  note: WrongNoteItem | null;
+  /** 이 계산에 쓴 기록 */
+  logs: ReadonlyMap<string, LogEntry>;
+}
+
+/** 첫 시도가 한 번이라도 있는 단어의 상태 */
+export type History = ReadonlyMap<string, WordStudy>;
+export const NO_HISTORY: History = new Map();
+
+/** 시트에서 등급 칸이 지워졌을 때만 맞았는지로 대신한다. */
+const gradeIn = ({ grade, correct }: LogEntry): number =>
+  grade !== null && [1, 2, 3, 4].includes(grade) ? grade : correct ? 3 : 1;
+
+function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>): WordStudy {
+  const inOrder = [...logs.values()]
+    .map((entry) => ({ entry, time: parseAnsweredAt(entry.answered_at)! }))
+    // 시각이 같아도 기기마다 같은 결과가 나오게 log_id로 순서를 정한다.
+    .sort((a, b) => a.time - b.time || (a.entry.log_id < b.entry.log_id ? -1 : 1));
+  const tries = inOrder.map(({ entry: { q_type, correct, scope }, time }): Try => ({
+    time,
+    day: kstDay(time),
+    correct,
+    scope,
+    isQuiz: q_type !== "card" && q_type !== "import",
+    isImport: q_type === "import",
+  }));
+  const quiz = tries.filter(({ isQuiz }) => isQuiz);
+  const { entry: last } = inOrder.at(-1)!;
+  return {
+    word_id,
+    word: last.word,
+    tries,
+    schedule: scheduleOf(inOrder.map(({ entry }, index) => ({ day: tries[index].day, grade: gradeIn(entry) }))),
+    lastAnsweredAt: last.answered_at,
+    attempts: quiz.length,
+    wrongs: quiz.filter(({ correct }) => !correct).length,
+    note: wrongNote([...logs.values()])[0] ?? null,
+    logs,
+  };
+}
+
+const USED = ["answered_at", "word", "q_type", "scope", "correct", "grade"] as const;
+
+function sameLogs(a: ReadonlyMap<string, LogEntry>, b: ReadonlyMap<string, LogEntry>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [id, entry] of a) {
+    const other = b.get(id);
+    if (other !== entry && (!other || USED.some((name) => other[name] !== entry[name]))) return false;
+  }
+  return true;
+}
+
+/**
+ * 기록이 달라진 단어만 처음부터 다시 계산한다. 단어 하나의 기록은 몇 줄뿐이라, 예전 기록이 늦게
+ * 끼어들어도 따로 맞출 것 없이 한꺼번에 계산한 것과 같다.
+ * 단어 하나를 끝낼 때마다 멈춰서, 부르는 쪽이 화면에 차례를 넘길 수 있다.
+ */
+export function* updateHistory(before: History, entries: readonly LogEntry[]): Generator<void, History> {
+  const byWord = new Map<string, Map<string, LogEntry>>();
+  for (const entry of entries) {
+    // 한 시험에서 다시 푼 답은 반영하지 않는다. 겹친 log_id는 한 번만 센다.
+    if (entry.attempt !== 1 || parseAnsweredAt(entry.answered_at) === null) continue;
+    const logs = byWord.get(entry.word_id);
+    if (logs) logs.set(entry.log_id, entry);
+    else byWord.set(entry.word_id, new Map([[entry.log_id, entry]]));
+  }
+  yield;
+  const after = new Map<string, WordStudy>();
+  for (const [word_id, logs] of byWord) {
+    const known = before.get(word_id);
+    if (known && sameLogs(known.logs, logs)) after.set(word_id, known);
+    else {
+      after.set(word_id, studyWord(word_id, logs));
+      yield;
+    }
+  }
+  return after;
+}
+
+/** 멈추지 않고 끝까지 계산한다. */
+export function historyOf(entries: readonly LogEntry[], before: History = NO_HISTORY): History {
+  const steps = updateHistory(before, entries);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
