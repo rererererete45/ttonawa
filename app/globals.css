@@ -701,10 +701,6 @@ summary {
   color: var(--text-muted);
 }
 
-.leave h2 + .actions {
-  margin-top: 1.25rem;
-}
-
 .leave .actions {
   flex-direction: column;
   align-items: stretch;
@@ -726,7 +722,7 @@ summary {
   color: var(--on-go);
 }
 
-/* 휴대폰에서 뒤로 가기를 눌렀을 때의 안내. 아래쪽 탭 위에 잠깐 뜬다. */
+/* 휴대폰에서 뒤로 가기를 눌렀을 때의 안내. 아래쪽 탭 위에 뜬다. */
 .exit-note {
   position: fixed;
   z-index: 20;

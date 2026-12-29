@@ -96,7 +96,7 @@ export function useLeaveGuard(
       returning = true;
       window.history.go(-moved);
       // 휴대폰의 메뉴 화면이나 앱의 첫 화면에서는 뒤로 가도 화면이 그대로다. 하던 것만 끝낸다.
-      const stays = moved < 0 && index !== null && exitGate()?.holds(index);
+      const stays = index !== null && exitGate()?.stays(index);
       ask(() => (stays && nowhere.current ? nowhere.current() : window.history.go(moved)));
       return true;
     }
