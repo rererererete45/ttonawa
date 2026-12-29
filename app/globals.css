@@ -391,7 +391,7 @@ textarea {
   font-weight: 600;
 }
 
-.today > .records:empty {
+.page > .records:empty {
   display: none;
 }
 
@@ -647,6 +647,7 @@ textarea {
 
 /* 단어 줄 */
 .word-rows {
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
