@@ -1,6 +1,6 @@
 // 이 기기에 저장한 것(단어, 실전 문제와 화면)을 지금 로그인한 계정에 맞춘다.
 import type { Settings } from "@/lib/settings/rules";
-import { openDeviceWords, type KeptQuestions, type KeptWords } from "@/lib/words/device-words";
+import { openDeviceWords, type KeptListening, type KeptQuestions, type KeptWords } from "@/lib/words/device-words";
 import { deletePages, withPagesLock } from "./pages";
 
 const deviceWords = openDeviceWords();
@@ -50,6 +50,30 @@ export async function keepQuestions(account: string, questions: KeptQuestions): 
   await claimDevice(account);
   await deviceWords.saveQuestions(account, questions);
 }
+
+/** 듣기의 글과 음원. 계정을 확인한 뒤에만 읽고 쓴다. */
+export const listeningDevice = {
+  async load(account: string): Promise<KeptListening | null> {
+    await claimDevice(account);
+    return deviceWords.loadListening(account);
+  },
+  async keep(account: string, listening: KeptListening): Promise<void> {
+    await claimDevice(account);
+    await deviceWords.saveListening(account, listening);
+  },
+  async loadAudio(account: string, id: string): Promise<Blob | null> {
+    await claimDevice(account);
+    return deviceWords.loadAudio(account, id);
+  },
+  async keepAudio(account: string, id: string, audio: Blob): Promise<void> {
+    await claimDevice(account);
+    await deviceWords.saveAudio(account, id, audio);
+  },
+  async keptAudio(account: string): Promise<string[]> {
+    await claimDevice(account);
+    return deviceWords.keptAudio(account);
+  },
+};
 
 /** 로그아웃한 뒤에 부른다. 단어와 설정, 실전 문제, 로그인 뒤의 화면을 지운다. 하나가 실패해도 나머지는 지운다. */
 export async function forgetDevice(): Promise<void> {

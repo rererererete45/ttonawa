@@ -14,9 +14,10 @@ export const PLACES: readonly Place[] = [
   { href: "/quiz", label: "단어 시험", icon: "M4 9a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM8 4h11a1 1 0 0 1 1 1v11M9 11.5h2M7.5 15.5h5" },
   // 답안지의 동그라미와 줄
   { href: "/quiz/practice", label: "실전 문제", icon: "M4 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 7h8M4 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 17h8" },
+  { href: "/listen", label: "듣기", icon: "M4 15v-3a8 8 0 0 1 16 0v3M4 14h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM20 14h-2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1z" },
   { href: "/words", label: "단어장", icon: "M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5c2-1.5 5-2 8-1.5v-13C17 4 14 4.5 12 6zM12 6v13" },
   { href: "/stats", label: "기록", icon: "M5 20v-6M12 20V5M19 20v-10" },
-  // 좁은 화면에서는 탭이 5개다. 설정은 오늘 화면에서 들어간다.
+  // 좁은 화면에서는 탭이 6개다. 설정은 오늘 화면에서 들어간다.
   { href: "/settings", label: "설정", icon: "M4 8h9M19 8h1M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M4 16h1M11 16h9M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0", wideOnly: true },
 ];
 

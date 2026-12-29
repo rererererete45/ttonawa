@@ -18,8 +18,8 @@ beforeEach(() => {
   output = [];
 });
 
-test("명세서 8장의 탭 6개다", () => {
-  expect(TAB_NAMES).toEqual(["words", "logs", "states", "examples", "settings", "questions"]);
+test("명세서 8장의 탭 7개다", () => {
+  expect(TAB_NAMES).toEqual(["words", "logs", "states", "examples", "settings", "questions", "listening"]);
 });
 
 test("탭, 머리글, 메모, 보호 범위를 요청 한 번으로 만들고 원래 탭은 그대로 둔다", async () => {
@@ -54,7 +54,7 @@ test("없는 탭만 만들고 데이터가 있는 탭은 그대로 둔다", asyn
   google.addTab("words", structuredClone(words));
   expect(await run()).toBe(0);
   expect(google.tabs.get("words")!.values).toEqual(words);
-  expect(google.tabs.size).toBe(7);
+  expect(google.tabs.size).toBe(8);
 });
 
 describe("머리글이 다르면 아무것도 바꾸지 않고 멈춘다", () => {
@@ -126,5 +126,5 @@ test.each([
   expect(writes()).toBe(1);
   expect(output.at(-1)).toContain("같은 명령을 다시 실행해 주세요");
   expect(await run()).toBe(0);
-  expect(google.tabs.size).toBe(7);
+  expect(google.tabs.size).toBe(8);
 });

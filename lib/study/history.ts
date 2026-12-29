@@ -1,5 +1,5 @@
 // 기록에서 단어마다의 학습 상태를 계산한다 (명세서 6장, 9장 4번). 기록만 보므로 언제 다시 계산해도 같다.
-import { isPractice, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
+import { isAboutWord, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import { wrongNote, type WrongNoteItem } from "@/lib/logs/wrong-note";
 import { kstDay } from "@/lib/time";
 import { scheduleOf, type Schedule } from "./schedule";
@@ -91,7 +91,7 @@ export function* updateHistory(before: History, entries: readonly LogEntry[]): G
   const byWord = new Map<string, Map<string, LogEntry>>();
   for (const entry of entries) {
     // 실전 문제와, 한 시험에서 다시 푼 답은 반영하지 않는다. 겹친 log_id는 한 번만 센다.
-    if (isPractice(entry) || entry.attempt !== 1 || parseAnsweredAt(entry.answered_at) === null) continue;
+    if (!isAboutWord(entry) || entry.attempt !== 1 || parseAnsweredAt(entry.answered_at) === null) continue;
     const logs = byWord.get(entry.word_id);
     if (logs) logs.set(entry.log_id, entry);
     else byWord.set(entry.word_id, new Map([[entry.log_id, entry]]));

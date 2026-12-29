@@ -4,7 +4,7 @@ import { StoreError } from "../errors";
 import type { Budget } from "./retry";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
+const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 /** 만료되기 이만큼 전에 새로 받는다. */
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
@@ -25,6 +25,7 @@ export class TokenSource {
   constructor(
     private readonly account: ServiceAccount,
     private readonly now: () => number,
+    private readonly scope = SHEETS_SCOPE,
   ) {}
 
   /** 동시에 불러도 요청은 하나만 보낸다. */
@@ -76,7 +77,7 @@ export class TokenSource {
   private sign(issuedAt: number): string {
     const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
       iss: this.account.clientEmail,
-      scope: SCOPE,
+      scope: this.scope,
       aud: TOKEN_URL,
       iat: issuedAt,
       exp: issuedAt + 3600,
