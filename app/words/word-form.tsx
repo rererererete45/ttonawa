@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useLeaveGuard } from "@/app/leave-guard";
 import type { SaveResult } from "@/lib/words/client";
 import { InputError } from "@/lib/words/input";
 import type { NewWord, Word } from "@/lib/words/rules";
-import { useLeaveGuard } from "./leave-guard";
 import { SignInLink } from "./load-status";
 
 export type FormValues = NewWord & Pick<Word, "archived">;

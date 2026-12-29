@@ -1,0 +1,38 @@
+// 시험 범위: 책, Day, 문제 수
+import type { Book, Word } from "@/lib/words/rules";
+import { BOOKS } from "@/lib/words/view";
+
+export interface Setup {
+  books: readonly Book[];
+  from: number;
+  to: number;
+  /** 0이면 전체 */
+  count: number;
+}
+
+export const COUNTS = [10, 20, 30, 50, 0];
+export const DEFAULT_SETUP: Setup = { books: ["A"], from: 1, to: 1, count: 20 };
+
+/** 저장해 둔 지난 범위. 모양이 다르면 기본값을 쓴다. */
+export function parseSetup(text: string | null, days: readonly number[]): Setup {
+  let saved: Partial<Record<keyof Setup, unknown>> | null;
+  try {
+    saved = JSON.parse(text ?? "null") as typeof saved;
+  } catch {
+    saved = null;
+  }
+  const { books, from, to, count } = saved ?? {};
+  const known = Array.isArray(books) ? BOOKS.filter((book) => books.includes(book)) : [];
+  const isDay = (day: unknown): day is number => days.includes(day as number);
+  return isDay(from) && isDay(to) && from <= to && COUNTS.includes(count as number)
+    ? { books: known, from, to, count: count as number }
+    : DEFAULT_SETUP;
+}
+
+/** 내 단어장에는 Day가 없어 Day 범위와 관계없이 모두 들어간다. 보관한 단어는 뺀다. */
+export function wordsInRange(words: readonly Word[], { books, from, to }: Setup): Word[] {
+  return words.filter(
+    ({ archived, book, day }) =>
+      !archived && books.includes(book) && (book === "D" || (day >= from && day <= to)),
+  );
+}

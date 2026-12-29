@@ -10,7 +10,7 @@ import {
 import { StoreError } from "./errors";
 import { TAB_COLUMNS } from "./schema";
 import type { Cell, ReadTarget, RowValues, SheetsClient } from "./sheets/client";
-import { toKstIso } from "./time";
+import { toKstIso } from "@/lib/time";
 
 type Column = (typeof TAB_COLUMNS.words)[number];
 

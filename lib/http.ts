@@ -2,15 +2,16 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { getOwner } from "@/lib/auth/owner";
+import type { Owner } from "@/lib/auth/verify";
 import { unauthorizedResponse } from "@/lib/auth/verify";
 import { getAuthEnv } from "@/lib/env";
 import { StoreError, type StoreErrorCode } from "@/lib/store";
 import { InputError } from "@/lib/words/input";
 
-const MAX_BODY_BYTES = 16 * 1024;
+const DEFAULT_BODY_BYTES = 16 * 1024;
 
 /** 요청이 잘못됐을 때 낸다. 메시지는 그대로 화면에 나온다. */
-class RequestError extends Error {
+export class RequestError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
@@ -70,16 +71,17 @@ function errorResponse(error: unknown): Response {
 }
 
 /** 모든 API는 이것으로 감싼다. proxy와 별개로 주인인지 다시 확인하고, 오류를 JSON으로 바꾼다. */
-export async function ownerOnly(run: () => Promise<Response>): Promise<Response> {
-  if (!(await getOwner())) return unauthorizedResponse();
+export async function ownerOnly(run: (owner: Owner) => Promise<Response>): Promise<Response> {
+  const owner = await getOwner();
+  if (!owner) return unauthorizedResponse();
   try {
-    return await run();
+    return await run(owner);
   } catch (error) {
     return errorResponse(error);
   }
 }
 
-async function readText(request: Request): Promise<string> {
+async function readText(request: Request, maxBytes: number): Promise<string> {
   // Content-Length가 없거나 틀릴 수 있어 읽으면서 센다.
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const reader = request.body?.getReader();
@@ -89,7 +91,7 @@ async function readText(request: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
       throw new RequestError(413, "too_large", "보낸 내용이 너무 커요.");
     }
@@ -99,7 +101,10 @@ async function readText(request: Request): Promise<string> {
 }
 
 /** 쓰기 요청이 이 앱의 화면에서 왔는지 확인하고 JSON 객체를 읽는다. */
-export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
+export async function readJsonObject(
+  request: Request,
+  maxBytes = DEFAULT_BODY_BYTES,
+): Promise<Record<string, unknown>> {
   // 다른 사이트가 로그인 쿠키를 빌려 쓰지 못하게 한다. Origin이 없어도 거절한다.
   if (request.headers.get("origin") !== new URL(getAuthEnv().NEXTAUTH_URL).origin) {
     throw new RequestError(403, "bad_origin", "이 앱의 화면에서 보낸 요청이 아니에요.");
@@ -110,7 +115,7 @@ export async function readJsonObject(request: Request): Promise<Record<string, u
   }
   let body: unknown;
   try {
-    body = JSON.parse(await readText(request));
+    body = JSON.parse(await readText(request, maxBytes));
   } catch (error) {
     if (error instanceof RequestError) throw error;
     throw new RequestError(400, "invalid_json", "보낸 내용이 올바른 JSON이 아니에요.");

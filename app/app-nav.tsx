@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** 만든 화면만 넣는다. 시험과 기록은 화면이 생길 때 더한다. */
+/** 만든 화면만 넣는다. 기록은 화면이 생길 때 더한다. */
 const PLACES = [
   { href: "/", label: "홈" },
+  { href: "/quiz", label: "시험" },
   { href: "/words", label: "단어장" },
 ];
 

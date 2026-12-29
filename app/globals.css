@@ -221,6 +221,119 @@ textarea {
   min-height: 3.5rem;
 }
 
+/* 여러 화면이 함께 쓰는 것 */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.plain {
+  min-height: 1.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actions > * {
+  flex: 1;
+  min-height: 3.5rem;
+}
+
+@media (min-width: 1024px) {
+  .actions > * {
+    flex: none;
+    min-width: 8rem;
+  }
+}
+
+/* 답안지의 동그라미 */
+.bubble {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.bubble::after {
+  content: "";
+  margin: 1px;
+  border-radius: 50%;
+  background: var(--text);
+  transform: scale(0);
+  transition: transform 120ms ease-out;
+}
+
+:checked + .bubble {
+  border-color: var(--text);
+}
+
+:checked + .bubble::after {
+  transform: scale(1);
+}
+
+/* 안내와 오류 */
+.status {
+  padding: 1.5rem 1rem;
+  color: var(--text-muted);
+}
+
+.problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--wrong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* 나가기 확인 */
+.leave {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.leave::backdrop {
+  background: rgb(18 22 31 / 0.55);
+}
+
+.leave h2 {
+  font-size: 1.25rem;
+}
+
+.leave p {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--text-muted);
+}
+
+.leave .actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.leave .actions > * {
+  flex: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -228,4 +341,54 @@ textarea {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* 못 올린 기록 */
+.records {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 1.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
+  text-align: left;
+}
+
+.records p {
+  margin: 0;
+  color: inherit;
+}
+
+/* 알릴 것이 없으면 자리를 차지하지 않게 글 한 줄로 둔다. */
+.records[data-calm="true"] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.records[data-calm="true"] b {
+  font-weight: 400;
+}
+
+.leave .records {
+  margin-block: 0.75rem;
+}
+
+.records .records-alert {
+  flex-basis: 100%;
+  color: var(--wrong);
+  font-weight: 600;
+}
+
+.cover > .records {
+  max-width: 22rem;
+  min-height: 0;
+}
+
+.cover > .records:empty {
+  display: none;
 }

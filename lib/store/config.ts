@@ -14,6 +14,14 @@ function sheetVariable(): "SHEET_ID" | "TEST_SHEET_ID" {
     : "TEST_SHEET_ID";
 }
 
+/**
+ * .env 파일은 따옴표를 떼고 읽지만, Vercel의 값 칸에 그 줄을 붙여 넣으면 따옴표까지 값이 된다.
+ * 줄바꿈은 `\n` 글자와 실제 줄바꿈을 모두 받는다.
+ */
+function readPrivateKey(value: string): string {
+  return value.replace(/^(["'])([^]*)\1$/, "$2").replaceAll("\\n", "\n");
+}
+
 export interface SheetTarget extends SheetsConfig {
   /** 고른 시트의 환경변수 이름. 안내 문장에 쓴다. */
   variable: "SHEET_ID" | "TEST_SHEET_ID";
@@ -32,7 +40,7 @@ export function getSheetTarget(): SheetTarget {
   return {
     variable,
     clientEmail: env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-    privateKey: env.GOOGLE_PRIVATE_KEY.replaceAll("\\n", "\n"),
+    privateKey: readPrivateKey(env.GOOGLE_PRIVATE_KEY),
     spreadsheetId: env[variable],
   };
 }
