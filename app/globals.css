@@ -275,6 +275,7 @@ summary {
   color: var(--text-muted);
   font-size: 0.8125rem;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .app-nav svg {
@@ -298,7 +299,7 @@ summary {
   outline-offset: -4px;
 }
 
-/* 좁은 화면의 탭은 4개다 (명세서 10.1). */
+/* 좁은 화면의 탭은 5개다 (명세서 10.1). */
 @media (max-width: 1023.98px) {
   .app-nav .wide-only {
     display: none;

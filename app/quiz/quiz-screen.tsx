@@ -16,7 +16,6 @@ import { saveSetup } from "./device";
 import { QuizResult } from "./quiz-result";
 import { QuizRound } from "./quiz-round";
 import { QuizSetup, type QuizScope } from "./quiz-setup";
-import { QuizTabs } from "./quiz-tabs";
 
 const newRun = (scope: Run["scope"]): Run => ({
   session_id: crypto.randomUUID(),
@@ -109,8 +108,7 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   }
   return (
     <main className="quiz">
-      <h1>시험</h1>
-      <QuizTabs here="/quiz" />
+      <h1>단어 시험</h1>
       <LoadStatus />
       <RecordStatus />
       {/* 답을 남길 준비가 된 뒤에 시작할 수 있게 한다. */}

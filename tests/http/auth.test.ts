@@ -14,7 +14,7 @@ function tamper(session: string): string {
 
 async function expectDenied(server: Server, headers: Record<string, string> = {}) {
   // 아직 만들지 않은 경로도 넣어, 새 경로가 기본으로 막히는지 본다.
-  for (const path of ["/", "/quiz", "/words", "/words/new", "/words/A-01-001?x=1", "/stats", "/settings", "/quiz?scope=today", "/robots.txt", "/_next/image"]) {
+  for (const path of ["/", "/quiz", "/quiz/practice", "/words", "/words/new", "/words/A-01-001?x=1", "/stats", "/settings", "/quiz?scope=today", "/robots.txt", "/_next/image"]) {
     const page = await fetch(server.url + path, { redirect: "manual", headers });
     expect(page.status, path).toBe(307);
     expect(new URL(page.headers.get("location")!, server.url).href).toBe(
@@ -51,7 +51,7 @@ describe("설정이 모두 있을 때", () => {
   });
 
   test.each([
-    ["/quiz", "시험"],
+    ["/quiz", "단어 시험"],
     ["/words", "단어장"],
     ["/words/new", "단어 추가"],
     ["/words/A-01-001", "단어"],
@@ -63,7 +63,7 @@ describe("설정이 모두 있을 때", () => {
     expect(html).toContain("단어를 불러오는 중이에요");
   });
 
-  test.each([["/stats", "기록"], ["/settings", "설정"]])("%s 화면이 열린다", async (path, title) => {
+  test.each([["/quiz/practice", "실전 문제"], ["/stats", "기록"], ["/settings", "설정"]])("%s 화면이 열린다", async (path, title) => {
     const page = await fetch(server.url + path, { headers: cookie(await sessionFor(OWNER)) });
     expect(page.status).toBe(200);
     expect(await page.text()).toContain(`<title>${title} | 또나와</title>`);

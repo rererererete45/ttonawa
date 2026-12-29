@@ -13,7 +13,6 @@ import type { Question } from "@/lib/practice/rules";
 import {
   startPractice, toPracticeEntry, type PracticeAnswer, type PracticeSession,
 } from "@/lib/practice/session";
-import { QuizTabs } from "../quiz-tabs";
 import { PracticeResult } from "./practice-result";
 import { PracticeRound } from "./practice-round";
 import { PracticeSetup } from "./practice-setup";
@@ -62,8 +61,7 @@ export function PracticeScreen() {
   }
   return (
     <main className="quiz">
-      <h1>시험</h1>
-      <QuizTabs here="/quiz/practice" />
+      <h1>실전 문제</h1>
       {problem?.kind === "signed_out" && (
         <div className="problem" role="alert">
           <p>로그인이 만료돼 문제를 새로 읽지 못했어요.</p>
