@@ -97,7 +97,7 @@ export function scoreOf(recall: number, word: Tally, topic: Tally): Score {
 }
 
 export type Reason =
-  | { kind: "new" | "forgetting" | "note" }
+  | { kind: "new" | "forgetting" | "note" | "practice" }
   | ({ kind: "misses" } & Tally)
   | { kind: "topic"; topic: string };
 
@@ -133,6 +133,7 @@ export function reasonText(reason: Reason): string {
     case "misses": return `최근 ${reason.attempts}번 중 ${reason.wrongs}번 틀렸어요`;
     case "topic": return `'${reason.topic}' 주제가 약해요`;
     case "note": return "오답노트에 있어요";
+    case "practice": return "실전 문제에서 뜻을 몰라 틀렸어요";
   }
 }
 

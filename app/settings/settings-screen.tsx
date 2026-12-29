@@ -7,7 +7,7 @@ import { LoadStatus, SignInLink } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import type { ApiFailure } from "@/lib/logs/client";
 import {
-  MAX_DAILY, MIN_DAILY, readSettingChanges, type SettingChanges, type Settings,
+  MAX_DAILY, MAX_QUESTIONS, MIN_DAILY, MIN_QUESTIONS, readSettingChanges, type SettingChanges, type Settings,
 } from "@/lib/settings/rules";
 import type { SettingsStore } from "@/lib/settings/store";
 import type { CopyState } from "@/lib/study/study";
@@ -96,6 +96,7 @@ function SettingsFields({
 }) {
   const available = booksIn(words);
   const [daily, setDaily] = useState(`${settings.dailyWords}`);
+  const [questions, setQuestions] = useState(`${settings.dailyQuestions}`);
   const [books, setBooks] = useState<readonly Book[]>(settings.books ?? available);
   const [fields, setFields] = useState<Record<string, string>>({});
 
@@ -107,6 +108,7 @@ function SettingsFields({
       void onSave(
         readSettingChanges({
           dailyWords: daily.trim() === "" ? null : Number(daily),
+          dailyQuestions: questions.trim() === "" ? null : Number(questions),
           // 모두 골랐으면 나중에 생기는 책도 넣는다.
           books: picked.length > 0 && picked.length === available.length ? null : picked,
         }),
@@ -165,6 +167,27 @@ function SettingsFields({
             {fields.books ?? "복습할 단어는 고르지 않은 책에서도 나와요."}
           </p>
         </fieldset>
+        <div className="setting">
+          <label htmlFor="questions">하루에 새로 풀 실전 문제 수</label>
+          <input
+            id="questions"
+            type="number"
+            inputMode="numeric"
+            min={MIN_QUESTIONS}
+            max={MAX_QUESTIONS}
+            value={questions}
+            aria-invalid={fields.dailyQuestions ? true : undefined}
+            aria-describedby="questions-hint"
+            onChange={(event) => {
+              onEdit();
+              setQuestions(event.target.value);
+            }}
+          />
+          <p id="questions-hint" className={fields.dailyQuestions ? "field-problem" : "hint"}>
+            {fields.dailyQuestions ??
+              "25문제면 하루에 한 Day씩 30일에 모두 풀어요. 전에 틀린 문제는 여기에 더해서 나와요."}
+          </p>
+        </div>
       </fieldset>
       <button type="submit" className="primary" disabled={busy || offline}>
         {busy ? "저장하는 중…" : "저장하기"}

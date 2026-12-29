@@ -7,7 +7,8 @@ import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
 import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOK_NAMES, BOOKS, booksIn, hasDayTopic, type Topics } from "@/lib/words/view";
-import { canVibrate, readSetupText, setSound, setVibration, soundOn, vibrationOn } from "./device";
+import { readSetupText } from "./device";
+import { Effects } from "./effects";
 import { useWrongWords, WrongNote } from "./wrong-note";
 
 export type QuizScope = "today" | "range" | "wrong";
@@ -30,8 +31,6 @@ export function QuizSetup({
   const [setup, setSetup] = useState(() =>
     parseSetup(readSetupText(), days.map(([day]) => day)),
   );
-  const [vibrate, setVibrate] = useState(vibrationOn);
-  const [sound, setSoundState] = useState(soundOn);
   const available = booksIn(words);
   const wrongWords = useWrongWords(words);
   const { plan } = usePlan();
@@ -64,35 +63,6 @@ export function QuizSetup({
         ))}
       </select>
     </label>
-  );
-
-  const effects = (
-    <div className="switches">
-      <label className="switch">
-        <input
-          type="checkbox"
-          checked={sound}
-          onChange={(event) => {
-            setSoundState(event.target.checked);
-            setSound(event.target.checked);
-          }}
-        />
-        효과음
-      </label>
-      {canVibrate() && (
-        <label className="switch">
-          <input
-            type="checkbox"
-            checked={vibrate}
-            onChange={(event) => {
-              setVibrate(event.target.checked);
-              setVibration(event.target.checked);
-            }}
-          />
-          틀리면 진동
-        </label>
-      )}
-    </div>
   );
 
   return (
@@ -130,7 +100,7 @@ export function QuizSetup({
         <>
           <PlanWaiting />
           {plan && <PlanSummary plan={plan} />}
-          {effects}
+          <Effects />
           <button type="submit" className="primary start" disabled={!plan || plan.picks.length === 0}>
             {plan?.left === 0 ? "더 풀기" : "시작하기"}
           </button>
@@ -150,7 +120,7 @@ export function QuizSetup({
                     checked={setup.books.includes(book)}
                     onChange={() => toggle(book)}
                   />
-                      {BOOK_NAMES[book]}
+                  {BOOK_NAMES[book]}
                 </label>
               ))}
             </div>
@@ -177,12 +147,12 @@ export function QuizSetup({
                     checked={setup.count === count}
                     onChange={() => setSetup((before) => ({ ...before, count }))}
                   />
-                      {count || "전체"}
+                  {count || "전체"}
                 </label>
               ))}
             </div>
           </fieldset>
-          {effects}
+          <Effects />
           <p role="status" className="range-count">
             {chosen.length === 0
               ? "고른 범위에 단어가 없어요."

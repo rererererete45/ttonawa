@@ -21,7 +21,7 @@ async function expectDenied(server: Server, headers: Record<string, string> = {}
       `${server.url}/signin?callbackUrl=${encodeURIComponent(path)}`,
     );
   }
-  for (const path of ["/api", "/api/words", "/api/words/D-00-001", "/api/logs?after=1", "/api/states", "/api/settings", "/api/cron/examples", "/api/authx"]) {
+  for (const path of ["/api", "/api/words", "/api/words/D-00-001", "/api/logs?after=1", "/api/states", "/api/settings", "/api/questions", "/api/cron/examples", "/api/authx"]) {
     for (const method of ["GET", "POST", "PATCH", "PUT", "DELETE"]) {
       const api = await fetch(server.url + path, { method, redirect: "manual", headers });
       expect(api.status, `${method} ${path}`).toBe(401);

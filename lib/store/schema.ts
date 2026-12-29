@@ -19,6 +19,10 @@ export const TAB_COLUMNS = {
     "gpu_seconds", "created_at",
   ],
   settings: ["key", "value"],
+  questions: [
+    "question_id", "day", "no", "part", "kind", "question", "a", "b", "c", "d",
+    "answer", "ko", "note", "terms", "archived", "updated_at",
+  ],
 } as const;
 
 export type TabName = keyof typeof TAB_COLUMNS;

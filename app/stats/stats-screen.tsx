@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
+import { usePractice } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { useStudy, useToday } from "@/app/study";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
+import type { PracticeHistory } from "@/lib/practice/history";
+import { kindStats } from "@/lib/practice/kinds";
+import { KIND_NAMES, type Question } from "@/lib/practice/rules";
 import { RECENT_DAYS } from "@/lib/study/config";
 import type { History } from "@/lib/study/history";
 import { createTopicKey, topicStats, type TopicStat } from "@/lib/study/priority";
@@ -27,9 +31,11 @@ export function StatsScreen() {
   const { data, topics } = useWords();
   const { records } = useRecords();
   const { history, current } = useStudy();
+  const practice = usePractice();
   const today = useToday();
   const waiting = !records.hasRead && !records.checked;
   const shown = data && today && !waiting && (current || history.size > 0);
+  const hasPractice = practice.history.size > 0;
   return (
     <main className="page stats">
       <h1>기록</h1>
@@ -41,13 +47,24 @@ export function StatsScreen() {
         </p>
       )}
       {shown &&
-        (history.size > 0 ? (
+        (history.size > 0 || hasPractice ? (
           <>
-            <MemoryState history={history} words={data.words} />
-            <Coming history={history} words={data.words} today={today} />
-            <Days history={history} today={today} />
-            <TopicList history={history} words={data.words} topics={topics} today={today} />
-            <Missed history={history} words={data.words} />
+            {history.size > 0 && (
+              <>
+                <MemoryState history={history} words={data.words} />
+                <Coming history={history} words={data.words} today={today} />
+              </>
+            )}
+            <Days history={history} practice={practice.history} today={today} />
+            {hasPractice && practice.questions && (
+              <PracticeKinds questions={practice.questions} history={practice.history} />
+            )}
+            {history.size > 0 && (
+              <>
+                <TopicList history={history} words={data.words} topics={topics} today={today} />
+                <Missed history={history} words={data.words} />
+              </>
+            )}
           </>
         ) : (
           <div className="plan">
@@ -116,8 +133,14 @@ function Coming({ history, words, today }: { history: History; words: readonly W
 }
 
 /** 월요일부터 시작하는 달력. 날을 누르면 그날 푼 수를 아래에 적는다. */
-function Days({ history, today }: { history: History; today: string }) {
-  const days = useMemo(() => countByDay(history), [history]);
+function Days({
+  history, practice, today,
+}: {
+  history: History;
+  practice: PracticeHistory;
+  today: string;
+}) {
+  const days = useMemo(() => countByDay(history, practice), [history, practice]);
   const [picked, setPicked] = useState<string | null>(null);
   const monday = addDays(today, -((weekdayIndex(today) + 6) % 7));
   const start = addDays(monday, -7 * (WEEKS - 1));
@@ -161,6 +184,36 @@ function Days({ history, today }: { history: History; today: string }) {
           ? day === today ? "아직 풀지 않았어요" : "쉬었어요"
           : `${count}문제를 풀어 ${count - wrongs}개를 한 번에 맞혔어요`}
       </p>
+    </section>
+  );
+}
+
+/** 실전 문제의 유형마다 처음에 틀린 비율. 약한 유형이 위에 온다. */
+function PracticeKinds({ questions, history }: { questions: readonly Question[]; history: PracticeHistory }) {
+  const { list } = useMemo(() => kindStats(questions, history), [questions, history]);
+  const tried = list.filter(({ solved }) => solved > 0).sort((a, b) => b.weakness - a.weakness);
+  const solved = tried.reduce((sum, each) => sum + each.solved, 0);
+  return (
+    <section aria-labelledby="practice-title">
+      <h2 id="practice-title">실전 문제</h2>
+      <p className="hint">
+        {number.format(questions.filter(({ archived }) => !archived).length)}문제 중 {number.format(solved)}문제를
+        풀었어요. 처음 풀 때 틀린 비율이 높은 유형부터 보여요.
+      </p>
+      <ul className="topics">
+        {tried.map(({ kind, solved: count, wrongs, isWeak }) => (
+          <li key={kind} data-weak={isWeak}>
+            <span>
+              {KIND_NAMES[kind]}
+              {isWeak && <em> 약해요</em>}
+            </span>
+            <span>
+              <b>{Math.round((wrongs / count) * 100)}%</b> {count}문제 중 {wrongs}문제 틀림
+            </span>
+            <i style={length(wrongs / count, 1)} aria-hidden="true" />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

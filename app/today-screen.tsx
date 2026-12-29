@@ -7,6 +7,8 @@ import { summarize, type Plan } from "@/lib/study/today";
 import { dayLabel, weekdayOf } from "@/lib/time";
 import { OfflineStatus } from "./offline";
 import { PlanWaiting } from "./plan-summary";
+import { usePractice } from "./practice";
+import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
 import { RecordStatus } from "./records";
 import { SignOutButton } from "./sign-out-button";
@@ -36,6 +38,7 @@ export function TodayScreen() {
         {ready && today && <Week today={today} />}
         <nav aria-label="바로 가기">
           <ul className="lines ways">
+            <PracticeWay />
             <li>
               <Link href="/quiz?scope=wrong">
                 <span>오답노트 풀기</span>
@@ -119,9 +122,29 @@ function TodayDeck({ plan: { goal, done, left, picks, reviewsOnly } }: { plan: P
   );
 }
 
+/** 실전 문제로 가는 줄. 오늘 풀 수를 함께 적는다. */
+function PracticeWay() {
+  const { plan } = usePracticePlan();
+  return (
+    <li>
+      <Link href="/quiz/practice">
+        <span>실전 문제</span>
+        {plan && (
+          <b>
+            {plan.left > 0
+              ? `${plan.day ? `Day ${plan.day}, ` : ""}${plan.left}문제 남음`
+              : plan.done > 0 ? "오늘 몫을 마쳤어요" : "오늘은 없어요"}
+          </b>
+        )}
+      </Link>
+    </li>
+  );
+}
+
 function Week({ today }: { today: string }) {
   const { history } = useStudy();
-  const days = useMemo(() => countByDay(history), [history]);
+  const practice = usePractice().history;
+  const days = useMemo(() => countByDay(history, practice), [history, practice]);
   const streak = streakOf(days, today);
   return (
     <section aria-labelledby="week-title">

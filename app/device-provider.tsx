@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { OfflineProvider } from "./offline";
+import { PracticeProvider } from "./practice";
 import { RecordsProvider } from "./records";
 import { StudyProvider } from "./study";
 import { WordsProvider } from "./words/words-context";
@@ -11,9 +12,11 @@ export function DeviceProvider({ account, children }: { account: string; childre
   return (
     <RecordsProvider account={account}>
       <WordsProvider account={account}>
-        <StudyProvider account={account}>
-          <OfflineProvider account={account}>{children}</OfflineProvider>
-        </StudyProvider>
+        <PracticeProvider account={account}>
+          <StudyProvider account={account}>
+            <OfflineProvider account={account}>{children}</OfflineProvider>
+          </StudyProvider>
+        </PracticeProvider>
       </WordsProvider>
     </RecordsProvider>
   );

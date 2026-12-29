@@ -125,7 +125,7 @@ test("app과 public 폴더의 모든 화면, API, 파일은 목록에 없으면 
   ].map(routeOf);
   const assets = globSync("public/**/*.*").map((file) => file.replaceAll("\\", "/").replace(/^public/, ""));
   // 찾는 방법이 틀려 아무것도 보지 않고 지나가지 않게 한다.
-  expect(files).toEqual(expect.arrayContaining(["/", "/quiz", "/words/x", "/stats", "/settings", "/api/words", "/api/logs", "/api/states", "/api/settings", "/manifest.webmanifest", "/icon.svg"]));
+  expect(files).toEqual(expect.arrayContaining(["/", "/quiz", "/quiz/practice", "/words/x", "/stats", "/settings", "/api/words", "/api/logs", "/api/states", "/api/settings", "/api/questions", "/manifest.webmanifest", "/icon.svg"]));
   expect(assets).toHaveLength(3);
 
   const opened: string[] = [];
