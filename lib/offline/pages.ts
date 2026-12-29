@@ -48,10 +48,34 @@ export const PREPARE = "PREPARE_OFFLINE";
 export interface PrepareReply {
   /** 화면과 파일이 모두 저장돼 있다. */
   ready: boolean;
-  /** 그 서비스 워커가 저장하는 화면. 이 칸이 생기기 전의 버전은 보내지 않는다. */
+  /** 그 서비스 워커가 저장하는 화면. 아직 열려 있는 예전 화면이 이 칸을 본다. */
   pages?: readonly string[];
+  /** 그 서비스 워커의 버전. SWITCH를 모르는 예전 버전은 보내지 않는다. */
+  version?: string;
 }
 
-/** 이 버전의 화면을 모두 저장하는 서비스 워커가 보낸 답인가 */
-export const hasEveryPage = ({ pages = [] }: PrepareReply): boolean =>
-  OFFLINE_PAGES.every((page) => pages.includes(page));
+/** 다 받아 두고 기다리는 새 버전에 지금 바꿔 달라는 부탁. 받은 port로 SwitchReply를 돌려준다. */
+export const SWITCH = "SWITCH_VERSION";
+export interface SwitchReply {
+  /** 거짓이면 시험을 푸는 중이라 바꾸지 않았다. */
+  switched: boolean;
+}
+
+/** 시험을 푸는 동안 쥔다. 하나라도 있으면 새 버전으로 바꾸지 않는다. */
+export const QUIZ_LOCK = "ttonawa.quiz";
+/** 시험 화면이 열려 있는 동안 쥔다. 이것을 쥐지 않은 시험 화면은 푸는 중인지 알 수 없는 예전 버전이다. */
+export const QUIZ_SCREEN_LOCK = "ttonawa.quiz.screen";
+
+/** 열린 시험 화면이 모두 QUIZ_LOCK을 쓸 줄 아는가. held는 지금 쥐고 있는 잠금의 이름 */
+export function knowsEveryQuiz(windows: readonly string[], held: readonly (string | undefined)[]): boolean {
+  const quizzes = windows.filter((url) => new URL(url).pathname === "/quiz").length;
+  return quizzes <= held.filter((name) => name === QUIZ_SCREEN_LOCK).length;
+}
+
+/** 돌려준 함수를 부를 때까지 잠금을 쥔다. 창이 닫히면 저절로 풀린다. */
+export function holdLock(name: string): () => void {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  void navigator.locks?.request(name, { mode: "shared" }, () => released).catch(() => undefined);
+  return release;
+}

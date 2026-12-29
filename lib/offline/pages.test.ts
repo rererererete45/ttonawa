@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { hasEveryPage, OFFLINE_PAGES, offlinePageOf } from "./pages";
+import { holdLock, knowsEveryQuiz, offlinePageOf, QUIZ_LOCK, QUIZ_SCREEN_LOCK } from "./pages";
 
 test.each([
   ["/", "/"],
@@ -25,8 +25,22 @@ test.each([
   expect(offlinePageOf(new URL(path, "http://localhost:3001"))).toBe(page);
 });
 
-test("새 화면을 저장하지 않는 예전 서비스 워커의 준비됐다는 답은 믿지 않는다", () => {
-  expect(hasEveryPage({ ready: true })).toBe(false);
-  expect(hasEveryPage({ ready: true, pages: OFFLINE_PAGES.slice(1) })).toBe(false);
-  expect(hasEveryPage({ ready: true, pages: OFFLINE_PAGES })).toBe(true);
+const at = (...paths: string[]) => paths.map((path) => `http://localhost:3001${path}`);
+
+test("푸는 중인지 알 수 없는 예전 버전의 시험 화면이 있으면 새 버전으로 바꾸지 않는다", () => {
+  expect(knowsEveryQuiz(at("/", "/words"), [])).toBe(true);
+  expect(knowsEveryQuiz(at("/quiz"), [QUIZ_SCREEN_LOCK])).toBe(true);
+  expect(knowsEveryQuiz(at("/", "/quiz?scope=today"), ["ttonawa.logs", undefined])).toBe(false);
+  expect(knowsEveryQuiz(at("/quiz", "/quiz?scope=wrong"), [QUIZ_SCREEN_LOCK])).toBe(false);
+});
+
+test("시험을 푸는 창이 하나라도 있으면 바꾸는 잠금을 얻지 못한다", async () => {
+  const free = () =>
+    navigator.locks.request(QUIZ_LOCK, { ifAvailable: true }, async (lock) => lock !== null);
+  const [first, second] = [holdLock(QUIZ_LOCK), holdLock(QUIZ_LOCK)];
+  await expect.poll(free).toBe(false);
+  first();
+  expect(await free()).toBe(false);
+  second();
+  await expect.poll(free).toBe(true);
 });
