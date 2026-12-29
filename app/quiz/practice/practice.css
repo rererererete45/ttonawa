@@ -302,16 +302,34 @@
   background: linear-gradient(transparent, var(--stage) 0.625rem);
 }
 
+.next {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .next button {
-  width: 100%;
+  flex: 1;
   min-height: 3.5rem;
+}
+
+.next p {
+  flex: 1;
+  color: var(--on-stage);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.next p:empty {
+  display: none;
 }
 
 .practice .answer > .next {
   margin-bottom: calc(-1rem - env(safe-area-inset-bottom));
 }
 
-/* 결과의 틀린 문제 */
+/* 결과의 다시 볼 문제 */
 .missed-questions {
   display: grid;
   gap: 1rem;
@@ -329,6 +347,11 @@
 
 .missed-questions .sentence {
   font-size: 1.0625rem;
+}
+
+.missed-questions .guessed {
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .missed-questions summary {

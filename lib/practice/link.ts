@@ -50,7 +50,7 @@ export function askedWord({ kind, options, answer, text }: Question): string | n
   return kind === "vocab" || kind === "part6" ? options[answer] : null;
 }
 
-/** 실전 문제에서 뜻을 몰라 틀린 단어와 그 시각. 그 뒤에 단어 시험으로 답했는지는 부르는 쪽이 본다. */
+/** 실전 문제에서 뜻을 몰라 틀리거나 찍은 단어와 그 시각. 그 뒤에 단어 시험으로 답했는지는 부르는 쪽이 본다. */
 export function missedInPractice(
   questions: readonly Question[], history: PracticeHistory, find: WordFinder,
 ): ReadonlyMap<string, number> {

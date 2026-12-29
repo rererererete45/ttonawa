@@ -1,18 +1,16 @@
 "use client";
 
-import { SerwistProvider, useSerwist } from "@serwist/turbopack/react";
+import { useSerwist } from "@serwist/turbopack/react";
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
 import { claimDevice, removeWorker } from "@/lib/offline/browser";
 import { prepareFiles, retrySwitch, type FilesState } from "@/lib/offline/update";
 import { useRecords } from "./records";
+import { WORKER_ENABLED } from "./service-worker";
 import { SignInLink } from "./words/load-status";
 import { useWords } from "./words/words-context";
 
-/** 개발 모드에서는 서비스 워커를 끈다 (명세서 13.2). */
-const ENABLED = process.env.NODE_ENV === "production";
-const OPTIONS: RegistrationOptions = { scope: "/", updateViaCache: "none" };
 /** 새 버전으로 바꾸기를 미뤘으면 이만큼마다 시험이 끝났는지 본다. */
 const SWITCH_RETRY_MS = 5_000;
 
@@ -24,23 +22,6 @@ const OfflineContext = createContext<{ files: Files; prepare: () => void }>({
 
 /** 화면이 열리면 다른 화면까지 기기에 저장해, 인터넷이 끊겨도 앱이 열리게 한다. */
 export function OfflineProvider({ account, children }: { account: string; children: ReactNode }) {
-  return (
-    <SerwistProvider
-      swUrl="/serwist/sw.js"
-      options={OPTIONS}
-      disable={!ENABLED}
-      // 앞 계정의 화면을 지운 뒤에 직접 등록한다.
-      register={false}
-      cacheOnNavigation={false}
-      // 다시 연결됐다고 새로 고치면 풀던 시험이 사라진다.
-      reloadOnOnline={false}
-    >
-      <Preparer account={account}>{children}</Preparer>
-    </SerwistProvider>
-  );
-}
-
-function Preparer({ account, children }: { account: string; children: ReactNode }) {
   const { serwist } = useSerwist();
   const [files, setFiles] = useState<Files>("preparing");
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
@@ -53,7 +34,7 @@ function Preparer({ account, children }: { account: string; children: ReactNode 
       if (mine === turn.current) setFiles(next);
     };
     if (!("serviceWorker" in navigator)) return show("unsupported");
-    if (!ENABLED) return removeWorker();
+    if (!WORKER_ENABLED) return removeWorker();
     show("preparing");
     try {
       await claimDevice(account);
@@ -127,7 +108,7 @@ export function OfflineStatus() {
   const { files, prepare } = useContext(OfflineContext);
   const { kept, problem, offline, loading, refresh } = useWords();
   const { hasRead, storageBroken } = useRecords().records;
-  if (!ENABLED) return null;
+  if (!WORKER_ENABLED) return null;
 
   if (files === "ready" && typeof kept === "number" && hasRead && !storageBroken) {
     return (

@@ -6,7 +6,10 @@ import { RETRY_DAYS } from "./config";
 export interface PracticeTry {
   time: number;
   day: string;
+  /** 맞혔어도 찍었다고 했으면 거짓이다. */
   correct: boolean;
+  /** 맞힌 뒤 찍었다고 했는가 */
+  guessed: boolean;
   ms: number;
 }
 
@@ -51,6 +54,31 @@ function retryOf(tries: readonly PracticeTry[]): Retry | null {
   return retry;
 }
 
+/** 한 번에 푼 것의 줄들을 합친 것 */
+interface Solve {
+  first: LogEntry;
+  time: number;
+  guessed: boolean;
+}
+
+/**
+ * `찍었어요`는 앞의 기록을 고치지 않고 attempt=2인 줄을 하나 더 남긴 것이다. 같은 시험(session_id)의
+ * 두 줄을 한 번의 풀이로 합친다. 푼 시각과 걸린 시간은 답한 줄의 것이고, 어느 줄이 먼저 와도 같다.
+ */
+function solvesOf(logs: Iterable<{ entry: LogEntry; time: number }>): Solve[] {
+  const bySession = new Map<string, Solve>();
+  const inOrder = [...logs].sort((a, b) =>
+    a.entry.attempt - b.entry.attempt || a.time - b.time || (a.entry.log_id < b.entry.log_id ? -1 : 1));
+  for (const { entry, time } of inOrder) {
+    const known = bySession.get(entry.session_id);
+    const guessed = entry.attempt > 1 && !entry.correct;
+    if (!known) bySession.set(entry.session_id, { first: entry, time, guessed });
+    // 틀린 문제는 찍었다고 할 수 없다. 그런 줄이 있어도 틀린 것으로만 센다.
+    else if (guessed && known.first.correct) known.guessed = true;
+  }
+  return [...bySession.values()];
+}
+
 export function practiceHistoryOf(entries: readonly LogEntry[]): PracticeHistory {
   const byQuestion = new Map<string, Map<string, { entry: LogEntry; time: number }>>();
   for (const entry of entries) {
@@ -62,10 +90,10 @@ export function practiceHistoryOf(entries: readonly LogEntry[]): PracticeHistory
   }
   return new Map(
     [...byQuestion].map(([question_id, each]) => {
-      const tries = [...each.values()]
-        .sort((a, b) => a.time - b.time || (a.entry.log_id < b.entry.log_id ? -1 : 1))
-        .map(({ entry, time }) => ({
-          time, day: kstDay(time), correct: entry.correct, ms: entry.response_ms,
+      const tries = solvesOf(each.values())
+        .sort((a, b) => a.time - b.time || (a.first.log_id < b.first.log_id ? -1 : 1))
+        .map(({ first, time, guessed }) => ({
+          time, day: kstDay(time), correct: first.correct && !guessed, guessed, ms: first.response_ms,
         }));
       return [question_id, { question_id, tries, retry: retryOf(tries) }];
     }),

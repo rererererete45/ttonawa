@@ -7,7 +7,7 @@ import { RecordStatus } from "@/app/records";
 import { useToday } from "@/app/study";
 import { RETRY_DAYS } from "@/lib/practice/config";
 import { KIND_NAMES, KINDS, LETTERS } from "@/lib/practice/rules";
-import type { PracticeSession } from "@/lib/practice/session";
+import { isKnown, type PracticeSession } from "@/lib/practice/session";
 import { addDays, dayLabel } from "@/lib/time";
 import { Piles } from "../quiz-result";
 import { QuestionText } from "./question-text";
@@ -25,11 +25,13 @@ export function PracticeResult({
   const today = useToday();
   const { plan } = usePracticePlan();
   const solved = picks.map(({ question }, index) => ({ question, answer: answers[index] }));
-  const missed = solved.filter(({ answer }) => !answer.correct);
+  /** 틀렸거나 찍어서 다시 나올 문제 */
+  const missed = solved.filter(({ answer }) => !isKnown(answer));
+  const guessed = missed.filter(({ answer }) => answer.guessed).length;
   const times = answers.map(({ ms }) => ms).sort((a, b) => a - b);
   const kinds = KINDS.flatMap((kind) => {
     const mine = solved.filter(({ question }) => question.kind === kind);
-    return mine.length > 0 ? [{ kind, total: mine.length, right: mine.filter(({ answer }) => answer.correct).length }] : [];
+    return mine.length > 0 ? [{ kind, total: mine.length, right: mine.filter(({ answer }) => isKnown(answer)).length }] : [];
   });
   return (
     <main className="result practice-result">
@@ -37,7 +39,8 @@ export function PracticeResult({
         <h1 ref={heading} tabIndex={-1}>
           {solved.length}문제를 풀었어요
         </h1>
-        <Piles clean={solved.length - missed.length} missed={missed.length} />
+        <Piles clean={solved.length - missed.length} missed={missed.length - guessed} />
+        {guessed > 0 && <p>찍어서 맞힘 {guessed}개</p>}
         {isPlan && plan && (
           <p>{plan.left === 0 ? "오늘 실전 문제를 마쳤어요." : `오늘 몫이 ${plan.left}문제 남았어요.`}</p>
         )}
@@ -73,7 +76,7 @@ export function PracticeResult({
         </section>
         {missed.length > 0 && (
           <section aria-labelledby="missed-title">
-            <h2 id="missed-title">틀린 문제 {missed.length}개</h2>
+            <h2 id="missed-title">다시 볼 문제 {missed.length}개</h2>
             {today && (
               <p className="hint">
                 답을 외워서 맞히지 않게 바로 다시 내지 않고, {RETRY_DAYS[0]}일 뒤인{" "}
@@ -83,6 +86,7 @@ export function PracticeResult({
             <ul className="missed-questions">
               {missed.map(({ question, answer }) => (
                 <li key={question.question_id}>
+                  {answer.guessed && <p className="guessed">찍어서 맞혔어요</p>}
                   <div className="sentence" lang="en">
                     <QuestionText question={question} picked={answer.picked} />
                   </div>

@@ -7,7 +7,7 @@ import { KINDS, partOf, type Kind, type Question } from "./rules";
 
 export interface KindStat {
   kind: Kind;
-  /** 문제 수와 그중 푼 수, 처음에 틀린 수 */
+  /** 문제 수와 그중 푼 수, 처음에 틀리거나 찍은 수 */
   total: number;
   solved: number;
   wrongs: number;
@@ -22,7 +22,7 @@ export interface KindStats {
   average: number;
 }
 
-/** 틀리면 1, 맞혔지만 오래 걸렸으면 0.5 */
+/** 틀렸거나 찍었으면 1, 맞혔지만 오래 걸렸으면 0.5 */
 export const missOf = (kind: Kind, { correct, ms }: Pick<PracticeTry, "correct" | "ms">): number =>
   correct ? (ms > SLOW_MS[partOf(kind)] ? 0.5 : 0) : 1;
 

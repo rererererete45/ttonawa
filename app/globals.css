@@ -275,6 +275,7 @@ summary {
   color: var(--text-muted);
   font-size: 0.8125rem;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .app-nav svg {
@@ -298,7 +299,7 @@ summary {
   outline-offset: -4px;
 }
 
-/* 좁은 화면의 탭은 4개다 (명세서 10.1). */
+/* 좁은 화면의 탭은 5개다 (명세서 10.1). */
 @media (max-width: 1023.98px) {
   .app-nav .wide-only {
     display: none;
@@ -700,6 +701,10 @@ summary {
   color: var(--text-muted);
 }
 
+.leave h2 + .actions {
+  margin-top: 1.25rem;
+}
+
 .leave .actions {
   flex-direction: column;
   align-items: stretch;
@@ -719,6 +724,26 @@ summary {
   border-color: transparent;
   background: var(--go);
   color: var(--on-go);
+}
+
+/* 휴대폰에서 뒤로 가기를 눌렀을 때의 안내. 아래쪽 탭 위에 잠깐 뜬다. */
+.exit-note {
+  position: fixed;
+  z-index: 20;
+  inset: auto 1rem calc(5rem + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.exit-note p {
+  padding: 0.75rem 1.125rem;
+  border-radius: var(--corner);
+  background: var(--go);
+  color: var(--on-go);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 /* 못 올린 기록과 오프라인 준비 */

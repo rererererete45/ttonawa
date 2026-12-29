@@ -11,9 +11,8 @@ import { holdLock, QUIZ_LOCK } from "@/lib/offline/pages";
 import type { PracticePick } from "@/lib/practice/plan";
 import type { Question } from "@/lib/practice/rules";
 import {
-  startPractice, toPracticeEntry, type PracticeAnswer, type PracticeSession,
+  startPractice, toGuessEntry, toPracticeEntry, type PracticeAnswer, type PracticeSession,
 } from "@/lib/practice/session";
-import { QuizTabs } from "../quiz-tabs";
 import { PracticeResult } from "./practice-result";
 import { PracticeRound } from "./practice-round";
 import { PracticeSetup } from "./practice-setup";
@@ -49,11 +48,17 @@ export function PracticeScreen() {
       recorder?.record(toPracticeEntry(answer, question, run!, clock.now(), crypto.randomUUID())),
     [recorder, run],
   );
+  const onGuess = useCallback(
+    (answer: PracticeAnswer, question: Question) =>
+      recorder?.record(toGuessEntry(answer, question, run!, clock.now(), crypto.randomUUID())),
+    [recorder, run],
+  );
 
   if (session && solving) {
     return (
       <PracticeRound
-        session={session} onChange={setSession} onAnswer={onAnswer} onQuit={() => setSession(null)}
+        session={session} onChange={setSession} onAnswer={onAnswer} onGuess={onGuess}
+        onQuit={() => setSession(null)}
       />
     );
   }
@@ -62,8 +67,7 @@ export function PracticeScreen() {
   }
   return (
     <main className="quiz">
-      <h1>시험</h1>
-      <QuizTabs here="/quiz/practice" />
+      <h1>실전 문제</h1>
       {problem?.kind === "signed_out" && (
         <div className="problem" role="alert">
           <p>로그인이 만료돼 문제를 새로 읽지 못했어요.</p>

@@ -29,5 +29,14 @@ export const practiceLog = (
 ): LogEntry =>
   sampleLog({
     word_id: question_id, word: "blim", q_type: `part${partOf(kind)}`, answered_at: `${day}T12:00:00.000+09:00`,
-    correct, user_answer: correct ? "blim" : "blam", response_ms: 20_000, grade: null, ...changes,
+    // 날마다 다른 시험이다.
+    session_id: `session-${day}`, correct, user_answer: correct ? "blim" : "blam", response_ms: 20_000, grade: null, ...changes,
+  });
+
+/** 그날 맞힌 문제에 `찍었어요`를 눌러 더 남긴 줄 */
+export const guessLog = (
+  question: Pick<Question, "question_id" | "kind">, day: string, changes: Partial<LogEntry> = {},
+): LogEntry =>
+  practiceLog(question, day, false, {
+    attempt: 2, user_answer: "찍었어요", answered_at: `${day}T12:00:30.000+09:00`, ...changes,
   });

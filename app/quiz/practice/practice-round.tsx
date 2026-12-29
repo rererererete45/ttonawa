@@ -6,10 +6,11 @@ import { RecordStatus } from "@/app/records";
 import { useStageThemeColor } from "@/app/theme-color";
 import { useWords } from "@/app/words/words-context";
 import { createWordFinder } from "@/lib/practice/link";
+import { RETRY_DAYS } from "@/lib/practice/config";
 import type { PracticePick } from "@/lib/practice/plan";
 import { KIND_NAMES, LETTERS, partOf, type Question } from "@/lib/practice/rules";
 import {
-  answer, goOn, indexOf, type PracticeAnswer, type PracticeSession,
+  answer, goOn, indexOf, isKnown, markGuessed, type PracticeAnswer, type PracticeSession,
 } from "@/lib/practice/session";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import { vibrateWrong } from "../device";
@@ -30,19 +31,21 @@ const LEAVE = {
   go: "끝내기",
 };
 
-/** 마지막부터 거슬러 이어서 맞힌 수 */
+/** 마지막부터 거슬러 이어서 알고 맞힌 수 */
 function runOf(answers: readonly PracticeAnswer[]): number {
-  const miss = answers.findLastIndex(({ correct }) => !correct);
+  const miss = answers.findLastIndex((each) => !isKnown(each));
   return answers.length - 1 - miss;
 }
 
 export function PracticeRound({
-  session, onChange, onAnswer, onQuit,
+  session, onChange, onAnswer, onGuess, onQuit,
 }: {
   session: PracticeSession;
   onChange: (session: PracticeSession) => void;
   /** 답 하나가 정해질 때마다 한 번 */
   onAnswer: (answer: PracticeAnswer, question: Question) => void;
+  /** 방금 맞힌 답을 찍었다고 했을 때 한 번 */
+  onGuess: (answer: PracticeAnswer, question: Question) => void;
   onQuit: () => void;
 }) {
   const { data } = useWords();
@@ -76,10 +79,12 @@ export function PracticeRound({
           vibrateWrong();
           playWrong();
         }
+      } else if (after.answers !== before.answers) {
+        onGuess(after.answers.at(-1)!, before.picks[indexOf(before)].question);
       }
       onChange(after);
     },
-    [onChange, onAnswer],
+    [onChange, onAnswer, onGuess],
   );
 
   useEffect(() => {
@@ -165,7 +170,10 @@ export function PracticeRound({
         {result && <Explanation key={index} question={question} result={result} find={find} />}
         <div className="next">
           {result ? (
-            <GoOn isLast={left === 0} onNext={() => press(goOn)} />
+            <GoOn
+              isLast={left === 0} guess={!result.correct ? null : result.guessed ? "done" : "ask"}
+              onGuess={() => press(markGuessed)} onNext={() => press(goOn)}
+            />
           ) : (
             <button
               type="button" className="give-up"
@@ -203,33 +211,56 @@ function Card({ pick: { question, why }, result }: { pick: PracticePick; result:
   );
 }
 
-/** 맞힌 문제, 틀린 문제, 남은 문제를 이은 띠 */
+/** 맞힌 문제, 다시 나올 문제(틀렸거나 찍음), 남은 문제를 이은 띠 */
 function Progress({ session: { picks, answers } }: { session: PracticeSession }) {
-  const right = answers.filter(({ correct }) => correct).length;
-  const wrong = answers.length - right;
+  const right = answers.filter(isKnown).length;
+  const guessed = answers.filter((each) => each.guessed).length;
+  const wrong = answers.length - right - guessed;
   const left = picks.length - answers.length;
   return (
     <div className="track">
-      <div className="track-bar" role="img" aria-label={`맞힘 ${right}개, 틀림 ${wrong}개, 남음 ${left}개`}>
+      <div className="track-bar" role="img" aria-label={`맞힘 ${right}개, 틀림 ${wrong}개, 찍음 ${guessed}개, 남음 ${left}개`}>
         <i data-kind="clean" style={{ flexGrow: right }} />
-        <i data-kind="returning" style={{ flexGrow: wrong }} />
+        <i data-kind="returning" style={{ flexGrow: wrong + guessed }} />
         <i data-kind="fresh" style={{ flexGrow: left }} />
       </div>
       <p>
         <b>{left}문제</b> 남음
-        {wrong > 0 && <span className="returning">{wrong}문제 틀림</span>}
+        {wrong + guessed > 0 && (
+          <span className="returning">
+            {[wrong > 0 && `${wrong}문제 틀림`, guessed > 0 && `${guessed}문제 찍음`].filter(Boolean).join(", ")}
+          </span>
+        )}
       </p>
     </div>
   );
 }
 
-function GoOn({ isLast, onNext }: { isLast: boolean; onNext: () => void }) {
+function GoOn({
+  isLast, guess, onGuess, onNext,
+}: {
+  isLast: boolean;
+  /** 맞힌 뒤에만 찍었는지 묻는다. 틀렸으면 null */
+  guess: "ask" | "done" | null;
+  onGuess: () => void;
+  onNext: () => void;
+}) {
   const button = useRef<HTMLButtonElement>(null);
-  // 해설을 읽는 자리가 밀리지 않게 화면은 움직이지 않는다.
-  useEffect(() => button.current?.focus({ preventScroll: true }), []);
+  // 해설을 읽는 자리가 밀리지 않게 화면은 움직이지 않는다. `찍었어요`가 사라지면 초점을 이어받는다.
+  useEffect(() => button.current?.focus({ preventScroll: true }), [guess]);
   return (
-    <button ref={button} type="button" className="primary" onClick={onNext}>
-      {isLast ? "결과 보기" : "다음 문제"}
-    </button>
+    <>
+      {guess === "ask" && (
+        <button type="button" onClick={onGuess}>
+          찍었어요
+        </button>
+      )}
+      {guess !== null && (
+        <p role="status">{guess === "done" && `${RETRY_DAYS[0]}일 뒤에 다시 나와요`}</p>
+      )}
+      <button ref={button} type="button" className="primary" onClick={onNext}>
+        {isLast ? "결과 보기" : "다음 문제"}
+      </button>
+    </>
   );
 }

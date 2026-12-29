@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/index.css";
 import "./globals.css";
+import { ExitGuard } from "./exit-guard";
+import { ServiceWorkerProvider } from "./service-worker";
 
 export const metadata: Metadata = {
   title: "또나와",
@@ -24,7 +26,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
-      <body>{children}</body>
+      <body>
+        <ServiceWorkerProvider>{children}</ServiceWorkerProvider>
+        <ExitGuard />
+      </body>
     </html>
   );
 }

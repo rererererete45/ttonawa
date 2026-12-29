@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
-import { setBackGuard } from "@/lib/back-gate";
+import { exitGate, setBackGuard } from "@/lib/back-gate";
 
 /** 방문 기록에서 지금 있는 자리. 알려 주지 않는 브라우저에서는 null */
 function historyIndex(): number | null {
@@ -28,6 +28,8 @@ export function useLeaveGuard(
   copy: typeof UNSAVED = UNSAVED,
   /** 지금 화면을 가리키는 링크를 눌렀을 때 확인을 받고 할 일. 없으면 그대로 머문다. */
   onSamePage?: () => void,
+  /** 뒤로 가려 했지만 앱에 돌아갈 화면이 없을 때, 나가기를 고르면 할 일 */
+  onNowhere: (() => void) | undefined = onSamePage,
 ): {
   dialog: ReactNode;
   /** 화면 안의 버튼으로 나갈 때 쓴다. 바뀐 것이 없으면 바로 실행한다. */
@@ -42,8 +44,10 @@ export function useLeaveGuard(
   const leaving = useRef(false);
 
   const samePage = useRef(onSamePage);
+  const nowhere = useRef(onNowhere);
   useEffect(() => {
     samePage.current = onSamePage;
+    nowhere.current = onNowhere;
   });
 
   const ask = useCallback((action: () => void) => {
@@ -74,19 +78,22 @@ export function useLeaveGuard(
       ask(() => router.push(url.pathname + url.search));
     }
 
-    function onPopState(event: PopStateEvent) {
-      if (leaving.current) return;
+    function onPopState(event: PopStateEvent): boolean {
+      if (leaving.current) return false;
       // Next가 화면을 바꾸기 전에 멈춘다. 주소만 바뀌었고 적던 화면은 그대로다.
       event.stopImmediatePropagation();
       const index = historyIndex();
       if (index === null || home === null ? returning : index === home) {
         returning = false;
-        return;
+        return true;
       }
       const moved = index === null || home === null ? -1 : index - home;
       returning = true;
       window.history.go(-moved);
-      ask(() => window.history.go(moved));
+      // 휴대폰에서는 첫 화면 위에 같은 화면의 자리를 더해 둔다. 거기로 가면 화면이 그대로다.
+      const same = moved < 0 && index !== null && exitGate()?.atRoot(index) && exitGate()?.atRoot(home!);
+      ask(() => (same && nowhere.current ? nowhere.current() : window.history.go(moved)));
+      return true;
     }
 
     const onUnload = (event: BeforeUnloadEvent) => {

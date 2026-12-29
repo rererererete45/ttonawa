@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 import { readEntries } from "@/lib/logs/input";
 import { wrongNote } from "@/lib/logs/wrong-note";
 import { formatWordId, type Word } from "@/lib/words/rules";
-import { practiceLog, sampleQuestion } from "./fixture";
+import { guessLog, practiceLog, sampleQuestion } from "./fixture";
 import { practiceHistoryOf } from "./history";
 import { askedWord, createWordFinder, missedInPractice } from "./link";
-import { answer, goOn, indexOf, startPractice, toPracticeEntry } from "./session";
+import { answer, goOn, indexOf, isKnown, markGuessed, startPractice, toGuessEntry, toPracticeEntry } from "./session";
 
 const first = sampleQuestion();
 const second = sampleQuestion({ question_id: "T-02-010", kind: "part7", answer: 2, text: 'A zorp plan.\n[Q] The word "zorp" is closest in meaning to' });
@@ -25,6 +25,36 @@ test("답하면 해설을 보고, 직접 넘겨야 다음 문제로 간다. 두 
   // 틀린 문제를 같은 시험에서 또 내지 않는다.
   expect(goOn(answer(next, 2, 1)).phase).toBe("done");
   expect(startPractice([]).phase).toBe("done");
+});
+
+test("맞힌 뒤에만 찍었다고 할 수 있고, 한 번뿐이며, 저절로 넘어가지 않는다", () => {
+  const asked = start();
+  expect(markGuessed(asked)).toBe(asked);
+  for (const picked of [1, null]) {
+    const wrong = answer(asked, picked, 1);
+    expect(markGuessed(wrong)).toBe(wrong);
+  }
+  const right = answer(asked, 0, 1);
+  const guessed = markGuessed(right);
+  expect(guessed).toMatchObject({ phase: "answered", answers: [{ picked: 0, correct: true, guessed: true }] });
+  expect([indexOf(guessed), guessed.answers.length, markGuessed(guessed)]).toEqual([0, 1, guessed]);
+  expect([right.answers[0], guessed.answers[0]].map(isKnown)).toEqual([true, false]);
+  const next = goOn(guessed);
+  expect(markGuessed(next)).toBe(next);
+});
+
+test("찍었다는 기록은 앞의 줄과 같은 시험의 두 번째 줄이고, 서버의 검사를 지난다", () => {
+  const right = { picked: 0, correct: true, ms: 900 };
+  const now = Date.parse("2026-12-28T00:00:00Z");
+  const answered = toPracticeEntry(right, first, run, now, "22222222-2222-4222-8222-222222222222");
+  const guess = toGuessEntry(right, first, run, now + 5_000, "33333333-3333-4333-8333-333333333333");
+  const { session_id, word_id, q_type, scope } = answered;
+  expect(guess).toMatchObject({
+    session_id, word_id, q_type, scope, attempt: 2, correct: false, user_answer: "찍었어요", grade: null,
+    answered_at: "2026-12-28T09:00:05.000+09:00",
+  });
+  expect(readEntries([answered, guess])).toEqual({ entries: [answered, guess], rejected: [] });
+  expect(wrongNote([answered, guess])).toEqual([]);
 });
 
 test("기록 한 줄로 바꾸고, 서버의 검사를 지난다", () => {
@@ -68,6 +98,10 @@ test("뜻을 몰라 틀린 단어만, 다시 두 번 맞힐 때까지 알려 준
   const missed = (...logs: ReturnType<typeof practiceLog>[]) => missedInPractice([first, second], practiceHistoryOf(logs), find);
   const wrong = practiceLog(first, "2026-12-01", false);
   expect(missed(wrong, practiceLog(second, "2026-12-01"))).toEqual(new Map([["A-01-001", Date.parse(wrong.answered_at)]]));
+  // 찍어서 맞힌 것도 뜻을 모른 것이다.
+  const right = practiceLog(first, "2026-12-01", true, { log_id: "right" });
+  expect(missed(right).size).toBe(0);
+  expect(missed(guessLog(first, "2026-12-01"), right)).toEqual(new Map([["A-01-001", Date.parse(right.answered_at)]]));
   expect(missed(wrong, practiceLog(first, "2026-12-04")).size).toBe(1);
   expect(missed(wrong, practiceLog(first, "2026-12-04"), practiceLog(first, "2026-12-14")).size).toBe(0);
 });
