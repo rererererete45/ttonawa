@@ -1,0 +1,149 @@
+"use client";
+
+import { SerwistProvider, useSerwist } from "@serwist/turbopack/react";
+import {
+  createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
+} from "react";
+import { claimDevice, prepareFiles, removeWorker, type FilesState } from "@/lib/offline/browser";
+import { useRecords } from "./records";
+import { SignInLink } from "./words/load-status";
+import { useWords } from "./words/words-context";
+
+/** 개발 모드에서는 서비스 워커를 끈다 (명세서 13.2). */
+const ENABLED = process.env.NODE_ENV === "production";
+const OPTIONS: RegistrationOptions = { scope: "/", updateViaCache: "none" };
+
+type Files = FilesState | "preparing" | "unsupported";
+const OfflineContext = createContext<{ files: Files; prepare: () => void }>({
+  files: "preparing",
+  prepare: () => undefined,
+});
+
+/** 화면이 열리면 다른 화면까지 기기에 저장해, 인터넷이 끊겨도 앱이 열리게 한다. */
+export function OfflineProvider({ account, children }: { account: string; children: ReactNode }) {
+  return (
+    <SerwistProvider
+      swUrl="/serwist/sw.js"
+      options={OPTIONS}
+      disable={!ENABLED}
+      // 앞 계정의 화면을 지운 뒤에 직접 등록한다.
+      register={false}
+      cacheOnNavigation={false}
+      // 다시 연결됐다고 새로 고치면 풀던 시험이 사라진다.
+      reloadOnOnline={false}
+    >
+      <Preparer account={account}>{children}</Preparer>
+    </SerwistProvider>
+  );
+}
+
+function Preparer({ account, children }: { account: string; children: ReactNode }) {
+  const { serwist } = useSerwist();
+  const [files, setFiles] = useState<Files>("preparing");
+  const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  /** 마지막에 시작한 확인의 결과만 쓴다. */
+  const turn = useRef(0);
+
+  const prepare = useCallback(async () => {
+    const mine = ++turn.current;
+    const show = (next: Files) => {
+      if (mine === turn.current) setFiles(next);
+    };
+    if (!("serviceWorker" in navigator)) return show("unsupported");
+    if (!ENABLED) return removeWorker();
+    show("preparing");
+    try {
+      await claimDevice(account);
+      // 등록하면 새 버전이 있는지도 함께 확인한다.
+      const registered = await serwist?.register();
+      if (!registered) return show("failed");
+      setRegistration(registered);
+      show(await prepareFiles(registered));
+    } catch {
+      show("failed");
+    }
+  }, [account, serwist]);
+
+  useEffect(() => {
+    const timer = setTimeout(prepare, 0);
+    const again = () => void prepare();
+    window.addEventListener("online", again);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", again);
+    };
+  }, [prepare]);
+
+  // 새 버전을 받아 두었으면 그 버전까지 준비됐는지 다시 본다.
+  useEffect(() => {
+    if (!registration) return;
+    const watch = () => {
+      const worker = registration.installing;
+      worker?.addEventListener("statechange", () => {
+        if (worker.state === "installed" && registration.active) void prepare();
+      });
+    };
+    watch();
+    registration.addEventListener("updatefound", watch);
+    return () => registration.removeEventListener("updatefound", watch);
+  }, [registration, prepare]);
+
+  return <OfflineContext value={{ files, prepare }}>{children}</OfflineContext>;
+}
+
+const number = new Intl.NumberFormat("ko-KR");
+
+/** 인터넷 없이 쓸 준비가 됐는지. 화면 파일, 단어, 기록이 모두 기기에 있을 때만 준비됐다고 한다. */
+export function OfflineStatus() {
+  const { files, prepare } = useContext(OfflineContext);
+  const { kept, problem, offline, loading, refresh } = useWords();
+  const { hasRead, storageBroken } = useRecords().records;
+  if (!ENABLED) return null;
+
+  if (files === "ready" && typeof kept === "number" && hasRead && !storageBroken) {
+    return (
+      <div className="records" data-calm="true" data-offline="ready">
+        <p role="status">
+          <b>오프라인 준비됨</b> · 단어 {number.format(kept)}개를 이 기기에 저장했어요.
+        </p>
+        {problem?.kind === "signed_out" && <SignedOut />}
+      </div>
+    );
+  }
+
+  const retry = () => {
+    prepare();
+    void refresh();
+  };
+  let text = "오프라인에서 쓸 준비를 하고 있어요…";
+  let canRetry = false;
+  if (problem?.kind === "signed_out") return <SignedOut />;
+  if (files === "unsupported") text = "이 브라우저에서는 오프라인으로 쓸 수 없어요.";
+  else if (offline) text = "아직 오프라인 준비가 안 됐어요. 인터넷에 연결되면 준비해요.";
+  else if (kept === "failed" || storageBroken) {
+    text = "이 기기에 저장하지 못했어요. 남은 저장 공간을 확인해 주세요.";
+    canRetry = true;
+  } else if (files === "failed" || problem) {
+    text = "오프라인 준비를 마치지 못했어요.";
+    canRetry = true;
+  } else if (files === "reopen") text = "앱을 완전히 닫았다가 다시 열면 오프라인 준비가 끝나요.";
+  return (
+    <div className="records" data-calm={!canRetry} data-offline="waiting">
+      <p role="status">{text}</p>
+      {canRetry && (
+        <button type="button" disabled={loading} onClick={retry}>
+          다시 준비하기
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SignedOut() {
+  return (
+    <div className="records" data-offline="signed_out">
+      <p role="status">로그인이 만료됐어요. 다시 로그인하면 새 단어와 기록을 받아요.</p>
+      <SignInLink />
+    </div>
+  );
+}

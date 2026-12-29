@@ -6,6 +6,7 @@ import type { SaveResult } from "@/lib/words/client";
 import { InputError } from "@/lib/words/input";
 import type { NewWord, Word } from "@/lib/words/rules";
 import { SignInLink } from "./load-status";
+import { useWords } from "./words-context";
 
 export type FormValues = NewWord & Pick<Word, "archived">;
 /** 저장 여부를 모를 때 목록을 새로 읽어 확인한 결과 */
@@ -35,6 +36,7 @@ export function WordForm({
   onCheck: (values: FormValues) => Promise<CheckResult>;
 }) {
   const id = useId();
+  const { offline } = useWords();
   const [values, setValues] = useState(initial);
   const [phase, setPhase] = useState<Phase>("idle");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -70,7 +72,7 @@ export function WordForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     // 저장 여부를 모르는 동안에는 다시 보내지 않는다.
-    if (phase !== "idle") return;
+    if (phase !== "idle" || offline) return;
     void run("saving", async () => {
       let result: SaveResult;
       try {
@@ -173,13 +175,18 @@ export function WordForm({
             {message.signIn && <SignInLink newTab />}
           </div>
         )}
+        {offline && phase === "idle" && (
+          <p className="offline-note" role="status">
+            인터넷이 끊겨서 지금은 저장할 수 없어요. 연결되면 이어서 저장해 주세요.
+          </p>
+        )}
         <div className="actions">
           {phase === "unknown" || phase === "checking" ? (
             <button type="button" className="primary" disabled={phase === "checking"} onClick={check}>
               {phase === "checking" ? "확인하는 중…" : "목록 새로 읽기"}
             </button>
           ) : (
-            <button type="submit" className="primary" disabled={phase !== "idle"}>
+            <button type="submit" className="primary" disabled={phase !== "idle" || offline}>
               {phase === "idle" ? submitLabel : "저장하는 중…"}
             </button>
           )}

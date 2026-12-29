@@ -55,7 +55,7 @@ function WordDetail({
   refocus: boolean;
   onEdit: () => void;
 }) {
-  const { topics, notice, setNotice } = useWords();
+  const { topics, offline, notice, setNotice } = useWords();
   const edit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (refocus) edit.current?.focus();
@@ -85,6 +85,8 @@ function WordDetail({
           ref={edit}
           type="button"
           className="primary"
+          disabled={offline}
+          aria-describedby={offline ? "edit-offline" : undefined}
           onClick={() => {
             setNotice(null);
             onEdit();
@@ -93,6 +95,11 @@ function WordDetail({
           수정하기
         </button>
       </div>
+      {offline && (
+        <p id="edit-offline" className="offline-note">
+          수정은 인터넷에 연결되면 할 수 있어요.
+        </p>
+      )}
     </div>
   );
 }

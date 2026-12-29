@@ -262,6 +262,11 @@
   border-width: 2px;
 }
 
+.offline-note {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
 .hint,
 .field-error {
   font-size: 0.875rem;

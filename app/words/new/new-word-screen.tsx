@@ -1,12 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { createWord, findCreated } from "@/lib/words/client";
 import { readNewWord } from "@/lib/words/input";
 import type { NewWord, Word } from "@/lib/words/rules";
 import { LoadStatus } from "../load-status";
 import { PaneHeading } from "../pane-heading";
+import { openInWords } from "../shallow-link";
 import { WordForm, type FormValues } from "../word-form";
 import { useWords } from "../words-context";
 
@@ -16,7 +16,6 @@ const toNewWord = ({ word, pos, meaning, topic, memo }: FormValues): NewWord =>
   readNewWord({ word, pos, meaning, topic, memo });
 
 export function NewWordScreen() {
-  const router = useRouter();
   const { data, refresh, put, setNotice } = useWords();
   /** 보내기 전에 있던 단어. 저장 여부를 모를 때 새로 생긴 것을 가려낸다. */
   const before = useRef<ReadonlySet<string>>(new Set());
@@ -24,7 +23,7 @@ export function NewWordScreen() {
   function open({ word_id }: Word) {
     setNotice({ id: word_id, text: "단어를 추가했어요." });
     // 뒤로 가면 빈 추가 화면이 아니라 목록이 나온다.
-    router.replace(`/words/${word_id}`);
+    window.history.replaceState(null, "", `/words/${word_id}`);
   }
 
   return (
@@ -36,7 +35,7 @@ export function NewWordScreen() {
           showTopic
           showArchived={false}
           submitLabel="추가하기"
-          onCancel={() => router.push("/words")}
+          onCancel={() => openInWords("/words")}
           onSave={async (values) => {
             const word = toNewWord(values);
             before.current = new Set(data.words.map(({ word_id }) => word_id));

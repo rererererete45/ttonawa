@@ -2,7 +2,9 @@ import Link from "next/link";
 import { accountOf } from "@/lib/auth/account";
 import { requireOwner } from "@/lib/auth/owner";
 import { AppNav } from "./app-nav";
-import { RecordsProvider, RecordStatus } from "./records";
+import { DeviceProvider } from "./device-provider";
+import { OfflineStatus } from "./offline";
+import { RecordStatus } from "./records";
 import { SignOutButton } from "./sign-out-button";
 
 export default async function HomePage() {
@@ -21,10 +23,11 @@ export default async function HomePage() {
         <Link className="button" href="/words">
           단어장 열기
         </Link>
-        <RecordsProvider account={account}>
+        <DeviceProvider account={account}>
           <RecordStatus onlyLeft />
+          <OfflineStatus />
           <SignOutButton />
-        </RecordsProvider>
+        </DeviceProvider>
       </main>
       <AppNav />
     </div>

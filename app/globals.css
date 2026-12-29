@@ -392,3 +392,13 @@ textarea {
 .cover > .records:empty {
   display: none;
 }
+
+.cover > .records[data-calm="true"] {
+  justify-content: center;
+  text-align: center;
+}
+
+.cover > .records[data-offline="ready"] b {
+  color: var(--right);
+  font-weight: 700;
+}
