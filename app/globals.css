@@ -1078,6 +1078,92 @@ main.page,
   margin-top: 0.5rem;
 }
 
+/* 제목을 눌러 여닫는 묶음. 세모가 오른쪽이면 닫힌 것, 아래면 열린 것이다. */
+.fold {
+  interpolate-size: allow-keywords;
+}
+
+/* 닫힌 것끼리는 목록처럼 붙여 놓는다. */
+.page > .fold:not([open]) + .fold {
+  margin-top: -1.25rem;
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  /* 세모의 눌리는 자리는 넓게, 보이는 자리는 본문과 나란하게 둔다. */
+  margin-left: -0.375rem;
+  padding-block: 0.25rem;
+  border-radius: var(--corner);
+  color: var(--text);
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary > svg {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.375rem;
+  border-radius: 0.375rem;
+  fill: currentcolor;
+  transition: transform 160ms ease-out;
+}
+
+.fold[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.fold > summary > span {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  text-align: right;
+}
+
+.fold[open] > summary > span {
+  display: none;
+}
+
+.fold > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.fold::details-content {
+  height: 0;
+  overflow: clip;
+  /* 안쪽 단추의 초점 테두리가 잘리지 않게 */
+  overflow-clip-margin: 0.375rem;
+  transition:
+    height 200ms ease-out,
+    content-visibility 200ms allow-discrete;
+}
+
+.fold[open]::details-content {
+  height: auto;
+}
+
+@media (hover: hover) {
+  .fold > summary:hover > svg {
+    background: var(--hair);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold > summary > svg,
+  .fold::details-content {
+    transition: none;
+  }
+}
+
 /* 외운 정도 */
 .memory {
   display: flex;

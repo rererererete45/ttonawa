@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
+import { Fold } from "@/app/fold";
 import { usePractice } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { useStudy, useToday } from "@/app/study";
@@ -89,8 +90,7 @@ const length = (value: number, most: number) =>
 function MemoryState({ history, words }: { history: History; words: readonly Word[] }) {
   const { counts, seen, unseen } = useMemo(() => memoryOf(history, words), [history, words]);
   return (
-    <section aria-labelledby="memory-title">
-      <h2 id="memory-title">외운 정도</h2>
+    <Fold id="stats.memory" title="외운 정도" note={`${number.format(seen)}개 풀었어요`}>
       <p className="hint">
         지금까지 {number.format(seen)}개를 풀었고, {number.format(unseen)}개가 남았어요.
       </p>
@@ -106,7 +106,7 @@ function MemoryState({ history, words }: { history: History; words: readonly Wor
           </li>
         ))}
       </ul>
-    </section>
+    </Fold>
   );
 }
 
@@ -115,8 +115,7 @@ function Coming({ history, words, today }: { history: History; words: readonly W
   const days = useMemo(() => dueDays(history, words, today, DUE_DAYS), [history, words, today]);
   const most = Math.max(...days.map(({ count }) => count));
   return (
-    <section aria-labelledby="coming-title">
-      <h2 id="coming-title">앞으로 {DUE_DAYS}일의 복습</h2>
+    <Fold id="stats.coming" title={`앞으로 ${DUE_DAYS}일의 복습`} note={`오늘 ${number.format(days[0].count)}개`}>
       <ol className="coming">
         {days.map(({ day, count }, index) => (
           <li key={day}>
@@ -129,7 +128,7 @@ function Coming({ history, words, today }: { history: History; words: readonly W
           </li>
         ))}
       </ol>
-    </section>
+    </Fold>
   );
 }
 
@@ -152,8 +151,7 @@ function Days({
   const day = picked && shown.includes(picked) ? picked : today;
   const { count, wrongs } = days.get(day) ?? { count: 0, wrongs: 0 };
   return (
-    <section aria-labelledby="days-title">
-      <h2 id="days-title">공부한 날</h2>
+    <Fold id="stats.days" title="공부한 날" note={`최근 ${WEEKS}주에 ${studied.length}일`}>
       <p className="hint">
         최근 {WEEKS}주 동안 {studied.length}일, {number.format(total)}문제를 풀었어요.
       </p>
@@ -186,7 +184,7 @@ function Days({
           ? day === today ? "아직 풀지 않았어요" : "쉬었어요"
           : `${count}문제를 풀어 ${count - wrongs}개를 한 번에 맞혔어요`}
       </p>
-    </section>
+    </Fold>
   );
 }
 
@@ -196,8 +194,7 @@ function PracticeKinds({ questions, history }: { questions: readonly Question[];
   const tried = list.filter(({ solved }) => solved > 0).sort((a, b) => b.weakness - a.weakness);
   const solved = tried.reduce((sum, each) => sum + each.solved, 0);
   return (
-    <section aria-labelledby="practice-title">
-      <h2 id="practice-title">실전 문제</h2>
+    <Fold id="stats.practice" title="실전 문제" note={`${number.format(solved)}문제 풀었어요`}>
       <p className="hint">
         {number.format(questions.filter(({ archived }) => !archived).length)}문제 중 {number.format(solved)}문제를
         풀었어요. 처음 풀 때 틀린 비율이 높은 유형부터 보여요.
@@ -216,7 +213,7 @@ function PracticeKinds({ questions, history }: { questions: readonly Question[];
           </li>
         ))}
       </ul>
-    </section>
+    </Fold>
   );
 }
 
@@ -235,6 +232,7 @@ function TopicList({
       list: [...stats.byKey.values()].sort((a, b) => b.weakness - a.weakness || b.attempts - a.attempts),
     };
   }, [history, words, topics, today]);
+  const weak = list.filter(({ isWeak }) => isWeak).length;
   const name = (key: string) => {
     if (key.startsWith("D ")) return key.slice(2) || "주제 없는 단어";
     return `Day ${key} ${topics.get(Number(key)) ?? ""}`.trim();
@@ -253,8 +251,7 @@ function TopicList({
     </li>
   );
   return (
-    <section aria-labelledby="topics-title">
-      <h2 id="topics-title">주제별 약점</h2>
+    <Fold id="stats.topics" title="주제별 약점" note={weak > 0 && `약한 주제 ${weak}개`}>
       {list.length === 0 ? (
         <p className="hint">최근 {RECENT_DAYS}일 동안 시험을 보지 않았어요.</p>
       ) : (
@@ -272,15 +269,14 @@ function TopicList({
           )}
         </>
       )}
-    </section>
+    </Fold>
   );
 }
 
 function Missed({ history, words }: { history: History; words: readonly Word[] }) {
   const missed = useMemo(() => mostMissed(history, words, MISSED), [history, words]);
   return (
-    <section aria-labelledby="missed-title">
-      <h2 id="missed-title">자주 틀린 단어</h2>
+    <Fold id="stats.missed" title="자주 틀린 단어" note={missed.length > 0 && `${missed.length}개`}>
       {missed.length === 0 ? (
         <p className="hint">시험에서 틀린 단어가 없어요.</p>
       ) : (
@@ -298,6 +294,6 @@ function Missed({ history, words }: { history: History; words: readonly Word[] }
           ))}
         </ol>
       )}
-    </section>
+    </Fold>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { createRandom } from "@/lib/quiz/random";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import { usePlaying } from "./article-screen";
+import { Switch, useKeptSwitch } from "./switch";
 
 const LEAVE = {
   title: "빈칸 채우기를 끝낼까요?",
@@ -23,15 +24,6 @@ const LEAVE = {
 };
 /** 채점한 직후의 입력은 앞의 것을 두 번 누른 것으로 보고 받지 않는다. */
 const SETTLE_MS = 300;
-/** 직접 쓰기를 골랐는지는 이 기기에서만 기억한다. */
-const TYPING = "ttonawa.listen.typing";
-const readTyping = () => {
-  try {
-    return localStorage.getItem(TYPING) === "on";
-  } catch {
-    return false;
-  }
-};
 
 export function DictationRound({
   round, article, player, onChange, onAnswer, onQuit,
@@ -44,7 +36,7 @@ export function DictationRound({
   onQuit: () => void;
 }) {
   const { dialog, leave } = useLeaveGuard(true, LEAVE, onQuit);
-  const [typing, setTyping] = useState(readTyping);
+  const [typing, setTyping] = useKeptSwitch("typing", false);
   const turn = round.answers.length - (round.phase === "answered" ? 1 : 0);
   const cleared = round.total - round.queue.length + (round.phase === "answered" && round.answers.at(-1)!.correct ? 1 : 0);
   return (
@@ -67,14 +59,7 @@ export function DictationRound({
       <Question
         key={turn} line={round.queue[0]} article={article} player={player} typing={typing}
         answered={round.phase === "answered" ? round.answers.at(-1)! : null}
-        onTyping={(on) => {
-          setTyping(on);
-          try {
-            localStorage.setItem(TYPING, on ? "on" : "off");
-          } catch {
-            // 다음에 고르기로 시작할 뿐이다.
-          }
-        }}
+        onTyping={setTyping}
         onAnswer={(filled, ms) => {
           const next = answerLine(round, filled, ms);
           if (next === round) return;
@@ -229,16 +214,13 @@ function Question({
             {answered.correct ? "정답이에요" : "몇 문장 뒤에 또 나와요"}
           </p>
         ) : (
-          <label className="switch">
-            <input
-              type="checkbox" checked={typing}
-              onChange={(event) => {
-                setFilled(answers.map(() => ""));
-                onTyping(event.target.checked);
-              }}
-            />
-            보기 없이 직접 쓰기
-          </label>
+          <Switch
+            label="보기 없이 직접 쓰기" on={typing}
+            onChange={(on) => {
+              setFilled(answers.map(() => ""));
+              onTyping(on);
+            }}
+          />
         )}
         {answered ? (
           <button type="button" className="primary" autoFocus onClick={next}>

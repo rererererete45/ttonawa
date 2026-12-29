@@ -2,11 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo } from "react";
+import { Fold } from "@/app/fold";
 import { usePractice } from "@/app/practice";
 import { RecordStatus } from "@/app/records";
 import { SignInLink } from "@/app/words/load-status";
 import { ShallowLink } from "@/app/words/shallow-link";
-import { blanksOf, type Article } from "@/lib/listening/rules";
+import { blanksOf, type Article, type Line } from "@/lib/listening/rules";
 import { ArticleScreen } from "./article-screen";
 import { useListening, type Listening, type Problem } from "./use-listening";
 
@@ -69,15 +70,27 @@ export function ListenProblem({ problem, hasOld }: { problem: Problem | null; ha
 
 function Books({ articles, saved }: { articles: readonly Article[]; saved: Listening["saved"] }) {
   const { listened } = usePractice();
-  const books = useMemo(() => [...Map.groupBy(articles, ({ book }) => book)], [articles]);
-  return books.map(([book, each]) => (
-    <section key={book} aria-labelledby={`book-${book}`}>
-      <h2 id={`book-${book}`}>CNN News Light {book}</h2>
+  const books = useMemo(
+    () =>
+      [...Map.groupBy(articles, ({ book }) => book)].map(([book, each]) => {
+        const rows = each.map((article) => ({
+          article,
+          asked: article.lines.filter(({ en }) => blanksOf(en).length > 0),
+        }));
+        return { book, rows, asked: rows.flatMap(({ asked }) => asked) };
+      }),
+    [articles],
+  );
+  const solvedOf = (lines: readonly Line[]) => lines.filter(({ line_id }) => listened.has(line_id)).length;
+  return books.map(({ book, rows, asked }, index) => (
+    <Fold
+      key={book} id={`listen.${book}`} title={`CNN News Light ${book}`} startsOpen={index === 0}
+      note={solvedOf(asked) === 0 ? `${rows.length}편` : `${asked.length}문장 중 ${solvedOf(asked)}문장 풀었어요`}
+    >
       <ul className="lines ways articles">
-        {each.map(({ id, no, title, title_ko, lines }) => {
-          const asked = lines.filter(({ en }) => blanksOf(en).length > 0);
-          const solved = asked.filter(({ line_id }) => listened.has(line_id)).length;
-          const wrong = asked.filter(({ line_id }) => listened.get(line_id)?.retry).length;
+        {rows.map(({ article: { id, no, title, title_ko, lines }, asked: mine }) => {
+          const solved = solvedOf(mine);
+          const wrong = mine.filter(({ line_id }) => listened.get(line_id)?.retry).length;
           return (
             <li key={id}>
               <ShallowLink href={`/listen/${id}`}>
@@ -88,8 +101,8 @@ function Books({ articles, saved }: { articles: readonly Article[]; saved: Liste
                   <small>
                     {clockOf(lines.at(-1)?.end ?? 0)}
                     {solved === 0
-                      ? `, 빈칸 ${asked.length}문장`
-                      : `, 빈칸 ${asked.length}문장 중 ${solved}문장 풀었음`}
+                      ? `, 빈칸 ${mine.length}문장`
+                      : `, 빈칸 ${mine.length}문장 중 ${solved}문장 풀었음`}
                     {wrong > 0 && <em>, 틀림 {wrong}</em>}
                     {saved.has(id) && ", 기기에 저장됨"}
                   </small>
@@ -99,6 +112,6 @@ function Books({ articles, saved }: { articles: readonly Article[]; saved: Liste
           );
         })}
       </ul>
-    </section>
+    </Fold>
   ));
 }
