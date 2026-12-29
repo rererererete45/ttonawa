@@ -28,3 +28,7 @@ const contains = (href: string, pathname: string): boolean =>
 export const currentPlace = (pathname: string): string | null =>
   PLACES.filter(({ href }) => contains(href, pathname))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+
+/** 휴대폰의 아래쪽 탭으로 여는 화면인가. 여기서 뒤로 가면 지나온 화면으로 돌아가지 않고 앱을 나간다. */
+export const isTab = (pathname: string): boolean =>
+  PLACES.some(({ href, wideOnly }) => !wideOnly && href === pathname);

@@ -1,59 +1,82 @@
-// 휴대폰에서 앱의 첫 화면까지 돌아온 뒤 또 뒤로 가면, 바로 꺼지지 않고 나갈지 묻는다 (명세서 10.1).
+// 휴대폰의 메뉴 화면에서 뒤로 가면 지나온 메뉴로 돌아가지 않고, 한 번 더 누르면 나간다고 알린다 (명세서 10.1).
 //
-// 브라우저는 앱이 꺼지는 뒤로 가기를 알려 주지 않는다. 그래서 첫 화면 위에 똑같은 자리를 몇 개 더해 두고,
-// 그 자리에서 한 칸 내려온 것을 "나가려고 눌렀다"로 본다. Chrome은 사용자가 화면을 누르기 전에 더한 자리를
-// 건너뛰고, 그때는 같은 화면의 다른 자리까지 함께 건너뛴다. 그래서 눌린 바로 그때에만 더한다.
+// 두 번째에 앱을 끄는 것은 브라우저다. 그러려면 방문 기록의 맨 아래에 있어야 한다. 그래서 첫 번째를 받으면
+// 맨 아래로 내려가 거기에 지금 화면을 옮겨 적고, 그때 안내를 보인다. 안내가 보이는 동안에는 늘 맨 아래다.
+//
+// 브라우저는 앱이 꺼지는 뒤로 가기를 알려 주지 않는다. 첫 번째를 받으려면 아래에 자리가 하나 있어야 하고,
+// 없으면 같은 화면의 자리를 더한다. Chrome은 사용자가 누르지 않았는데 더한 자리를 건너뛰므로 눌린 때에만 더한다.
 
-/** 더해 두는 자리의 수. 두 번을 받고, 그사이 화면을 밀기만 해서 다시 채우지 못할 때를 위해 하나 더 둔다. */
-export const SPARE = 3;
-/** 창이 닫히지 않은 것으로 보기까지 기다리는 시간 */
-export const CLOSE_MS = 400;
-const KEY = "ttonawa.exit";
-
-/**
- * idle: 평소, warned: 한 번 눌렀다, asking: 나갈지 묻는 창, closing: 나가기를 골라 닫는 중,
- * released: 스스로 닫지 못해 다음 뒤로 가기를 막지 않는다.
- */
-export type ExitStep = "idle" | "warned" | "asking" | "closing" | "released";
+/** 화면을 만진 것이 누른 것인지 민 것인지 알 때까지 기다리는 시간. 누른 것이면 곧 click이 온다. */
+export const TAP_MS = 100;
+const ADDED_KEY = "ttonawa.exit";
+const LAST_KEY = "ttonawa.exit.last";
 
 interface Entry {
   key: string;
   index: number;
+  /** 거짓이면 그 자리로 갈 때 문서를 새로 연다. 끊긴 채 메뉴를 옮기면 화면마다 다른 문서다. */
+  sameDocument: boolean;
 }
 /** 브라우저의 Navigation API에서 쓰는 만큼. entries()는 이 앱의 자리만 이어서 준다. */
 export interface NavigationLike {
   currentEntry: Entry | null;
   entries: () => Entry[];
-  addEventListener: (type: "currententrychange", listener: () => void) => void;
+  addEventListener: (
+    type: "currententrychange",
+    listener: (event: { navigationType: string | null }) => void,
+  ) => void;
 }
 
 export interface ExitDeps {
   navigation: NavigationLike;
   history: Pick<History, "state" | "pushState" | "replaceState" | "go">;
   url: () => string;
+  /** 아래쪽 탭으로 여는 화면인가 */
+  isMenu: (url: string) => boolean;
+  /** 이 창에서만 쓰는 저장소. 문서를 새로 열어도 남는다. */
   storage: Pick<Storage, "getItem" | "setItem">;
   /** 방금 사용자가 화면을 눌렀는가 */
   activated: () => boolean;
-  /** 지금은 묻지 않을 때인가. 로그인 화면이거나 다른 창이 떠 있다. */
+  /** 지금은 세지 않을 때인가. 로그인 화면이거나 창이 떠 있다. */
   busy: () => boolean;
-  close: () => void;
+  /** 지금 자리에서 이 주소를 연다. 방문 기록은 늘지 않는다. */
+  open: (url: string) => void;
   later: (run: () => void, ms: number) => void;
 }
 
+/** 마지막으로 본 자리. 문서가 바뀌는 뒤로 가기는 떠난 문서가 알 수 없어, 새 문서가 이것을 보고 안다. */
+interface Last {
+  index: number;
+  url: string;
+  /** 맨 아래로 내려가는 중이거나 안내를 보이고 있는가 */
+  warned: boolean;
+  /** 이 화면을 다시 열라고 보낸 것인가 */
+  sent: boolean;
+}
+
 export class ExitGate {
-  private step: ExitStep = "idle";
+  private warned = false;
   private readonly listeners = new Set<() => void>();
-  /** 우리가 더한 자리. 새로 고쳐도 알아보게 기기에 적어 둔다. */
+  /** 메뉴가 아닌 첫 화면 위에 우리가 더한 자리. 새로 고쳐도 알아보게 적어 둔다. */
   private added: ReadonlySet<string>;
   /** 마지막으로 본 자리와 그 화면 */
   private here: { index: number; state: unknown; url: string };
+  /** 안내를 거두려고 위로 올라가는 중 */
+  private rising = false;
+  /** 맨 아래에서 열 화면. 있으면 이 문서는 내려가는 길에 잠깐 열린 것이다. */
+  private passing: string | null = null;
 
-  constructor(private readonly deps: ExitDeps) {
-    this.added = readKeys(deps.storage);
+  /** again은 새로 온 것이 아니라 뒤로 가기나 새로 고침으로 이 문서가 열렸는가 */
+  constructor(private readonly deps: ExitDeps, again: boolean) {
+    this.added = readAdded(deps.storage);
     this.here = this.look();
-    // 화면이 주소를 바꾸면 따라 적는다. 뒤로 가기로 바뀐 것은 back()이 앞의 자리와 견준 뒤에 적는다.
-    deps.navigation.addEventListener("currententrychange", () => {
-      if (this.index() >= this.here.index) this.here = this.look();
+    this.arrive(again);
+    deps.navigation.addEventListener("currententrychange", ({ navigationType }) => {
+      // 있던 자리로 옮긴 것은 back()이 앞의 자리와 견준 뒤에 적는다.
+      if (navigationType === "traverse") return;
+      this.rising = false;
+      this.follow();
+      if (this.here.index > 0) this.set(false);
     });
   }
 
@@ -61,100 +84,145 @@ export class ExitGate {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   };
-  readonly snapshot = (): ExitStep => this.step;
+  /** 다음 뒤로 가기에 앱이 꺼지는 것을 알려야 하는가 */
+  readonly snapshot = (): boolean => this.warned;
 
-  /** 이 자리에서 뒤로 가면 앱에 돌아갈 화면이 없는가 */
-  atRoot(index = this.index()): boolean {
-    return index <= this.depth();
+  /**
+   * 문서가 열렸거나 되살아났다. 메뉴 화면에서 뒤로 눌렀는데 아래 자리가 다른 문서라 여기로 온 것이면,
+   * 맨 아래까지 내려가 있던 화면을 다시 연다.
+   */
+  arrive(again: boolean): void {
+    const last = readLast(this.deps.storage);
+    this.rising = false;
+    this.passing = null;
+    this.here = this.look();
+    const { index, url } = this.here;
+    if (last) {
+      const shown = url === last.url;
+      const down = last.warned ? index <= last.index : index < last.index && this.deps.isMenu(last.url);
+      if ((again && down) || (last.sent && shown && index === last.index)) return this.sink(last.url, shown);
+    }
+    this.follow();
+    this.set(false);
   }
 
-  /** 사용자가 화면을 만졌다. 세던 것을 처음으로 돌리고, holding이 아니면 자리를 채운다. */
-  touch(holding = false): void {
-    if (this.step === "asking" || this.step === "closing") return;
-    this.set("idle");
-    if (!holding && !this.deps.busy()) this.fill();
+  /** 이 자리로 옮겨도 화면을 그대로 두는가. 메뉴 화면이거나 앱에 돌아갈 화면이 없을 때의 뒤로 가기와, 우리가 옮기는 것이다. */
+  stays(index: number): boolean {
+    if (this.passing !== null || this.rising) return true;
+    if (index >= this.here.index) return false;
+    return this.deps.isMenu(this.here.url) || (this.atRoot(this.here.index) && this.atRoot(index));
   }
 
-  /** 뒤로 가기로 자리가 바뀌었다. 여기서 받았으면 참이고, 거짓이면 Next가 그 화면을 연다. */
+  /** 있던 자리로 옮겨졌다. 여기서 받았으면 참이고, 거짓이면 Next가 그 화면을 연다. */
   back(): boolean {
-    const [before, index] = [this.here, this.index()];
-    if (!this.atRoot(before.index) || !this.atRoot(index)) {
-      this.here = this.look();
-      this.set("idle");
+    if (this.passing !== null) {
+      this.sink(this.passing, false);
+      return true;
+    }
+    const { here: before, rising } = this;
+    if (!this.stays(this.index())) {
+      this.follow();
+      this.set(false);
       return false;
     }
-    // 자리만 내려왔고 화면은 그대로다. 그사이 화면이 바꾼 주소도 이 자리로 옮긴다.
+    this.rising = false;
+    // 자리만 바뀌었고 화면은 그대로다. 있던 화면을 이 자리에 옮겨 적는다.
     this.deps.history.replaceState(before.state, "", before.url);
-    this.here = this.look();
-    if (index >= before.index || this.step === "closing" || this.step === "released") return true;
-    if (this.step === "asking" || this.deps.busy()) return true;
-    // 남은 자리가 없으면 다음에는 바로 꺼지므로 지금 묻는다.
-    this.set(this.step === "warned" || index === 0 ? "asking" : "warned");
+    if (rising) this.set(false);
+    else if (this.deps.busy()) this.rise();
+    else this.sink(before.url, true);
     return true;
   }
 
-  /** 다른 곳에서 뒤로 가기를 받아 처리했다. 자리만 따라 적는다. */
+  /** 자리나 화면이 바뀐 것을 따라 적는다. */
   follow(): void {
     this.here = this.look();
+    if (this.passing === null) this.save(this.here.url, this.warned);
   }
 
-  /** 계속 쓰기 */
-  stay(): void {
-    if (this.step !== "asking") return;
-    this.set("idle");
-    this.fill();
-  }
-
-  /** 나가기. 설치한 앱은 스스로 닫지 못할 수 있어, 그러면 다음 뒤로 가기에 꺼지게 비켜 둔다. */
-  leave(): void {
-    this.set("closing");
-    this.deps.close();
+  /** 화면을 만졌다. 누른 것이면 press()가 안내를 거둔다. 밀기만 했으면 자리를 더할 수 없어 있던 자리로 올라간다. */
+  touch(): void {
+    if (!this.warned) return;
     this.deps.later(() => {
-      if (this.step !== "closing") return;
-      const index = this.index();
-      if (index > 0) this.deps.history.go(-index);
-      this.set("released");
-    }, CLOSE_MS);
+      if (this.warned && !this.rising && this.deps.navigation.entries()[1]?.sameDocument) this.rise();
+    }, TAP_MS);
   }
 
-  /** 첫 화면에 있으면 위에 같은 자리를 채운다. */
-  private fill(): void {
-    const { history, navigation, storage, url, activated } = this.deps;
-    if (!activated() || !this.atRoot()) return;
-    const missing = SPARE - this.index();
-    if (missing <= 0) return;
-    for (let count = 0; count < missing; count += 1) history.pushState(history.state, "", url());
-    this.added = new Set(navigation.entries().slice(1, SPARE + 1).map(({ key }) => key));
-    try {
-      storage.setItem(KEY, JSON.stringify([...this.added]));
-    } catch {
-      // 적지 못하면 새로 고친 뒤에 뒤로 가기를 몇 번 더 눌러야 할 뿐이다.
-    }
+  /**
+   * 화면을 눌렀다. 바로 아래에 같은 문서의 자리가 없으면 같은 화면의 자리를 더한다. 안내도 이때 거둔다.
+   * 메뉴가 아닌 화면은 한 칸 내려가면 들어온 화면이어야 하므로, 앱에 돌아갈 화면이 없을 때만 더한다.
+   */
+  press(): void {
+    const { history, navigation, storage, url, isMenu, activated, busy } = this.deps;
+    const menu = isMenu(url());
+    if (!activated() || busy() || (!menu && !this.atRoot())) return;
+    if (navigation.entries()[this.index() - 1]?.sameDocument) return;
+    history.pushState(history.state, "", url());
+    if (menu) return;
+    this.added = new Set(navigation.entries().slice(1).map(({ key }) => key));
+    write(storage, ADDED_KEY, [...this.added]);
+  }
+
+  /** 맨 아래로 내려가 이 화면을 보이고 알린다. shown은 이 문서가 그 화면을 보이고 있는가 */
+  private sink(url: string, shown: boolean): void {
+    const index = this.index();
+    this.passing = shown ? null : url;
+    this.save(url, true, index === 0 && !shown);
+    if (index > 0) return this.deps.history.go(-index);
+    if (!shown) return this.deps.open(url);
     this.here = this.look();
+    this.set(true);
   }
 
-  /** 첫 화면 위에 이어서 더해 둔 자리의 수 */
-  private depth(): number {
+  private rise(): void {
+    this.rising = true;
+    this.deps.history.go(1);
+  }
+
+  /** 메뉴가 아닌 화면에서, 이 자리 아래에 앱의 다른 화면이 없는가 */
+  private atRoot(index = this.index()): boolean {
     const above = this.deps.navigation.entries().slice(1);
     const end = above.findIndex(({ key }) => !this.added.has(key));
-    return end < 0 ? above.length : end;
+    return index <= (end < 0 ? above.length : end);
   }
 
   private index = (): number => this.deps.navigation.currentEntry?.index ?? 0;
   private look = () => ({ index: this.index(), state: this.deps.history.state as unknown, url: this.deps.url() });
 
-  private set(step: ExitStep): void {
-    if (this.step === step) return;
-    this.step = step;
+  private save(url: string, warned: boolean, sent = false): void {
+    write(this.deps.storage, LAST_KEY, { index: this.index(), url, warned, sent } satisfies Last);
+  }
+
+  private set(warned: boolean): void {
+    if (this.warned === warned) return;
+    this.warned = warned;
+    this.save(this.here.url, warned);
     for (const listener of this.listeners) listener();
   }
 }
 
-function readKeys(storage: Pick<Storage, "getItem">): ReadonlySet<string> {
+/** 적지 못하면 새로 고치거나 문서가 바뀐 뒤에 처음부터 셀 뿐이다. */
+function write(storage: ExitDeps["storage"], key: string, value: unknown): void {
   try {
-    const keys: unknown = JSON.parse(storage.getItem(KEY) ?? "[]");
-    return new Set(Array.isArray(keys) ? keys.filter((key) => typeof key === "string") : []);
+    storage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
+function read(storage: ExitDeps["storage"], key: string): unknown {
+  try {
+    return JSON.parse(storage.getItem(key) ?? "null");
   } catch {
-    return new Set();
+    return null;
   }
+}
+
+function readAdded(storage: ExitDeps["storage"]): ReadonlySet<string> {
+  const keys = read(storage, ADDED_KEY);
+  return new Set(Array.isArray(keys) ? keys.filter((key) => typeof key === "string") : []);
+}
+
+/** 우리가 적은 것만 있는 저장소라 모양만 본다. */
+function readLast(storage: ExitDeps["storage"]): Last | null {
+  const last = read(storage, LAST_KEY) as Last | null;
+  return typeof last?.index === "number" && typeof last.url === "string" ? last : null;
 }
