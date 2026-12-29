@@ -11,7 +11,7 @@ import { holdLock, QUIZ_LOCK } from "@/lib/offline/pages";
 import type { PracticePick } from "@/lib/practice/plan";
 import type { Question } from "@/lib/practice/rules";
 import {
-  startPractice, toPracticeEntry, type PracticeAnswer, type PracticeSession,
+  startPractice, toGuessEntry, toPracticeEntry, type PracticeAnswer, type PracticeSession,
 } from "@/lib/practice/session";
 import { PracticeResult } from "./practice-result";
 import { PracticeRound } from "./practice-round";
@@ -48,11 +48,17 @@ export function PracticeScreen() {
       recorder?.record(toPracticeEntry(answer, question, run!, clock.now(), crypto.randomUUID())),
     [recorder, run],
   );
+  const onGuess = useCallback(
+    (answer: PracticeAnswer, question: Question) =>
+      recorder?.record(toGuessEntry(answer, question, run!, clock.now(), crypto.randomUUID())),
+    [recorder, run],
+  );
 
   if (session && solving) {
     return (
       <PracticeRound
-        session={session} onChange={setSession} onAnswer={onAnswer} onQuit={() => setSession(null)}
+        session={session} onChange={setSession} onAnswer={onAnswer} onGuess={onGuess}
+        onQuit={() => setSession(null)}
       />
     );
   }

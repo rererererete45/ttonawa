@@ -40,6 +40,13 @@ test("실전 문제만 푼 날도 공부한 날이고, 그날의 문제 수에 �
   expect([days.get("2026-12-28"), streakOf(days, "2026-12-28")]).toEqual([{ day: "2026-12-28", count: 2, wrongs: 1 }, 2]);
 });
 
+test("찍었다고 한 문제는 한 번 푼 것으로 세고, 한 번에 맞힌 수에서 뺀다", () => {
+  const practice = { word_id: "P-01-101", q_type: "part5", grade: null } as const;
+  const logs = [log("12-28", { ...practice, attempt: 2, correct: false }), log("12-28", practice)];
+  const days = countByDay(historyOf(logs), practiceHistoryOf(logs));
+  expect([...days.values()]).toEqual([{ day: "2026-12-28", count: 1, wrongs: 1 }]);
+});
+
 test("달력의 칸은 많이 푼 날일수록 진하다", () => {
   expect([0, 1, 9, 10, 19, 20, 39, 40, 500].map(depthOf)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
 });

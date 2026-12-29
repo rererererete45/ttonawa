@@ -21,6 +21,7 @@ export interface LogEntry {
   word: string;
   q_type: (typeof Q_TYPES)[number];
   scope: (typeof SCOPES)[number];
+  /** 1이 첫 시도. 실전 문제의 2는 앞의 답이 찍은 것이었다는 표시다. */
   attempt: number;
   correct: boolean;
   user_answer: string;

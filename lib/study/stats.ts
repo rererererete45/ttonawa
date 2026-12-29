@@ -8,6 +8,7 @@ export interface DayCount {
   day: string;
   /** 그날 첫 시도로 답한 수. 카드와 실전 문제도 센다. */
   count: number;
+  /** 틀린 수. 실전 문제에서 찍어서 맞힌 것도 넣는다. */
   wrongs: number;
 }
 
