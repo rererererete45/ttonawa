@@ -1,0 +1,177 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { headwordStyle } from "@/app/headword";
+import { runNow } from "@/lib/quiz/review";
+import type { Answer, Question, QuestionType, Session } from "@/lib/quiz/session";
+
+const LABELS: Record<QuestionType, string> = {
+  en2ko: "알맞은 뜻 고르기",
+  ko2en: "알맞은 단어 고르기",
+  type: "영어로 쓰기",
+};
+/** quiz.css의 card-off와 card-back보다 조금 길다. */
+const LEAVE_MS = 520;
+/** 뒤에 겹쳐 보이는 카드의 수 */
+const EDGES = 3;
+/** 이만큼 이어서 맞히면 알려 준다. */
+const RUN_SHOWN = 3;
+
+interface Left {
+  question: Question;
+  answer: Answer;
+}
+
+/**
+ * 단어 카드 묶음 (명세서 11장). 맞힌 카드는 묶음에서 빠져나가고, 틀린 카드는 뒤집혀
+ * 답을 보여 준 뒤 묶음 속으로 다시 들어간다.
+ */
+export function Deck({ session, reason }: { session: Session; reason: string | null }) {
+  const { phase, answers, queue } = session;
+  const question = session.question!;
+  const [top, setTop] = useState(question);
+  /** 방금 넘긴 카드. 다음 문제를 막지 않게 새 카드 위에서 따로 움직인다. */
+  const [left, setLeft] = useState<Left | null>(null);
+  if (top.number !== question.number) {
+    setTop(question);
+    setLeft({ question: top, answer: answers[top.number - 1] });
+  }
+  useEffect(() => {
+    if (!left) return;
+    const timer = setTimeout(() => setLeft(null), LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [left]);
+
+  const flipped = phase === "wrong";
+  // 몇 문제 뒤인지는 적지 않는다. 그 사이에 다른 단어를 틀리면 자리가 밀린다.
+  const next = queue[0]?.word.word_id === question.word.word_id;
+  const run = runNow(session);
+  return (
+    <div className="deck">
+      {Array.from({ length: Math.min(EDGES, queue.length) }, (_, index) => (
+        <i key={index} className="edge" style={{ "--depth": index + 1 } as CSSProperties} />
+      ))}
+      <div key={question.number} className="card" data-flipped={flipped}>
+        <Front question={question} hidden={flipped} right={phase === "right"} />
+        {flipped && (
+          <Back
+            id="wrong-answer"
+            question={question}
+            userAnswer={answers.at(-1)?.user_answer ?? ""}
+            reason={reason}
+            again={next ? "바로 다음에 또 나와요" : "몇 문제 뒤에 또 나와요"}
+          />
+        )}
+      </div>
+      {left && (
+        <div
+          key={`left-${left.question.number}`}
+          className="card leaving"
+          data-flipped={!left.answer.correct}
+          aria-hidden="true"
+          inert
+        >
+          {left.answer.correct ? (
+            <Front question={left.question} right still />
+          ) : (
+            <Back question={left.question} userAnswer={left.answer.user_answer} reason={null} again={null} />
+          )}
+        </div>
+      )}
+      {run >= RUN_SHOWN && (
+        <p key={`run-${run}`} className="run">
+          <b>{run}</b>번 이어서 정답
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Front({
+  question: { word, type, again }, hidden = false, right = false, still = false,
+}: {
+  question: Question;
+  hidden?: boolean;
+  right?: boolean;
+  /** 빠져나가는 카드. 초점을 받지 않고 동그라미를 다시 그리지 않는다. */
+  still?: boolean;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // 쓰기는 입력 칸이 초점을 받는다.
+    if (!still && type !== "type") heading.current?.focus();
+  }, [still, type]);
+  const english = type === "en2ko";
+  const text = english ? word.word : word.meaning;
+  return (
+    <div className="face front" inert={hidden}>
+      {again && <strong className="flag">또 나왔어요</strong>}
+      <p className="kind">{LABELS[type]}</p>
+      <h1 ref={heading} tabIndex={-1} lang={english ? "en" : undefined} style={headwordStyle(text)}>
+        {text}
+      </h1>
+      <p className="pos">{word.pos}</p>
+      {right && <Circle still={still} />}
+    </div>
+  );
+}
+
+/** 채점할 때 색연필로 치는 동그라미. 끝이 처음과 어긋나게 겹쳐 손으로 그린 것처럼 보인다. */
+function Circle({ still }: { still: boolean }) {
+  return (
+    <svg className="graded" data-still={still} viewBox="0 0 200 120" aria-hidden="true">
+      <path
+        pathLength={1}
+        d="M118 9C70 2 14 22 11 62c-3 36 46 52 94 50 50-2 86-24 84-58C187 22 138 6 84 13"
+      />
+    </svg>
+  );
+}
+
+function Back({
+  id, question: { word, type, options }, userAnswer, reason, again,
+}: {
+  id?: string;
+  question: Question;
+  userAnswer: string;
+  reason: string | null;
+  again: string | null;
+}) {
+  const picked = options.find(
+    (option) => (type === "en2ko" ? option.meaning : option.word) === userAnswer,
+  );
+  return (
+    <div className="face reverse">
+      {again && <strong className="flag">{again}</strong>}
+      <div id={id}>
+        <p className="kind">정답</p>
+        <p className="headword" lang="en" style={headwordStyle(word.word)}>
+          {word.word}
+        </p>
+        <p className="gloss">{word.meaning}</p>
+        <dl>
+          {picked && (
+            <div>
+              <dt>고른 답</dt>
+              <dd>
+                <b lang="en">{picked.word}</b> {picked.meaning}
+              </dd>
+            </div>
+          )}
+          {type === "type" && userAnswer && (
+            <div>
+              <dt>쓴 답</dt>
+              <dd lang="en">{userAnswer}</dd>
+            </div>
+          )}
+          {reason && (
+            <div>
+              <dt>나온 까닭</dt>
+              <dd>{reason}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+    </div>
+  );
+}

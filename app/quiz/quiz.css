@@ -1,9 +1,9 @@
 .quiz {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
-  overflow-y: auto;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  overflow: hidden auto;
 }
 
 .quiz > * {
@@ -14,7 +14,8 @@
 }
 
 .quiz > h1 {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
 }
 
 .quiz [lang="en"] {
@@ -25,38 +26,7 @@
 .setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-}
-
-.picks {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-
-.picks legend {
-  padding: 0;
-  font-weight: 600;
-}
-
-.picks label {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem 0;
-  border-radius: 0.5rem;
-  font-size: 0.9375rem;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.picks label:has(:checked) {
-  font-weight: 700;
-}
-
-.picks label:has(:focus-visible) {
-  outline: 3px solid var(--accent);
+  gap: 1.5rem;
 }
 
 .day-range {
@@ -67,7 +37,7 @@
 
 .labeled {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.5rem;
   font-weight: 600;
 }
 
@@ -76,10 +46,16 @@
   text-overflow: ellipsis;
 }
 
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
 .switch {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.625rem;
   min-height: 2.75rem;
 }
 
@@ -93,269 +69,430 @@
   color: var(--text-muted);
 }
 
-.start {
-  min-height: 3.5rem;
-}
-
 /* 오답노트 */
 .wrong-note {
   display: grid;
   gap: 0.5rem;
 }
 
-.wrong-note summary {
-  min-height: 2.75rem;
-  padding-block: 0.5rem;
-  color: var(--accent);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.wrong-note small {
-  grid-column: 1 / -1;
-  color: var(--text-muted);
-}
-
 .empty-note {
   display: grid;
   justify-items: start;
   gap: 0.75rem;
-  padding: 1.5rem 1.25rem;
-  border-radius: var(--round-card);
-  background: var(--surface);
 }
 
 .empty-note h2 {
-  font-size: 1.125rem;
+  font-size: 1.1875rem;
 }
 
 .empty-note p {
   color: var(--text-muted);
 }
 
-/* 풀이. 문제는 위에, 답은 엄지가 닿는 아래에 둔다 (명세서 10.1). */
+/* 풀이. 카드는 위에, 답은 엄지가 닿는 아래에 둔다 (명세서 10.1). */
 .round {
-  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  gap: 1rem;
+  padding: 0.75rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
 }
 
 .round header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 0 1rem;
 }
 
-/* 문제를 푸는 동안에는 눈에 띄지 않게 한 줄로 둔다. */
-.round .records {
+.round header button {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-color: transparent;
+  background: none;
+  color: var(--on-stage-muted);
+}
+
+/* 푸는 동안에는 답이 정상으로 쌓이고 있으면 알리지 않는다. 결과 화면에서 다시 보여 준다. */
+.round header .records {
   grid-column: 1 / -1;
   min-height: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--text-muted);
+  color: var(--on-stage-muted);
   font-size: 0.875rem;
 }
 
-.round .records b {
-  font-weight: 400;
+.round header .records:is([data-sync="idle"], [data-sync="sending"], [data-sync="checking"], [data-sync="reading"]):not(:has(.records-alert)) {
+  display: none;
 }
 
-.waiting {
-  min-width: 0;
-  color: var(--text-muted);
-  font-size: 0.875rem;
+.round .records-alert {
+  color: var(--stage-wrong);
 }
 
-.dots {
-  position: relative;
-  height: 1rem;
-  overflow: hidden;
-}
-
-.dots span {
-  position: absolute;
-  top: 0.125rem;
-  left: 0;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 2px solid var(--line);
-  border-radius: 50%;
-  transform: translateX(calc(var(--at) * 1rem));
-  transition: transform 300ms ease-in-out;
-}
-
-.dots [data-now="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.dots [data-missed="true"] {
-  border-color: var(--coral);
-}
-
-.dots [data-now="true"][data-missed="true"] {
-  background: var(--coral);
-}
-
-/* 고리 구멍이 뚫린 단어 카드 */
-.question {
-  position: relative;
+.track {
   display: grid;
+  align-content: center;
+  gap: 0.375rem;
+  color: var(--on-stage-muted);
+  font-size: 0.875rem;
+}
+
+.track b {
+  color: var(--on-stage);
+}
+
+.track-bar {
+  display: flex;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+}
+
+.track-bar i {
+  flex: 0 1 0;
+  /* gap을 쓰면 0개인 칸도 틈을 차지한다. */
+  box-shadow: inset -2px 0 0 var(--stage);
+  transition: flex-grow 360ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+.track-bar [data-kind="clean"] {
+  background: var(--right-bar);
+}
+
+.track-bar [data-kind="recovered"] {
+  background: var(--again-bar);
+}
+
+.track-bar [data-kind="returning"] {
+  background: var(--wrong-bar);
+}
+
+.track-bar [data-kind="fresh"] {
+  box-shadow: none;
+  background: var(--rest-bar);
+}
+
+.returning {
+  margin-left: 0.625rem;
+  color: var(--stage-wrong);
+}
+
+/* 카드가 남는 높이를 모두 쓴다. */
+.round .deck {
   flex: 1 0 auto;
+  min-height: 11rem;
+}
+
+.round .card {
+  transition: transform 460ms cubic-bezier(0.35, 0.1, 0.2, 1);
+  animation: card-up 260ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* 뒤에 있던 카드가 앞으로 올라온다. */
+@keyframes card-up {
+  from {
+    transform: translateY(0.5rem) scaleX(0.965);
+  }
+}
+
+.round .card[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.reverse {
+  transform: rotateY(180deg);
+}
+
+.round .face {
   align-content: center;
   gap: 0.5rem;
-  padding: 2.5rem 1rem 1.5rem;
-  border-radius: var(--round-card);
-  background: var(--surface);
-  text-align: center;
-}
-
-.question::before {
-  content: "";
-  position: absolute;
-  top: 0.875rem;
-  left: 50%;
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 2px solid var(--hair);
-  border-radius: 50%;
-  background: var(--background);
-  transform: translateX(-50%);
 }
 
 .kind,
-.pos {
-  color: var(--text-muted);
+.pos,
+.reverse dt {
+  color: var(--on-card-muted);
 }
 
-.kind strong {
-  margin-right: 0.5rem;
-  padding: 0.25rem 0.625rem;
-  border-radius: 1rem;
-  background: var(--sun-soft);
-  color: var(--on-sun);
+.reverse .kind {
+  color: #157a3f;
+  font-weight: 700;
 }
 
-.question h1 {
-  font-size: clamp(1.5rem, 6.5vw, 2.25rem);
-  line-height: 1.25;
+.reverse > div {
+  display: grid;
+  gap: 0.375rem;
+  padding-bottom: 1rem;
 }
 
-.question h1[lang="en"] {
-  font-size: clamp(2rem, 9vw, 3.5rem);
-  line-height: 1.15;
+.reverse .headword[lang="en"] {
+  font-size: clamp(1.5rem, calc(88cqi / var(--units)), 3rem);
 }
 
-.answer,
-.wrong-answer {
+.reverse dl {
+  display: grid;
+  justify-self: center;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--card-hair);
+  text-align: left;
+}
+
+.reverse dl:empty {
+  display: none;
+}
+
+.reverse dl div {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+}
+
+/* 카드 위로 삐져나온 견출지 */
+.flag {
+  position: absolute;
+  top: 0;
+  right: 1.25rem;
+  padding: 0.3125rem 0.75rem 0.375rem;
+  border-radius: 0 0 0.375rem 0.375rem;
+  background: var(--flag);
+  color: var(--on-flag);
+  font-size: 0.875rem;
+}
+
+/* 이어서 맞힌 수. 다음 카드로 넘어가도 남게 카드가 아니라 묶음에 붙인다. */
+.run {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 1.25rem;
+  padding: 0.3125rem 0.75rem 0.375rem;
+  border-radius: 0 0 0.375rem 0.375rem;
+  background: var(--right-slab);
+  color: var(--on-mark);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transform-origin: top;
+  animation: run-down 320ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes run-down {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+
+/* 뒷면에서는 아래에 붙는다. 이 카드가 들어갈 묶음 쪽이다. */
+.reverse .flag {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: 50%;
+  border-radius: 0.375rem 0.375rem 0 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* 채점 동그라미 */
+.graded {
+  position: absolute;
+  inset: 0;
+  width: min(86%, 22rem);
+  height: auto;
+  margin: auto;
+  color: #1e9e55;
+  transform: translateY(0.75rem);
+}
+
+.graded path {
+  stroke-width: 5;
+  stroke-dasharray: 1;
+  animation: draw 300ms ease-out;
+}
+
+.graded[data-still="true"] path {
+  animation: none;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* 넘긴 카드. 맞히면 묶음에서 빠져나가고, 틀리면 묶음 속으로 들어간다. */
+.round .leaving {
+  z-index: 3;
+  animation: card-off 380ms cubic-bezier(0.5, 0, 0.8, 0.5) forwards;
+}
+
+/* 흰 카드끼리 겹쳐도 경계가 보이게 한다. */
+.round .leaving .face {
+  box-shadow: 0 0 0 1px var(--card-hair), 0 0.5rem 1.5rem rgb(20 28 51 / 0.28);
+}
+
+.round .leaving[data-flipped="true"] {
+  animation: card-back 500ms cubic-bezier(0.4, 0.1, 0.3, 1) forwards;
+}
+
+@keyframes card-off {
+  to {
+    transform: translate(125%, -8%) rotate(14deg);
+  }
+}
+
+@keyframes card-back {
+  0% {
+    z-index: 3;
+    transform: rotateY(180deg);
+  }
+
+  45% {
+    z-index: 3;
+    transform: translateY(-42%) rotateY(180deg) rotateZ(3deg) scale(0.95);
+  }
+
+  46% {
+    z-index: 0;
+  }
+
+  100% {
+    z-index: 0;
+    transform: translateY(0.75rem) rotateY(180deg) scale(0.93);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round .leaving {
+    display: none;
+  }
+}
+
+.answer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: 0.625rem;
 }
 
 .options {
   display: grid;
   gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .options button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.75rem;
+  gap: 0.875rem;
   width: 100%;
   min-height: 3.5rem;
   padding: 0.375rem 1rem;
+  border-color: transparent;
   font-size: 1.0625rem;
-  font-weight: 400;
+  font-weight: 500;
   text-align: left;
   white-space: normal;
+}
+
+.options [lang="en"] {
+  font-size: 1.1875rem;
+  font-weight: 600;
 }
 
 .options button[aria-disabled="true"] {
   cursor: default;
 }
 
-/* 고르면 사인펜으로 칠하듯 채워진다. */
+/* 답안지의 동그라미. 고르면 사인펜으로 칠하듯 채워진다. */
 .number {
   display: grid;
   width: 1.75rem;
   height: 1.75rem;
   place-content: center;
-  border: 2px solid var(--line);
+  border: 1.5px solid var(--on-stage-muted);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--accent) 70%, transparent 71%) center / 0 0 no-repeat;
+  background: radial-gradient(circle, var(--on-mark) 70%, transparent 71%) center / 0 0 no-repeat;
   font-size: 0.875rem;
   font-weight: 700;
   transition: background-size 120ms ease-out;
 }
 
 [data-picked="true"] > .number {
-  border-color: var(--accent);
   background-size: 150% 150%;
-  color: var(--on-accent);
+  color: #17191e;
 }
 
-/* 테두리가 두꺼워져도 글자가 밀리지 않게 안쪽에 겹쳐 그린다. */
-[data-mark="O"] {
-  border-color: var(--right);
-  background: var(--right-soft);
-  box-shadow: inset 0 0 0 1px var(--right);
+/* 채점한 뒤에는 정답과 내가 고른 답만 남기고 가라앉힌다. */
+.options button[data-mark="O"] {
+  border-color: transparent;
+  background: var(--right-slab);
+  color: var(--on-mark);
 }
 
-[data-mark="X"] {
-  border-color: var(--wrong);
-  background: var(--wrong-soft);
-  box-shadow: inset 0 0 0 1px var(--wrong);
+.options button[data-mark="X"] {
+  border-color: transparent;
+  background: var(--wrong-slab);
+  color: var(--on-mark);
 }
 
-.options [data-mark="O"] b,
-.verdict.right,
-.wrong-answer .right dt {
-  color: var(--right);
+.options button[data-mark] > .number {
+  border-color: currentcolor;
 }
 
-.options [data-mark="X"] b,
-.wrong-answer .wrong dt {
-  color: var(--wrong);
+.options button[aria-disabled="true"]:not([data-mark]) {
+  border-color: transparent;
+  background: none;
+  color: var(--on-stage-muted);
+}
+
+.answer > button,
+.verdict {
+  min-height: 3.5rem;
+}
+
+.round .give-up {
+  border-color: transparent;
+  background: none;
+  color: var(--on-stage-muted);
+  font-weight: 500;
 }
 
 .verdict {
-  padding: 0.75rem 1rem;
-  border-radius: var(--round);
-  background: var(--right-soft);
+  display: grid;
+  place-content: center;
+  color: var(--stage-right);
+  font-size: 1.0625rem;
   font-weight: 700;
   text-align: center;
 }
 
 .verdict small {
-  display: block;
-  color: var(--text-muted);
+  color: var(--on-stage-muted);
   font-weight: 400;
 }
 
 .typed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   min-height: 3.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--round);
+  border-radius: var(--corner);
+  background: var(--slab);
   font-size: 1.25rem;
 }
 
 .typed::after {
   content: attr(data-mark) / "";
-  float: right;
   font-weight: 700;
 }
 
-.typed[data-mark="O"]::after {
-  color: var(--right);
+.typed[data-mark="O"] {
+  background: var(--right-slab);
+  color: var(--on-mark);
 }
 
-.typed[data-mark="X"]::after {
-  color: var(--wrong);
+.typed[data-mark="X"] {
+  background: var(--wrong-slab);
+  color: var(--on-mark);
 }
 
 .type-form {
@@ -365,49 +502,135 @@
 
 .type-form input {
   min-height: 3.5rem;
-  font-size: 1.25rem;
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--on-card);
+  font-size: 1.375rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 .type-form p {
   min-height: 1.5rem;
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.wrong-answer dl {
-  display: grid;
-  gap: 0.375rem;
-}
-
-.wrong-answer dl div {
-  display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr);
-}
-
-.wrong-answer dt {
-  font-weight: 700;
-}
-
-.wrong-answer button {
-  min-height: 3.5rem;
+  color: var(--stage-wrong);
+  text-align: center;
 }
 
 /* 결과 */
-.score {
-  padding: 1.25rem;
-  border-radius: var(--round-card);
-  background: var(--sky);
-  font-size: 1.25rem;
+.result > .desk {
+  gap: 1rem;
+  text-align: center;
 }
 
-.score strong {
-  color: var(--on-sky);
-  font-size: 2rem;
-  line-height: 1.2;
+.result h1 {
+  font-size: 1.5rem;
 }
 
-.result h2 {
-  font-size: 1.125rem;
+.piles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+  padding: 0.5rem 0.5rem 0;
+}
+
+.pile {
+  display: grid;
+  gap: 0.625rem;
+}
+
+/* 옆에서 본 카드 더미. 한 장이 한 줄이고, 많으면 줄이 얇아진다. */
+.pile i {
+  --most: 8.5rem;
+  --height: min(calc(var(--cards) * 0.625rem), calc(var(--share) * var(--most)));
+  height: var(--height);
+  border-radius: 0.1875rem;
+  background: repeating-linear-gradient(
+    to top,
+    var(--paper) 0 calc(100% / var(--cards) - 2px),
+    transparent 0 calc(100% / var(--cards))
+  );
+  animation: stack 620ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pile[data-kind="clean"] {
+  --paper: var(--right-bar);
+}
+
+.pile[data-kind="missed"] {
+  --paper: var(--wrong-bar);
+}
+
+.pile[data-empty="true"] i {
+  height: 2px;
+  background: var(--slab-line);
+}
+
+@keyframes stack {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.pile p {
+  display: grid;
+}
+
+.pile b {
+  color: var(--on-stage);
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.result .actions {
+  margin-top: 0.5rem;
+}
+
+/* 푼 순서. 맞힌 칸은 위로, 틀린 칸은 아래로 놓아 색 없이도 구분된다. */
+.flow {
+  display: flex;
+  gap: 2px;
+  height: 3.5rem;
+  background: linear-gradient(var(--line) 0 0) 0 50% / 100% 1px no-repeat;
+}
+
+.flow li {
+  flex: 1;
+  max-width: 1.25rem;
+  height: calc(50% - 2px);
+  border-radius: 0.1875rem;
+  background: var(--right);
+}
+
+.flow [data-correct="false"] {
+  align-self: end;
+  background: var(--wrong);
+}
+
+.facts {
+  display: grid;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  font-weight: 600;
 }
 
 /* 휴대폰에서는 시험 중에 아래쪽 탭을 숨긴다 (명세서 10.1). */
@@ -419,11 +642,64 @@
 
 @media (min-width: 1024px) {
   .quiz {
-    padding: 2rem;
+    padding: 2.5rem 2rem;
   }
 
-  /* 넓은 화면에서는 문제와 답이 멀어지지 않게 가운데에 모은다. */
-  .round .question {
-    flex: 0 1 18rem;
+  .round {
+    gap: 1.5rem;
+    padding-block: 1.5rem;
+  }
+
+  .round .deck {
+    max-height: 26rem;
+  }
+
+  /* 가운데로 맞추면 답 칸의 높이가 바뀔 때마다 카드가 움직인다. */
+  .round > header {
+    margin-top: max(0rem, calc(50dvh - 21rem));
+  }
+
+  .round > .answer {
+    margin-bottom: auto;
+  }
+
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 휴대폰 키보드가 올라와 낮아진 화면 */
+@media (max-height: 34rem) {
+  .round {
+    gap: 0.5rem;
+    padding-block: 0.375rem 0.5rem;
+  }
+
+  .round .deck {
+    min-height: 8.5rem;
+  }
+
+  .round .face {
+    padding-block: 2.25rem 0.75rem;
+  }
+
+  .front h1:not([lang="en"]) {
+    font-size: clamp(1.375rem, calc(84cqi / var(--units)), 2rem);
+  }
+
+  .reverse > div {
+    padding-bottom: 1.5rem;
+  }
+
+  .reverse dl {
+    margin-top: 0.25rem;
+    padding-top: 0.5rem;
+  }
+}
+
+/* 옆으로 눕힌 휴대폰 */
+@media (max-height: 34rem) and (min-width: 40rem) {
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -1,6 +1,7 @@
 // 이 기기에만 두는 시험 설정. 저장소를 막아 둔 브라우저에서도 시험은 볼 수 있어야 한다.
 const SETUP = "ttonawa.quiz.setup";
 const VIBRATION = "ttonawa.quiz.vibration";
+const SOUND = "ttonawa.quiz.sound";
 
 function read(key: string): string | null {
   try {
@@ -26,6 +27,10 @@ export const canVibrate = () =>
   "vibrate" in navigator && window.matchMedia("(pointer: coarse)").matches;
 export const vibrationOn = () => read(VIBRATION) !== "off";
 export const setVibration = (on: boolean) => write(VIBRATION, on ? "on" : "off");
+
+/** 회사나 도서관에서 갑자기 울리지 않게 켠 기기에서만 소리를 낸다. */
+export const soundOn = () => read(SOUND) === "on";
+export const setSound = (on: boolean) => write(SOUND, on ? "on" : "off");
 
 /** 오답일 때 짧게 진동한다 (명세서 10.1). */
 export function vibrateWrong() {

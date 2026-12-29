@@ -19,6 +19,7 @@ export function AppNav() {
   const pathname = usePathname();
   return (
     <nav className="app-nav" aria-label="메뉴">
+      <b className="wide-only">또나와</b>
       {PLACES.map(({ href, label, icon, wideOnly }) => {
         const inside = href === "/" ? pathname === "/" : pathname?.startsWith(href);
         return (

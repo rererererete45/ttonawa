@@ -50,3 +50,7 @@ export function mostMissed(
     .sort((a, b) => b.study.wrongs - a.study.wrongs || a.study.attempts - b.study.attempts)
     .slice(0, count);
 }
+
+/** 하루에 푼 수를 칠할 진하기. 0이면 쉰 날이고 4가 가장 진하다. */
+const DEPTHS = [1, 10, 20, 40];
+export const depthOf = (count: number): number => DEPTHS.filter((least) => count >= least).length;

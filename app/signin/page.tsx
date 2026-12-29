@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import type { CSSProperties } from "react";
 import { getOwner } from "@/lib/auth/owner";
 import { safeCallbackUrl } from "@/lib/auth/rules";
 import { getAuthEnv, getAuthSetupMessage } from "@/lib/env";
@@ -20,7 +21,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   if (setupMessage) {
     return (
       <main className="cover">
-        <h1>또나와</h1>
+        <Cover />
         <p role="alert">{setupMessage}</p>
       </main>
     );
@@ -34,9 +35,25 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
 
   return (
     <main className="cover">
-      <h1>또나와</h1>
+      <Cover />
       {typeof error === "string" && <p role="alert">{errorMessage(error)}</p>}
       <SignInButton callbackUrl={target} />
     </main>
+  );
+}
+
+/** 카드 묶음으로 만든 표지 */
+function Cover() {
+  return (
+    <div className="deck">
+      <i className="edge" style={{ "--depth": 1 } as CSSProperties} />
+      <i className="edge" style={{ "--depth": 2 } as CSSProperties} />
+      <div className="card">
+        <div className="face">
+          <h1>또나와</h1>
+          <p>틀린 단어는 또 나온다</p>
+        </div>
+      </div>
+    </div>
   );
 }

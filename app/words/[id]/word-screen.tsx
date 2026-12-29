@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { headwordStyle } from "@/app/headword";
 import { useRecords } from "@/app/records";
 import { useStudy, useToday } from "@/app/study";
 import { daysBetween, dayLabel } from "@/lib/time";
@@ -8,8 +9,9 @@ import { hasValues, updateWord } from "@/lib/words/client";
 import { readWordChanges } from "@/lib/words/input";
 import type { Word, WordChanges } from "@/lib/words/rules";
 import { BOOK_NAMES, topicOf } from "@/lib/words/view";
+import { ForgettingCurve } from "./forgetting-curve";
 import { LoadStatus } from "../load-status";
-import { PaneHeading } from "../pane-heading";
+import { BackToList, PaneHeading, PaneTitle } from "../pane-heading";
 import { WordForm, type FormValues } from "../word-form";
 import { useWords } from "../words-context";
 
@@ -67,15 +69,20 @@ function WordDetail({
   const topic = topicOf(word, topics);
   return (
     <div className="detail">
-      <PaneHeading lang="en">{word.word}</PaneHeading>
-      <p className="meaning">{word.meaning}</p>
+      <BackToList />
+      <div className="flash">
+        <PaneTitle className="headword" lang="en" style={headwordStyle(word.word)}>
+          {word.word}
+        </PaneTitle>
+        <p className="gloss">{word.meaning}</p>
+        <p className="pos">{word.pos}</p>
+      </div>
       {notice?.id === word.word_id && (
         <p className="notice" role="status">
           {notice.text}
         </p>
       )}
       <dl>
-        <Info name="품사">{word.pos}</Info>
         <Info name="책">{BOOK_NAMES[word.book]}</Info>
         {word.book !== "D" && <Info name="Day">{String(word.day)}</Info>}
         <Info name="주제">{topic}</Info>
@@ -129,6 +136,7 @@ function MyRecord({ id, archived }: { id: string; archived: boolean }) {
   return (
     <section className="my-record" aria-labelledby="my-record">
       <h3 id="my-record">내 기록</h3>
+      <ForgettingCurve schedule={schedule} today={today} />
       <dl>
         <Info name="시험">{attempts > 0 ? `${attempts}번 중 ${wrongs}번 틀렸어요` : "아직 시험에 나오지 않았어요"}</Info>
         <Info name="마지막으로 푼 날">{dayLabel(schedule.day)}</Info>

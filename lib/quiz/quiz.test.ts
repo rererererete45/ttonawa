@@ -209,6 +209,16 @@ describe("진행", () => {
     });
   });
 
+  test("고르기에서도 모르겠으면 고른 답 없이 오답으로 남고, 그 단어가 다시 나온다", () => {
+    let session = startSession(words, words, 10, 3);
+    while (session.question!.type === "type") session = goOn(reply(session, true));
+    const { word_id } = session.question!.word;
+    session = giveUp(session, 800);
+    expect(session.phase).toBe("wrong");
+    expect(session.answers.at(-1)).toMatchObject({ word_id, attempt: 1, correct: false, user_answer: "", grade: 1 });
+    expect(session.queue.map(({ word }) => word.word_id)).toContain(word_id);
+  });
+
   test("틀린 것만 다시는 같은 시험의 다음 시도로 센다", () => {
     let session = startSession(words, words, 6, 5);
     const missed: string[] = [];

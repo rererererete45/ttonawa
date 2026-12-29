@@ -183,9 +183,9 @@ export function submitTyped(session: Session, typed: string, responseMs: number)
   return record(session, verdict === "right", text, responseMs);
 }
 
-/** 쓰기에서 모르겠다고 넘어간다. 오답으로 센다. */
+/** 모르겠다고 넘어간다. 오답으로 센다. 찍어서 맞힌 답이 외운 것으로 남지 않게 고르기에서도 쓴다. */
 export function giveUp(session: Session, responseMs: number): Session {
-  if (session.phase !== "ask" || session.question?.type !== "type") return session;
+  if (session.phase !== "ask") return session;
   return record(session, false, "", responseMs);
 }
 
