@@ -39,7 +39,7 @@ export function TodayScreen() {
               <dt>밀린 복습</dt>
               <dd>{plan.overdue}개</dd>
             </div>
-            <div>
+            <div className={streak > 0 ? "streak" : undefined}>
               <dt>연속 학습일</dt>
               <dd>{streak}일</dd>
             </div>

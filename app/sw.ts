@@ -28,10 +28,10 @@ const NOTHING_SAVED = `<!doctype html><html lang="ko"><head><meta charset="utf-8
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>또나와</title><style>
 :root{color-scheme:light dark}
 body{display:grid;min-height:100dvh;margin:0;place-content:center;justify-items:center;gap:.75rem;padding:1rem;box-sizing:border-box;
-background:#f5f7fa;color:#1a2233;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5;text-align:center;word-break:keep-all}
-h1,p{margin:0}h1{font-size:1.5rem}p{color:#5a6478}
-a{display:grid;place-items:center;min-width:12rem;min-height:3.5rem;margin-top:.75rem;border-radius:.5rem;background:#3b4cca;color:#fff;font-weight:600;text-decoration:none}
-@media (prefers-color-scheme:dark){body{background:#12161f;color:#e8ecf4}p{color:#a3adc0}a{background:#93a0ff;color:#12161f}}
+background:#f3f7ff;color:#0f172a;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5;text-align:center;word-break:keep-all}
+h1,p{margin:0}h1{font-size:1.5rem}p{color:#475569}
+a{display:grid;place-items:center;min-width:12rem;min-height:3.5rem;margin-top:.75rem;border-radius:1rem;background:#2563eb;color:#fff;font-weight:600;text-decoration:none}
+@media (prefers-color-scheme:dark){body{background:#0c1424;color:#e9effa}p{color:#a9b8d0}a{background:#84b2ff;color:#0c1424}}
 </style></head><body><h1>인터넷에 연결되지 않았어요</h1>
 <p>이 기기에 저장한 화면이 없어요. 인터넷에 연결하고 로그인해 주세요.</p><a href="">다시 열기</a></body></html>`;
 
