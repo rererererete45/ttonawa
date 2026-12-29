@@ -44,7 +44,7 @@ export function WordForm({
   const dirty =
     phase !== "saved" &&
     (Object.keys(initial) as (keyof FormValues)[]).some((name) => values[name] !== initial[name]);
-  const { dialog, leave } = useLeaveGuard(dirty);
+  const { dialog, leave } = useLeaveGuard(dirty, undefined, undefined, onCancel);
   // 화면이 다시 그려지기 전에 두 번 눌러도 한 번만 보낸다.
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
