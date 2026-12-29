@@ -5,7 +5,7 @@ import { toXlsx } from "@/lib/words/fake-xlsx";
 import { SourceError } from "@/lib/words/source";
 import { KINDS, partOf, promptOf, type SetCode } from "./rules";
 import { SLOTS } from "./slots";
-import { BOOKS, mendSpacing, mendWords, readQuestions, repairTerm } from "./source";
+import { BOOKS, mendSpacing, mendWords, pickFiles, readQuestions, repairTerm } from "./source";
 
 type Row = (string | number | null)[];
 const OPTIONS = ["(A)", "(B)", "(C)", "(D)"];
@@ -87,6 +87,22 @@ test("모양이 다르면 문제를 모두 알리고, 문장은 적지 않는다
   expect(issuesOf(({ P }) => void (P.Part5_문제_450[1][1] = 99))[0]).toBe("Part5_문제_450 2행: Day를 정하지 않은 번호입니다.");
   expect(issuesOf(({ V }) => void (V.기출_변형문제_90[0][2] = "질문"))).toEqual(["기출_변형문제_90: 첫 행에 문제 열이 없습니다."]);
   expect(issuesOf(({ T }) => void delete T.해설지_주요어휘_전체)).toEqual(["해설지_주요어휘_전체 시트가 없습니다."]);
+});
+
+test("파일 이름이 조금 달라도 안에 든 시트로 찾고, 여럿이면 정해 둔 이름의 것을 쓴다", () => {
+  const all = sheets();
+  const [P, T, V] = [all.P, all.T, all.V].map((each) => toXlsx(each));
+  const files = [
+    { name: "문제 750+ (1).xlsx", content: P }, { name: "다른 표.xlsx", content: toXlsx({ 표: [["가"]] }) },
+    { name: "TEST.xlsx", content: T }, { name: "비밀과외.xlsx", content: V },
+  ];
+  expect(pickFiles(files)).toEqual({ P, T, V });
+  const copy = toXlsx({ ...all.V, 표: [["사본"]] });
+  // 맥에서 옮긴 한글 파일 이름은 자모가 풀려 있을 수 있다.
+  expect(pickFiles([...files, { name: BOOKS[2].file.normalize("NFD"), content: copy }]).V).toBe(copy);
+  expect(() => pickFiles([...files.slice(2), { name: "사본.xlsx", content: copy }])).toThrow(
+    /Part5_문제_450 시트가 든 엑셀 파일이 없습니다[^]*기출_변형문제_90 시트가 든 엑셀 파일이 2개입니다/,
+  );
 });
 
 test.each([

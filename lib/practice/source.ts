@@ -32,6 +32,38 @@ export const BOOKS: readonly Book[] = [
   { set: "V", file: VOCA_FILE, sheet: "기출_변형문제_90", unit: "Day", no: "문항", terms: null, note: null, count: 90 },
 ];
 
+const hasSheet = (file: Buffer, sheet: string): boolean => {
+  try {
+    readSheet(file, sheet);
+    return true;
+  } catch (error) {
+    if (error instanceof XlsxError) return false;
+    throw error;
+  }
+};
+
+/**
+ * 교재마다 파일을 고른다. 내려받으면서 파일 이름의 `+`나 띄어쓰기가 바뀔 수 있어 안에 든 시트로 찾고,
+ * 같은 시트가 든 파일이 여럿이면 정해 둔 이름의 것을 쓴다.
+ */
+export function pickFiles(
+  files: readonly { name: string; content: Buffer }[], books = BOOKS,
+): Record<SetCode, Buffer> {
+  const issues: string[] = [];
+  const picked = books.map(({ set, file, sheet }) => {
+    const found = files.filter(({ content }) => hasSheet(content, sheet));
+    const one = found.length === 1 ? found[0] : found.find(({ name }) => name.normalize("NFC") === file);
+    if (!one) {
+      issues.push(found.length === 0
+        ? `${sheet} 시트가 든 엑셀 파일이 없습니다. (${file})`
+        : `${sheet} 시트가 든 엑셀 파일이 ${found.length}개입니다. ${file} 하나만 남겨 주세요.`);
+    }
+    return [set, one?.content] as const;
+  });
+  if (issues.length > 0) throw new SourceError(issues);
+  return Object.fromEntries(picked) as Record<SetCode, Buffer>;
+}
+
 const tidy = (text: string | undefined) => (text ?? "").normalize("NFC").replace(/[ \t]+/g, " ").trim();
 
 /** 첫 행의 이름으로 칸을 찾아 준다. 빈 행은 건너뛴다. */
