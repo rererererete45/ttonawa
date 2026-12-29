@@ -164,6 +164,13 @@ describe("열린 파일의 내용", () => {
     expect(listed.filter((path) => path.endsWith(".map"))).toEqual([]);
   });
 
+  test("서비스 워커와 화면에 적힌 앱의 버전이 같다", async () => {
+    const [version] = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/.exec((await get("/serwist/sw.js")).body.toString())!;
+    const scripts = built().filter((path) => path.endsWith(".js"));
+    const found = await Promise.all(scripts.map(async (path) => (await get(path)).body.includes(version)));
+    expect(found).toContain(true);
+  });
+
   async function leaksIn(secrets: Parameters<typeof createLeakFinder>[0]) {
     const find = createLeakFinder(secrets);
     const leaks: string[] = [];

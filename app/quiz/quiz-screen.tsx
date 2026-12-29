@@ -7,6 +7,7 @@ import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import { clock } from "@/lib/clock";
 import { deviceOf, toLogEntry, type Run } from "@/lib/logs/entry";
+import { holdLock, QUIZ_LOCK, QUIZ_SCREEN_LOCK } from "@/lib/offline/pages";
 import { retryMissed, startSession, type Answer, type Session } from "@/lib/quiz/session";
 import { reasonText } from "@/lib/study/priority";
 import type { Plan } from "@/lib/study/today";
@@ -37,6 +38,9 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   const [reasons, setReasons] = useState<ReadonlyMap<string, string> | null>(null);
 
   const solving = session !== null && session.phase !== "done";
+  // 푸는 동안에는 다른 창에서도 새 버전으로 바꾸지 않게 한다.
+  useEffect(() => holdLock(QUIZ_SCREEN_LOCK), []);
+  useEffect(() => (solving ? holdLock(QUIZ_LOCK) : undefined), [solving]);
   useEffect(() => {
     if (!solving || !recorder) return;
     const end = study?.begin();
