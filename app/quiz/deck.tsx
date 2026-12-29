@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { headwordStyle } from "@/app/headword";
 import { runNow } from "@/lib/quiz/review";
 import type { Answer, Question, QuestionType, Session } from "@/lib/quiz/session";
@@ -118,8 +118,18 @@ function Front({
 
 /** 채점할 때 색연필로 치는 동그라미. 끝이 처음과 어긋나게 겹쳐 손으로 그린 것처럼 보인다. */
 function Circle({ still }: { still: boolean }) {
+  const circle = useRef<SVGSVGElement>(null);
+  // 단어의 길이가 제각각이라 글의 크기를 재서 두른다. 선이 글자를 지나지 않아야 한다.
+  useLayoutEffect(() => {
+    const { style, parentElement: face } = circle.current!;
+    const text = document.createRange();
+    text.selectNodeContents(face!.querySelector("h1")!);
+    const { width, height } = text.getBoundingClientRect();
+    style.width = `calc(${width * 1.28}px + 3rem)`;
+    style.height = `calc(${height * 1.25}px + 6rem)`;
+  }, []);
   return (
-    <svg className="graded" data-still={still} viewBox="0 0 200 120" aria-hidden="true">
+    <svg ref={circle} className="graded" data-still={still} viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true">
       <path
         pathLength={1}
         d="M118 9C70 2 14 22 11 62c-3 36 46 52 94 50 50-2 86-24 84-58C187 22 138 6 84 13"

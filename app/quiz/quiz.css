@@ -295,12 +295,13 @@
 /* 채점 동그라미 */
 .graded {
   position: absolute;
-  inset: 0;
-  width: min(86%, 22rem);
-  height: auto;
-  margin: auto;
+  /* 크기는 deck.tsx에서 정한다. 카드 안쪽 여백이 위쪽에 더 많아 가운데보다 조금 아래에 둔다. */
+  max-width: 106%;
+  max-height: 94%;
+  top: calc(50% + 0.75rem);
+  left: 50%;
   color: #1e9e55;
-  transform: translateY(0.75rem);
+  transform: translate(-50%, -50%);
 }
 
 .graded path {

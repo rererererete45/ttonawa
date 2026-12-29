@@ -462,7 +462,7 @@ summary {
 .headword[lang="en"],
 .front h1[lang="en"] {
   font-family: var(--word-font);
-  font-size: clamp(1.625rem, calc(88cqi / var(--units)), 4.25rem);
+  font-size: clamp(1.625rem, calc(84cqi / var(--units)), 4.25rem);
   font-weight: 760;
   letter-spacing: -0.025em;
   line-height: 1.05;
