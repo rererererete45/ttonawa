@@ -2,7 +2,9 @@
 
 import { Fragment, memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Playing } from "@/lib/listening/player";
-import { plainOf, type Line } from "@/lib/listening/rules";
+import { plainOf, type Line, type Role } from "@/lib/listening/rules";
+
+const ROLE_NAMES: Partial<Record<Role, string>> = { M: "남", W: "여", Q: "질문" };
 
 /** 본문. 말하는 낱말에 불이 들어오고, 줄마다 따로 들을 수 있다. 영어를 가리면 글자 대신 막대가 보인다. */
 export function Script({
@@ -69,6 +71,7 @@ const ScriptLine = memo(function ScriptLine({
         </svg>
       </button>
       <div>
+        {line.role && <b className="role" data-role={line.role}>{ROLE_NAMES[line.role] ?? line.role}</b>}
         {english ? (
           <p className="en" lang="en">
             {words}

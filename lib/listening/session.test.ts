@@ -57,6 +57,13 @@ test("보기에는 정답이 모두 있고, 겹치지 않으며, 같은 편의 �
   }
 });
 
+test("짧은 편이라 보기가 모자라면 같은 책의 다른 편에서 채운다", () => {
+  const short = sampleArticle("A [[zorp]] sleeps.").lines;
+  expect(chipsOf(short[0], short, createRandom(1))).toEqual(["zorp"]);
+  const chips = chipsOf(short[0], short, createRandom(1), lines);
+  expect([chips.length, new Set(chips).size, chips.includes("zorp"), chips.includes("flarn")]).toEqual([4, 4, true, true]);
+});
+
 test("줄의 첫 낱말이 빈칸이면 보기를 소문자로 시작한다. 가운데의 이름은 그대로 둔다", () => {
   const { lines: each } = sampleArticle("[[Zorping a blim]] is fun.", "They met [[Mr. Grebble]].", '"[[Flarn]] it," he said.', "[[ZBC]] called.");
   const chips = chipsOf(each[0], each, createRandom(1));

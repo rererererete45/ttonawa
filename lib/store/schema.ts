@@ -25,7 +25,10 @@ export const TAB_COLUMNS = {
   ],
   listening: [
     "line_id", "section", "title", "title_ko", "audio", "en", "ko", "start", "end", "times", "terms",
-    "archived", "updated_at",
+    "archived", "updated_at", "role", "unit",
+  ],
+  listening_questions: [
+    "line_id", "a", "b", "c", "d", "answer", "evidence", "graphic", "note", "archived", "updated_at",
   ],
 } as const;
 

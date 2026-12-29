@@ -1,41 +1,67 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Fold } from "@/app/fold";
+import { keep, readKept } from "@/app/kept";
 import { usePractice } from "@/app/practice";
 import { RecordStatus } from "@/app/records";
-import { SignInLink } from "@/app/words/load-status";
 import { ShallowLink } from "@/app/words/shallow-link";
-import { blanksOf, type Article, type Line } from "@/lib/listening/rules";
+import { clock } from "@/lib/clock";
+import { heardIdsOf, isDue, itemsOf, subjectOf, type HeardItem } from "@/lib/listening/heard";
+import { blanksOf, secondsOf, toeicPartOf, type Article } from "@/lib/listening/rules";
+import type { PracticeHistory } from "@/lib/practice/history";
+import { createRandom, shuffle } from "@/lib/quiz/random";
+import { kstDay } from "@/lib/time";
 import { ArticleScreen } from "./article-screen";
-import { useListening, type Listening, type Problem } from "./use-listening";
+import { HeardScreen } from "./heard-round";
+import { ListenProblem } from "./listen-problem";
+import { useListening, type Listening } from "./use-listening";
 
 export const clockOf = (seconds: number): string =>
-  `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+  `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+
+type Course = "toeic" | "news";
+const COURSE_NAMES = { toeic: "토익", news: "CNN News" } as const;
+const courseOf = ({ unit }: Article): Course => (unit ? "toeic" : "news");
+const COURSE = "ttonawa.listen.course";
+
+/** 한 번에 다시 푸는 문제 수 */
+const AGAIN = 20;
 
 /** 상세는 서버가 준 화면이 아니라 주소를 보고 그린다. 그래야 인터넷이 없어도 열린다. */
 export function ListenPanes({ account }: { account: string }) {
   const id = /^\/listen\/([^/]+)$/.exec(usePathname())?.[1] ?? null;
   const listening = useListening(account);
-  const article = id === null ? null : listening.articles?.find((each) => each.id === id);
+  const { articles } = listening;
+  const article = id === null ? null : articles?.find((each) => each.id === id);
+  const [again, setAgain] = useState<readonly HeardItem[] | null>(null);
   const title = article?.title ?? "듣기";
   useEffect(() => {
     document.title = `${title} | 또나와`;
   }, [title]);
 
-  if (article) return <ArticleScreen key={article.id} article={article} audioOf={listening.audioOf} />;
+  if (articles && article) {
+    const same = articles.filter((each) => courseOf(each) === courseOf(article));
+    return (
+      <ArticleScreen
+        key={article.id} article={article} next={same[same.indexOf(article) + 1] ?? null}
+        book={same.filter(({ book }) => book === article.book)} audioOf={listening.audioOf}
+      />
+    );
+  }
+  if (again) return <HeardScreen items={again} audioOf={listening.audioOf} onClose={() => setAgain(null)} />;
   return (
     <main className="page listen">
       <h1>듣기</h1>
-      {id !== null && listening.articles && <p className="status">없는 편이에요. 목록에서 골라 주세요.</p>}
-      <ListenProblem problem={listening.problem} hasOld={listening.articles !== null} />
-      {!listening.articles && !listening.problem && (
+      {id !== null && articles && <p className="status">없는 편이에요. 목록에서 골라 주세요.</p>}
+      <ListenProblem problem={listening.problem} hasOld={articles !== null} />
+      {!articles && !listening.problem && (
         <p className="status" role="status">
           듣기를 읽는 중이에요…
         </p>
       )}
-      {listening.articles?.length === 0 && (
+      {articles?.length === 0 && (
         <div className="empty-note">
           <h2>듣기가 아직 없어요</h2>
           <p>
@@ -47,71 +73,194 @@ export function ListenPanes({ account }: { account: string }) {
       )}
       {listening.skipped > 0 && <p className="hint">시트에서 읽지 못한 줄이 {listening.skipped}개 있어요.</p>}
       <RecordStatus onlyLeft />
-      {listening.articles && <Books articles={listening.articles} saved={listening.saved} />}
+      {articles && <Courses articles={articles} saved={listening.saved} onAgain={setAgain} />}
     </main>
   );
 }
 
-export function ListenProblem({ problem, hasOld }: { problem: Problem | null; hasOld: boolean }) {
-  if (!problem || (problem.kind === "offline" && hasOld)) return null;
+function Courses({
+  articles, saved, onAgain,
+}: {
+  articles: readonly Article[];
+  saved: Listening["saved"];
+  onAgain: (items: readonly HeardItem[]) => void;
+}) {
+  const byCourse = useMemo(() => Map.groupBy(articles, courseOf), [articles]);
+  const [picked, setPicked] = useState(() => (readKept(COURSE) === "news" ? "news" : "toeic") as Course);
+  const course = byCourse.has(picked) ? picked : [...byCourse.keys()][0];
+  if (!course) return null;
   return (
-    <div className="problem" role="alert">
-      <p>
-        {problem.kind === "signed_out"
-          ? "로그인이 만료됐어요."
-          : problem.kind === "offline"
-            ? "이 기기에 저장된 것이 없어요. 인터넷에 연결되면 받아요."
-            : problem.message}
-      </p>
-      {problem.kind === "signed_out" && <SignInLink />}
-    </div>
+    <>
+      {byCourse.size > 1 && (
+        <div className="picks courses" role="group" aria-label="듣기의 종류">
+          {(["toeic", "news"] as const).map((each) => (
+            <button
+              key={each} type="button" aria-pressed={course === each}
+              onClick={() => {
+                setPicked(each);
+                keep(COURSE, each);
+              }}
+            >
+              {COURSE_NAMES[each]}
+            </button>
+          ))}
+        </div>
+      )}
+      {course === "toeic"
+        ? <Toeic articles={byCourse.get("toeic")!} saved={saved} onAgain={onAgain} />
+        : <News articles={byCourse.get("news")!} saved={saved} />}
+    </>
   );
 }
 
-function Books({ articles, saved }: { articles: readonly Article[]; saved: Listening["saved"] }) {
-  const { listened } = usePractice();
-  const books = useMemo(
-    () =>
-      [...Map.groupBy(articles, ({ book }) => book)].map(([book, each]) => {
-        const rows = each.map((article) => ({
-          article,
-          asked: article.lines.filter(({ en }) => blanksOf(en).length > 0),
-        }));
-        return { book, rows, asked: rows.flatMap(({ asked }) => asked) };
-      }),
+function Toeic({
+  articles, saved, onAgain,
+}: {
+  articles: readonly Article[];
+  saved: Listening["saved"];
+  onAgain: (items: readonly HeardItem[]) => void;
+}) {
+  const { heard } = usePractice();
+  const groups = useMemo(
+    () => [...Map.groupBy(articles, ({ unit }) => unit.split(" / ")[0])].map(([name, each]) =>
+      ({ name, units: [...Map.groupBy(each, ({ unit }) => unit)] })),
     [articles],
   );
-  const solvedOf = (lines: readonly Line[]) => lines.filter(({ line_id }) => listened.has(line_id)).length;
-  return books.map(({ book, rows, asked }, index) => (
-    <Fold
-      key={book} id={`listen.${book}`} title={`CNN News Light ${book}`} startsOpen={index === 0}
-      note={solvedOf(asked) === 0 ? `${rows.length}편` : `${asked.length}문장 중 ${solvedOf(asked)}문장 풀었어요`}
-    >
-      <ul className="lines ways articles">
-        {rows.map(({ article: { id, no, title, title_ko, lines }, asked: mine }) => {
-          const solved = solvedOf(mine);
-          const wrong = mine.filter(({ line_id }) => listened.get(line_id)?.retry).length;
-          return (
-            <li key={id}>
-              <ShallowLink href={`/listen/${id}`}>
-                <i aria-hidden="true">{no}</i>
-                <span>
-                  <b lang="en">{title}</b>
-                  <small>{title_ko}</small>
-                  <small>
-                    {clockOf(lines.at(-1)?.end ?? 0)}
-                    {solved === 0
-                      ? `, 빈칸 ${mine.length}문장`
-                      : `, 빈칸 ${mine.length}문장 중 ${solved}문장 풀었음`}
-                    {wrong > 0 && <em>, 틀림 {wrong}</em>}
-                    {saved.has(id) && ", 기기에 저장됨"}
-                  </small>
-                </span>
-              </ShallowLink>
-            </li>
-          );
-        })}
-      </ul>
-    </Fold>
-  ));
+  return (
+    <>
+      <Today articles={articles} heard={heard} onAgain={onAgain} />
+      {groups.map(({ name, units }, index) => (
+        <Fold key={name} id={`listen.${name}`} title={name} startsOpen={index === 0} note={`${units.length}강`} className="group">
+          {units.map(([unit, each]) => (
+            <Fold
+              key={unit} id={`listen.${unit}`} level={3} title={unit.split(" / ").at(-1)} startsOpen={false}
+              note={progressOf(each, heard)}
+            >
+              <Rows articles={each} saved={saved} />
+            </Fold>
+          ))}
+        </Fold>
+      ))}
+    </>
+  );
+}
+
+function progressOf(articles: readonly Article[], heard: PracticeHistory): string {
+  const ids = articles.flatMap(heardIdsOf);
+  const solved = ids.filter((id) => heard.has(id)).length;
+  return solved === 0 ? `${ids.length}문제` : `${ids.length}문제 중 ${solved}`;
+}
+
+/** 이어서 풀 편과 다시 풀 문제 */
+function Today({
+  articles, heard, onAgain,
+}: {
+  articles: readonly Article[];
+  heard: PracticeHistory;
+  onAgain: (items: readonly HeardItem[]) => void;
+}) {
+  const today = kstDay(clock.now());
+  const { next, due, sets } = useMemo(() => {
+    const quizzes = articles.map((article) => ({ article, ids: heardIdsOf(article) })).filter(({ ids }) => ids.length > 0);
+    // 마지막으로 푼 편의 다음부터 찾는다. 뒤에 없으면 앞에서 건너뛴 편을 낸다.
+    const lastTime = (ids: readonly string[]) => Math.max(0, ...ids.map((id) => heard.get(id)?.tries.at(-1)?.time ?? 0));
+    const times = quizzes.map(({ ids }) => lastTime(ids));
+    const latest = times.indexOf(Math.max(...times));
+    const fresh = quizzes.map(({ ids }) => ids.some((id) => !heard.has(id)));
+    const from = times[latest] > 0 ? latest : 0;
+    const at = fresh.findIndex((isFresh, index) => isFresh && index >= from);
+    const waiting = quizzes.filter(({ ids }) => ids.some((id) => isDue(heard, id, today)));
+    const isSet = (article: Article) => (toeicPartOf(article) ?? 0) >= 3;
+    return {
+      next: quizzes[at < 0 ? fresh.indexOf(true) : at]?.article ?? null,
+      due: waiting.filter(({ article }) => !isSet(article)),
+      sets: waiting.filter(({ article }) => isSet(article)).map(({ article }) => article),
+    };
+  }, [articles, heard, today]);
+  const dueCount = due.reduce((sum, { ids }) => sum + ids.filter((id) => isDue(heard, id, today)).length, 0);
+  const again = () => {
+    const random = createRandom(crypto.getRandomValues(new Uint32Array(1))[0]);
+    const items = due.flatMap(({ article }) => itemsOf(article, random)).filter(({ line_id }) => isDue(heard, line_id, today));
+    onAgain(shuffle(items, random).slice(0, AGAIN));
+  };
+  if (!next && dueCount === 0 && sets.length === 0) return null;
+  return (
+    <section className="listen-today" aria-label="오늘 할 듣기">
+      {next && (
+        <ShallowLink className="go" href={`/listen/${next.id}`}>
+          <small>이어서 풀기</small>
+          <b>{next.title}</b>
+          <small>{[next.unit.split(" / ").at(-1), subjectOf(next, heard)].filter(Boolean).join(", ")}</small>
+        </ShallowLink>
+      )}
+      {dueCount > 0 && (
+        <button type="button" onClick={again}>
+          틀린 문제 {Math.min(dueCount, AGAIN)}개 다시 풀기
+        </button>
+      )}
+      {sets.slice(0, 2).map((article) => (
+        <ShallowLink key={article.id} className="again" href={`/listen/${article.id}`}>
+          <small>다시 풀 세트</small>
+          <b>{article.title}</b>
+          <small>{[article.unit.split(" / ").at(-1), article.title_ko].filter(Boolean).join(", ")}</small>
+        </ShallowLink>
+      ))}
+    </section>
+  );
+}
+
+function News({ articles, saved }: { articles: readonly Article[]; saved: Listening["saved"] }) {
+  const { listened } = usePractice();
+  const books = useMemo(() => [...Map.groupBy(articles, ({ book }) => book)], [articles]);
+  return books.map(([book, each], index) => {
+    const asked = each.flatMap(({ lines }) => lines).filter(({ en }) => blanksOf(en).length > 0);
+    const solved = asked.filter(({ line_id }) => listened.has(line_id)).length;
+    return (
+      <Fold
+        key={book} id={`listen.${book}`} title={`CNN News Light ${book}`} startsOpen={index === 0}
+        note={solved === 0 ? `${each.length}편` : `${asked.length}문장 중 ${solved}문장 풀었어요`}
+      >
+        <Rows articles={each} saved={saved} />
+      </Fold>
+    );
+  });
+}
+
+function Rows({ articles, saved }: { articles: readonly Article[]; saved: Listening["saved"] }) {
+  const { listened, heard } = usePractice();
+  return (
+    <ul className="lines ways articles">
+      {articles.map((article) => {
+        const { id, no, unit, title, lines, track } = article;
+        const subject = subjectOf(article, heard);
+        const quiz = heardIdsOf(article);
+        // 문제가 있는 편은 문제로, 없는 편은 빈칸으로 얼마나 했는지 센다.
+        const [ids, history, what] = quiz.length > 0
+          ? [quiz, heard, "문제"] as const
+          : [lines.filter(({ en }) => blanksOf(en).length > 0).map(({ line_id }) => line_id), listened, "문장"] as const;
+        const solved = ids.filter((each) => history.has(each)).length;
+        const wrong = ids.filter((each) => history.get(each)?.retry).length;
+        const label = quiz.length > 0 ? "" : "빈칸 ";
+        return (
+          <li key={id}>
+            <ShallowLink href={`/listen/${id}`}>
+              <i aria-hidden="true">{no}</i>
+              <span>
+                <b lang={unit ? undefined : "en"}>{title}</b>
+                {subject && <small>{subject}</small>}
+                <small>
+                  {clockOf(secondsOf(article))}
+                  {ids.length > 0 && (solved === 0
+                    ? `, ${label}${ids.length}${what}`
+                    : `, ${label}${ids.length}${what} 중 ${solved}${what} 풀었음`)}
+                  {wrong > 0 && <em>, 틀림 {wrong}</em>}
+                  {saved.has(track) && ", 기기에 저장됨"}
+                </small>
+              </span>
+            </ShallowLink>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }

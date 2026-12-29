@@ -2,14 +2,14 @@
 import { gradeOf } from "@/lib/quiz/session";
 import { InputError } from "@/lib/words/input";
 import {
-  DEVICES, hasValidId, MAX_ANSWER, MAX_ENTRIES, MAX_RESPONSE_MS, MAX_WORD, parseAnsweredAt, PRACTICE_TYPES,
+  DEVICES, hasValidId, LISTENING_TYPES, MAX_ANSWER, MAX_ENTRIES, MAX_RESPONSE_MS, MAX_WORD, parseAnsweredAt, PRACTICE_TYPES,
   type LogEntry,
 } from "./rules";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** 지금 앱이 만드는 것만 받는다. 카드와 예문 빈칸은 화면이 생길 때 더한다. */
 const WORD_TYPES = ["en2ko", "ko2en", "type"] as const;
-const Q_TYPES = [...WORD_TYPES, ...PRACTICE_TYPES, "dictation"] as const;
+const Q_TYPES = [...WORD_TYPES, ...PRACTICE_TYPES, "dictation", ...LISTENING_TYPES] as const;
 const SCOPES = ["today", "range", "wrong"] as const;
 
 const isOneOf = <T>(list: readonly T[], value: unknown): value is T => list.includes(value as T);

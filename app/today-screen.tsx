@@ -143,8 +143,8 @@ function PracticeWay() {
 
 function Week({ today }: { today: string }) {
   const { history } = useStudy();
-  const { history: practice, listened } = usePractice();
-  const days = useMemo(() => countByDay(history, practice, listened), [history, practice, listened]);
+  const { history: practice, listened, heard } = usePractice();
+  const days = useMemo(() => countByDay(history, practice, listened, heard), [history, practice, listened, heard]);
   const streak = streakOf(days, today);
   return (
     <section aria-labelledby="week-title">

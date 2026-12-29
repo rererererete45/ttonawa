@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Article, ListeningResponse } from "@/lib/listening/rules";
+import { filled, type Article, type ListeningResponse } from "@/lib/listening/rules";
 import { listeningDevice } from "@/lib/offline/browser";
 
-const TIMEOUT_MS = 45_000;
+const TIMEOUT_MS = 60_000;
 
 export type Problem = { kind: "signed_out" } | { kind: "offline" } | { kind: "error"; message: string };
 
@@ -30,9 +30,9 @@ export interface Listening {
   ready: boolean;
   skipped: number;
   problem: Problem | null;
-  /** 음원이 기기에 있는 편 */
+  /** 음원이 기기에 있는 track */
   saved: ReadonlySet<string>;
-  /** 한 편의 음원. 기기에 있으면 그것을, 없으면 받아서 기기에 둔다. */
+  /** 한 편의 음원. 편의 track으로 부른다. 기기에 있으면 그것을, 없으면 받아서 기기에 둔다. */
   audioOf: (id: string) => Promise<Blob | Problem>;
 }
 
@@ -51,7 +51,7 @@ export function useListening(account: string): Listening {
       ]);
       if (closed) return;
       setSaved(new Set(audio));
-      if (kept) setBody(kept);
+      if (kept) setBody(filled(kept));
       const response = await request("/api/listening", kept?.etag);
       if (closed) return;
       if (!(response instanceof Response)) return setProblem(response);
@@ -75,7 +75,7 @@ export function useListening(account: string): Listening {
       const response = await request(`/api/listening/audio/${id}`);
       if (!(response instanceof Response)) return response;
       const audio = await response.blob().catch(() => null);
-      if (!audio) return { kind: "offline" } as const;
+      if (!audio || audio.size !== Number(response.headers.get("x-audio-bytes") ?? audio.size)) return { kind: "offline" } as const;
       await listeningDevice.keepAudio(account, id, audio).then(
         () => setSaved((before) => new Set([...before, id])),
         () => undefined,

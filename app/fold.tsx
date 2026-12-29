@@ -12,7 +12,7 @@ const wasOpen = (id: string): boolean | null => {
 
 /** 제목을 눌러 여닫는 묶음. 자료를 받은 뒤 브라우저에서만 그린다. */
 export function Fold({
-  id, title, note, startsOpen = true, className = "", children,
+  id, title, note, startsOpen = true, level = 2, className = "", children,
 }: {
   /** 기억할 이름. 화면마다 다르게 짓는다. */
   id: string;
@@ -20,9 +20,12 @@ export function Fold({
   /** 닫혀 있을 때 제목 옆에 보이는 한마디 */
   note?: ReactNode;
   startsOpen?: boolean;
+  /** 묶음 안의 묶음이면 3 */
+  level?: 2 | 3;
   className?: string;
   children: ReactNode;
 }) {
+  const Heading = `h${level}` as const;
   const [open, setOpen] = useState(() => wasOpen(id) ?? startsOpen);
   const onToggle = (event: ToggleEvent<HTMLDetailsElement>) => {
     const next = event.currentTarget.open;
@@ -32,12 +35,12 @@ export function Fold({
     keep(keyOf(id), next ? "open" : "closed");
   };
   return (
-    <details className={`fold ${className}`.trim()} open={open} onToggle={onToggle}>
+    <details className={`fold ${className}`.trim()} data-level={level} open={open} onToggle={onToggle}>
       <summary>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M8 5.5v13l10-6.5z" />
         </svg>
-        <h2>{title}</h2>
+        <Heading>{title}</Heading>
         {note && <span>{note}</span>}
       </summary>
       <div>{children}</div>

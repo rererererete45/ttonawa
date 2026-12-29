@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Fold } from "@/app/fold";
-import { usePractice } from "@/app/practice";
+import { usePractice, type PracticeState } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { useStudy, useToday } from "@/app/study";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
+import { partStats } from "@/lib/listening/heard";
+import type { LogEntry } from "@/lib/logs/rules";
 import type { PracticeHistory } from "@/lib/practice/history";
 import { kindStats } from "@/lib/practice/kinds";
 import { KIND_NAMES, type Question } from "@/lib/practice/rules";
@@ -37,7 +39,7 @@ export function StatsScreen() {
   const waiting = !records.hasRead && !records.checked;
   const shown = data && today && !waiting && (current || history.size > 0);
   const hasPractice = practice.history.size > 0;
-  const hasListened = practice.listened.size > 0;
+  const hasListened = practice.listened.size > 0 || practice.heard.size > 0;
   return (
     <main className="page stats">
       <h1>기록</h1>
@@ -57,10 +59,11 @@ export function StatsScreen() {
                 <Coming history={history} words={data.words} today={today} />
               </>
             )}
-            <Days history={history} practice={practice.history} listened={practice.listened} today={today} />
+            <Days history={history} practice={practice} today={today} />
             {hasPractice && practice.questions && (
               <PracticeKinds questions={practice.questions} history={practice.history} />
             )}
+            {practice.heard.size > 0 && <HeardParts entries={records.entries} />}
             {history.size > 0 && (
               <>
                 <TopicList history={history} words={data.words} topics={topics} today={today} />
@@ -134,14 +137,13 @@ function Coming({ history, words, today }: { history: History; words: readonly W
 
 /** 월요일부터 시작하는 달력. 날을 누르면 그날 푼 수를 아래에 적는다. */
 function Days({
-  history, practice, listened, today,
+  history, practice: { history: practice, listened, heard }, today,
 }: {
   history: History;
-  practice: PracticeHistory;
-  listened: PracticeHistory;
+  practice: PracticeState;
   today: string;
 }) {
-  const days = useMemo(() => countByDay(history, practice, listened), [history, practice, listened]);
+  const days = useMemo(() => countByDay(history, practice, listened, heard), [history, practice, listened, heard]);
   const [picked, setPicked] = useState<string | null>(null);
   const monday = addDays(today, -((weekdayIndex(today) + 6) % 7));
   const start = addDays(monday, -7 * (WEEKS - 1));
@@ -205,6 +207,32 @@ function PracticeKinds({ questions, history }: { questions: readonly Question[];
             <span>
               {KIND_NAMES[kind]}
               {isWeak && <em> 약해요</em>}
+            </span>
+            <span>
+              <b>{Math.round((wrongs / count) * 100)}%</b> {count}문제 중 {wrongs}문제 틀림
+            </span>
+            <i style={length(wrongs / count, 1)} aria-hidden="true" />
+          </li>
+        ))}
+      </ul>
+    </Fold>
+  );
+}
+
+const PART_NAMES = { 1: "사진 묘사", 2: "질의응답", 3: "대화", 4: "담화" } as const;
+
+/** 토익 듣기의 파트마다 처음에 틀린 비율 */
+function HeardParts({ entries }: { entries: readonly LogEntry[] }) {
+  const parts = useMemo(() => partStats(entries), [entries]);
+  const solved = parts.reduce((sum, each) => sum + each.solved, 0);
+  return (
+    <Fold id="stats.heard" title="토익 듣기" note={`${number.format(solved)}문제 풀었어요`}>
+      <p className="hint">파트마다 처음 풀 때 틀린 비율이에요.</p>
+      <ul className="topics">
+        {parts.map(({ part, solved: count, wrongs }) => (
+          <li key={part}>
+            <span>
+              Part {part} {PART_NAMES[part]}
             </span>
             <span>
               <b>{Math.round((wrongs / count) * 100)}%</b> {count}문제 중 {wrongs}문제 틀림
