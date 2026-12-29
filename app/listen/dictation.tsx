@@ -14,7 +14,7 @@ import {
 import { createRandom } from "@/lib/quiz/random";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import { usePlaying } from "./use-player";
-import { Switch, useKeptSwitch } from "./switch";
+import { Switch, useKeptSwitch } from "@/app/switch";
 
 const LEAVE = {
   title: "빈칸 채우기를 끝낼까요?",

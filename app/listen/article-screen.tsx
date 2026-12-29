@@ -5,7 +5,6 @@ import { Fold } from "@/app/fold";
 import { usePractice } from "@/app/practice";
 import { AddTerm } from "@/app/quiz/practice/explanation";
 import { useRecords } from "@/app/records";
-import { useStageThemeColor } from "@/app/theme-color";
 import { ShallowLink } from "@/app/words/shallow-link";
 import { useWords } from "@/app/words/words-context";
 import { clock } from "@/lib/clock";
@@ -23,7 +22,7 @@ import { DictationResult, DictationRound } from "./dictation";
 import { HeardScreen } from "./heard-round";
 import { ListenProblem } from "./listen-problem";
 import { Script } from "./script";
-import { Switch, useKeptSwitch } from "./switch";
+import { Switch, useKeptSwitch } from "@/app/switch";
 import { TalkSet } from "./talk-set";
 import type { Listening } from "./use-listening";
 import { usePlayer, usePlaying } from "./use-player";
@@ -78,7 +77,6 @@ export function ArticleScreen({
   const [round, setRound] = useState<Dictation | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const playing = usePlaying(player);
-  useStageThemeColor();
 
   const solving = round !== null && round.phase !== "done";
   // 빈칸을 풀 때 천천히 들었더라도 본문으로 돌아오면 고른 속도로 돌려놓는다.

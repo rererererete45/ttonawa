@@ -13,7 +13,6 @@ import { useWrongWords } from "./quiz/wrong-note";
 import { RecordStatus } from "./records";
 import { SignOutButton } from "./sign-out-button";
 import { usePlan, useStudy, useToday } from "./study";
-import { useStageThemeColor } from "./theme-color";
 import { LoadStatus } from "./words/load-status";
 import { useWords } from "./words/words-context";
 
@@ -22,7 +21,6 @@ export function TodayScreen() {
   const today = useToday();
   const { plan, ready } = usePlan();
   const wrongWords = useWrongWords(data?.words ?? NO_WORDS);
-  useStageThemeColor();
   return (
     <main className="today">
       <section className="desk">
@@ -37,7 +35,7 @@ export function TodayScreen() {
       <div className="page">
         {ready && today && <Week today={today} />}
         <nav aria-label="바로 가기">
-          <ul className="lines ways">
+          <ul className="lines ways cells">
             <PracticeWay />
             <li>
               <Link href="/quiz?scope=wrong">
@@ -147,7 +145,7 @@ function Week({ today }: { today: string }) {
   const days = useMemo(() => countByDay(history, practice, listened, heard), [history, practice, listened, heard]);
   const streak = streakOf(days, today);
   return (
-    <section aria-labelledby="week-title">
+    <section className="panel" aria-labelledby="week-title">
       <h2 id="week-title">
         {streak > 0 ? `${streak}일째 이어서 공부하고 있어요` : "오늘 풀면 1일째가 돼요"}
       </h2>

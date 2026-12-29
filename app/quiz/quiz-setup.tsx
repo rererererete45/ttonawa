@@ -47,8 +47,8 @@ export function QuizSetup({
     }));
 
   const daySelect = (label: string, value: number, change: (day: number) => Partial<Setup>) => (
-    <label className="labeled">
-      {label}
+    <label className="cell menu">
+      <span>{label}</span>
       <select
         value={value}
         disabled={!usesDays}
@@ -126,7 +126,7 @@ export function QuizSetup({
             </div>
           </fieldset>
           {days.length > 0 && (
-            <div className="day-range">
+            <div className="cells">
               {daySelect("처음 Day", setup.from, (from) => ({ from, to: Math.max(from, setup.to) }))}
               {daySelect("마지막 Day", setup.to, (to) => ({ to, from: Math.min(to, setup.from) }))}
             </div>

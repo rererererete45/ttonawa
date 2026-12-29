@@ -6,7 +6,6 @@ import { vibrateWrong } from "@/app/quiz/device";
 import { Piles } from "@/app/quiz/quiz-result";
 import { playRight, playWrong } from "@/app/quiz/sound";
 import { RecordStatus, useRecords } from "@/app/records";
-import { useStageThemeColor } from "@/app/theme-color";
 import { clock } from "@/lib/clock";
 import {
   answerHeard, heardEntry, nextHeard, startHeard, type HeardAnswer, type HeardItem, type HeardRound,
@@ -46,7 +45,6 @@ export function HeardScreen({
   const { dialog, leave } = useLeaveGuard(round.phase !== "done", LEAVE, onClose);
   const item = round.queue[0] ?? round.answers.at(-1)!.item;
   const { player, problem, retry } = usePlayer(item.article, audioOf);
-  useStageThemeColor();
 
   const solving = round.phase !== "done";
   useEffect(() => {

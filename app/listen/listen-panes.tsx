@@ -62,7 +62,7 @@ export function ListenPanes({ account }: { account: string }) {
         </p>
       )}
       {articles?.length === 0 && (
-        <div className="empty-note">
+        <div className="empty-note panel">
           <h2>듣기가 아직 없어요</h2>
           <p>
             {listening.ready

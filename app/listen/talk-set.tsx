@@ -5,7 +5,6 @@ import { useLeaveGuard } from "@/app/leave-guard";
 import { vibrateWrong } from "@/app/quiz/device";
 import { playRight, playWrong } from "@/app/quiz/sound";
 import { RecordStatus, useRecords } from "@/app/records";
-import { useStageThemeColor } from "@/app/theme-color";
 import { clock } from "@/lib/clock";
 import { setEntries, type Picks } from "@/lib/listening/heard";
 import type { Player } from "@/lib/listening/player";
@@ -50,7 +49,6 @@ export function TalkSet({
   const screen = useRef<HTMLElement>(null);
   const playing = usePlaying(player);
   const last = lastToHear(article);
-  useStageThemeColor();
 
   useEffect(() => {
     if (step !== "listen") return;
@@ -180,7 +178,7 @@ function Asked({
         {choices.map((choice, slot) => {
           const mark = !done ? null : slot === answer ? "O" : slot === picked ? "X" : null;
           return (
-            <li key={choice}>
+            <li key={choice} role="none">
               <button
                 type="button" role="radio" aria-checked={picked === slot} aria-disabled={done}
                 data-picked={picked === slot} data-mark={mark} onClick={() => !done && onPick(slot)}

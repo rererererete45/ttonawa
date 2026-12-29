@@ -88,7 +88,7 @@ function WordDetail({
           {notice.text}
         </p>
       )}
-      <dl>
+      <dl className="cells">
         <Info name="책">{BOOK_NAMES[word.book]}</Info>
         {word.book !== "D" && <Info name="Day">{String(word.day)}</Info>}
         <Info name="주제">{topic}</Info>
@@ -133,7 +133,7 @@ function MyRecord({ id, archived }: { id: string; archived: boolean }) {
   if (!today || (!study && !current)) return null;
   if (!study) {
     return (
-      <section className="my-record" aria-labelledby="my-record">
+      <section className="my-record panel" aria-labelledby="my-record">
         <h3 id="my-record">내 기록</h3>
         <p className="hint">{records.hasRead ? "아직 푼 적이 없어요." : "아직 기록을 읽지 못했어요."}</p>
       </section>
@@ -143,7 +143,7 @@ function MyRecord({ id, archived }: { id: string; archived: boolean }) {
   const away = daysBetween(today, schedule.due);
   const when = away > 0 ? `${away}일 뒤` : away === 0 ? "오늘" : `${-away}일 지났어요`;
   return (
-    <section className="my-record" aria-labelledby="my-record">
+    <section className="my-record panel" aria-labelledby="my-record">
       <h3 id="my-record">내 기록</h3>
       <ForgettingCurve schedule={schedule} today={today} />
       <dl>

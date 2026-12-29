@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
+import { Switch } from "@/app/switch";
 import type { SaveResult } from "@/lib/words/client";
 import { InputError } from "@/lib/words/input";
 import type { NewWord, Word } from "@/lib/words/rules";
@@ -18,8 +19,8 @@ const TEXT_FIELDS = [
   { name: "word", label: "영어 단어", lang: "en" },
   { name: "pos", label: "품사", hint: "예: 명사, 동사, 숙어" },
   { name: "meaning", label: "뜻", hint: "여러 개면 쉼표로 나눠 주세요." },
-  { name: "topic", label: "주제 (선택)" },
-  { name: "memo", label: "메모 (선택)" },
+  { name: "topic", label: "주제", optional: true },
+  { name: "memo", label: "메모", optional: true },
 ] as const;
 
 export function WordForm({
@@ -119,54 +120,56 @@ export function WordForm({
     <>
       <form ref={form} className="word-form" onSubmit={submit} noValidate>
         <fieldset disabled={phase !== "idle"}>
-          {TEXT_FIELDS.filter(({ name }) => name !== "topic" || showTopic).map((field) => {
-            const { name, label } = field;
-            const error = errors[name];
-            const hint = "hint" in field ? field.hint : undefined;
-            const props = {
-              id: `${id}-${name}`,
-              value: values[name],
-              "aria-invalid": error ? true : undefined,
-              "aria-describedby": error || hint ? `${id}-${name}-note` : undefined,
-              onChange: (event: { target: { value: string } }) =>
-                setValues((before) => ({ ...before, [name]: event.target.value })),
-            };
-            return (
-              <div key={name} className="field">
-                <label htmlFor={props.id}>{label}</label>
-                {name === "memo" ? (
-                  <textarea rows={3} {...props} />
-                ) : (
-                  <input
-                    type="text"
-                    autoComplete="off"
-                    {...("lang" in field && {
-                      lang: field.lang,
-                      autoCapitalize: "none",
-                      spellCheck: false,
-                    })}
-                    {...props}
-                  />
-                )}
-                {(error || hint) && (
-                  <p id={`${id}-${name}-note`} className={error ? "field-error" : "hint"}>
-                    {error ?? hint}
-                  </p>
-                )}
-              </div>
-            );
-          })}
+          <div className="cells">
+            {TEXT_FIELDS.filter(({ name }) => name !== "topic" || showTopic).map((field) => {
+              const { name, label } = field;
+              const error = errors[name];
+              const hint = "hint" in field ? field.hint : undefined;
+              const props = {
+                id: `${id}-${name}`,
+                value: values[name],
+                placeholder: "optional" in field ? "선택" : "필수",
+                "aria-invalid": error ? true : undefined,
+                "aria-describedby": error || hint ? `${id}-${name}-note` : undefined,
+                onChange: (event: { target: { value: string } }) =>
+                  setValues((before) => ({ ...before, [name]: event.target.value })),
+              };
+              return (
+                <div key={name} className="field">
+                  <label htmlFor={props.id}>{label}</label>
+                  {name === "memo" ? (
+                    <textarea rows={3} {...props} />
+                  ) : (
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      {...("lang" in field && {
+                        lang: field.lang,
+                        autoCapitalize: "none",
+                        spellCheck: false,
+                      })}
+                      {...props}
+                    />
+                  )}
+                  {(error || hint) && (
+                    <p id={`${id}-${name}-note`} className={error ? "field-error" : "hint"}>
+                      {error ?? hint}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
           {showArchived && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={values.archived}
-                onChange={(event) =>
-                  setValues((before) => ({ ...before, archived: event.target.checked }))
-                }
-              />
-              보관하기 (시험에 내지 않아요)
-            </label>
+            <div>
+              <div className="cells">
+                <Switch
+                  label="보관하기" on={values.archived}
+                  onChange={(archived) => setValues((before) => ({ ...before, archived }))}
+                />
+              </div>
+              <p className="hint">보관한 단어는 시험에 내지 않아요.</p>
+            </div>
           )}
         </fieldset>
         {message && (

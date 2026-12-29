@@ -123,27 +123,31 @@ function SettingsFields({
     <form className="settings-form" onSubmit={submit} noValidate>
       <fieldset disabled={busy || offline}>
         <legend className="hidden">오늘의 추천</legend>
-        <div className="setting">
-          <label htmlFor="daily">하루 단어 수</label>
-          <input
-            id="daily"
-            type="number"
-            inputMode="numeric"
-            min={MIN_DAILY}
-            max={MAX_DAILY}
-            value={daily}
-            aria-invalid={fields.dailyWords ? true : undefined}
-            aria-describedby="daily-hint"
-            onChange={(event) => {
-              onEdit();
-              setDaily(event.target.value);
-            }}
-          />
+        <div>
+          <div className="cells">
+            <div className="cell">
+              <label htmlFor="daily">하루 단어 수</label>
+              <input
+                id="daily"
+                type="number"
+                inputMode="numeric"
+                min={MIN_DAILY}
+                max={MAX_DAILY}
+                value={daily}
+                aria-invalid={fields.dailyWords ? true : undefined}
+                aria-describedby="daily-hint"
+                onChange={(event) => {
+                  onEdit();
+                  setDaily(event.target.value);
+                }}
+              />
+            </div>
+          </div>
           <p id="daily-hint" className={fields.dailyWords ? "field-problem" : "hint"}>
             {fields.dailyWords ?? `${MIN_DAILY}개부터 ${MAX_DAILY}개까지 정할 수 있어요.`}
           </p>
         </div>
-        <fieldset className="setting" aria-describedby="books-hint">
+        <fieldset className="choice" aria-describedby="books-hint">
           <legend>새 단어를 낼 책</legend>
           <div className="picks many">
             {available.map((book) => (
@@ -167,29 +171,33 @@ function SettingsFields({
             {fields.books ?? "복습할 단어는 고르지 않은 책에서도 나와요."}
           </p>
         </fieldset>
-        <div className="setting">
-          <label htmlFor="questions">하루에 새로 풀 실전 문제 수</label>
-          <input
-            id="questions"
-            type="number"
-            inputMode="numeric"
-            min={MIN_QUESTIONS}
-            max={MAX_QUESTIONS}
-            value={questions}
-            aria-invalid={fields.dailyQuestions ? true : undefined}
-            aria-describedby="questions-hint"
-            onChange={(event) => {
-              onEdit();
-              setQuestions(event.target.value);
-            }}
-          />
+        <div>
+          <div className="cells">
+            <div className="cell">
+              <label htmlFor="questions">하루에 새로 풀 실전 문제 수</label>
+              <input
+                id="questions"
+                type="number"
+                inputMode="numeric"
+                min={MIN_QUESTIONS}
+                max={MAX_QUESTIONS}
+                value={questions}
+                aria-invalid={fields.dailyQuestions ? true : undefined}
+                aria-describedby="questions-hint"
+                onChange={(event) => {
+                  onEdit();
+                  setQuestions(event.target.value);
+                }}
+              />
+            </div>
+          </div>
           <p id="questions-hint" className={fields.dailyQuestions ? "field-problem" : "hint"}>
             {fields.dailyQuestions ??
               "25문제면 하루에 한 Day씩 30일에 모두 풀어요. 전에 틀린 문제는 여기에 더해서 나와요."}
           </p>
         </div>
       </fieldset>
-      <button type="submit" className="primary" disabled={busy || offline}>
+      <button type="submit" className="primary start" disabled={busy || offline}>
         {busy ? "저장하는 중…" : "저장하기"}
       </button>
     </form>
@@ -210,7 +218,7 @@ function SyncStatus() {
   const { copy } = useStudy();
   const { records } = useRecords();
   return (
-    <section aria-labelledby="sync-title">
+    <section className="panel" aria-labelledby="sync-title">
       <h2 id="sync-title">동기화 상태</h2>
       <RecordStatus />
       {records.ready && (
@@ -234,7 +242,7 @@ function Rebuild({ offline }: { offline: boolean }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<keyof typeof RESULTS | null>(null);
   return (
-    <section aria-labelledby="rebuild-title">
+    <section className="panel" aria-labelledby="rebuild-title">
       <h2 id="rebuild-title">전체 다시 계산</h2>
       <p className="hint">
         시트의 기록을 처음부터 다시 읽어 복습 상태를 새로 계산해요. 시트에서 기록을 직접 고쳤을 때

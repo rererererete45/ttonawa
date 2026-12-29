@@ -110,7 +110,7 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
     <main className="quiz">
       <h1>단어 시험</h1>
       <LoadStatus />
-      <RecordStatus />
+      <RecordStatus onlyLeft />
       {/* 답을 남길 준비가 된 뒤에 시작할 수 있게 한다. */}
       {data && recorder && (
         <QuizSetup

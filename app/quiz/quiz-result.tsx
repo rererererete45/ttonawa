@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { Fold } from "@/app/fold";
 import { RecordStatus } from "@/app/records";
 import { usePlan, useStudy, useToday } from "@/app/study";
 import { countFirstTry, missedWords, type QuestionType, type Session } from "@/lib/quiz/session";
@@ -72,7 +73,7 @@ export function QuizResult({
         {missed.length > 0 && (
           <section aria-labelledby="missed-title">
             <h2 id="missed-title">틀린 단어 {missed.length}개</h2>
-            <ul className="word-rows">
+            <ul className="word-rows cells">
               {missed.map(({ word, count }) => (
                 <li key={word.word_id}>
                   <b lang="en">{word.word}</b>
@@ -84,8 +85,7 @@ export function QuizResult({
           </section>
         )}
         {reasons && (
-          <details>
-            <summary>나온 단어 {reasons.size}개와 까닭 보기</summary>
+          <Fold id="quiz.reasons" title={`나온 단어 ${reasons.size}개와 까닭`} startsOpen={false}>
             <ul className="word-rows">
               {[...reasons].map(([id, reason]) => {
                 const { word } = session.pool.entries.get(id)!;
@@ -98,7 +98,7 @@ export function QuizResult({
                 );
               })}
             </ul>
-          </details>
+          </Fold>
         )}
       </div>
     </main>
@@ -127,7 +127,7 @@ export function Piles({ clean, missed }: { clean: number; missed: number }) {
 
 function Flow({ review: { first, longestRun, typicalMs, byType } }: { review: Review }) {
   return (
-    <section aria-labelledby="flow-title">
+    <section className="panel" aria-labelledby="flow-title">
       <h2 id="flow-title">어떻게 풀었나요</h2>
       {first.length <= FLOW_MOST && (
         <>
@@ -176,7 +176,7 @@ function Returning({ ids }: { ids: readonly string[] }) {
   return (
     <section aria-labelledby="returning-title">
       <h2 id="returning-title">이때 또 나와요</h2>
-      <ul className="lines">
+      <ul className="lines cells">
         {shown.map(({ day, count }) => {
           const away = daysBetween(today, day);
           return (

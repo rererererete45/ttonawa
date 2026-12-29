@@ -21,8 +21,11 @@
 
 .articles span b {
   color: var(--text);
-  font-family: var(--word-font);
   font-weight: 700;
+}
+
+.articles span b[lang="en"] {
+  font-family: var(--word-font);
 }
 
 .articles small {
@@ -42,12 +45,6 @@
   flex-direction: column;
   gap: 1rem;
   padding: 0.75rem 1.25rem 0;
-  background: var(--stage);
-  color: var(--on-stage);
-}
-
-.app:has(.article-screen) {
-  background: var(--stage);
 }
 
 .article-screen > * {
@@ -55,12 +52,6 @@
   width: 100%;
   max-width: 40rem;
   margin-inline: auto;
-}
-
-.article-screen button {
-  border-color: var(--slab-line);
-  background: var(--slab);
-  color: var(--on-stage);
 }
 
 .article-screen > header {
@@ -84,12 +75,15 @@
 }
 
 .article-screen h1 {
-  font-family: var(--word-font);
   font-size: 1.5rem;
 }
 
+.article-screen h1[lang="en"] {
+  font-family: var(--word-font);
+}
+
 .article-screen header p {
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
 }
 
 .article-screen header .actions {
@@ -103,18 +97,17 @@
 
 .script li {
   /* 아래에 붙은 단추에 가려지지 않게 */
-  scroll-margin-block: 1rem 14rem;
+  scroll-margin-block: 1rem 16.5rem;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.625rem;
   padding: 0.75rem 0.875rem 0.75rem 0.5rem;
-  border: 2px solid transparent;
   border-radius: var(--corner-card);
-  background: var(--slab);
+  background: var(--surface);
 }
 
 .script li[data-now="true"] {
-  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .script .one {
@@ -125,7 +118,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--stage);
+  background: var(--soft);
   color: var(--accent);
 }
 
@@ -162,7 +155,7 @@
 }
 
 .script [data-hidden="true"] span {
-  background: var(--slab-line);
+  background: var(--rest-bar);
   color: transparent;
 }
 
@@ -170,83 +163,12 @@
 .script .en span[data-lit="true"] {
   background: var(--accent);
   box-shadow: 0 0 0 0.125rem var(--accent);
-  color: var(--slab);
+  color: var(--surface);
 }
 
 .script [data-hidden="true"] span[data-lit="true"] {
   box-shadow: none;
   color: transparent;
-}
-
-/* iOS의 기본 스위치 */
-.toggle {
-  --track: #e2e3e9;
-  --track-on: #34c759;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0.25rem 0.375rem 0.25rem 1rem;
-  border-radius: 1.375rem;
-  background: var(--slab);
-  color: var(--on-stage);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.toggle input {
-  appearance: none;
-  flex: none;
-  width: 3.1875rem;
-  height: 1.9375rem;
-  min-height: 0;
-  padding: 0.125rem;
-  border: 0;
-  border-radius: 1rem;
-  background: var(--track);
-  cursor: pointer;
-  transition: background 200ms ease-out;
-}
-
-.toggle input::before {
-  content: "";
-  display: block;
-  width: 1.6875rem;
-  height: 1.6875rem;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0.1875rem 0.5rem rgb(0 0 0 / 15%), 0 0.0625rem 0.0625rem rgb(0 0 0 / 16%);
-  transition: transform 200ms ease-out;
-}
-
-.toggle input:checked {
-  background: var(--track-on);
-}
-
-.toggle input:checked::before {
-  transform: translateX(1.25rem);
-}
-
-@media (prefers-color-scheme: dark) {
-  .toggle {
-    --track: #55585f;
-    --track-on: #30d158;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .toggle input,
-  .toggle input::before {
-    transition: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .toggle input {
-    appearance: auto;
-  }
 }
 
 .ko {
@@ -282,7 +204,8 @@
   display: grid;
   gap: 0.625rem;
   margin-top: auto;
-  padding-block: 0.875rem 1rem;
+  /* 아래쪽 탭의 밑까지 바탕을 깔아, 탭에 비치는 글이 단추와 섞이지 않게 한다. */
+  padding-block: 0.875rem calc(0.875rem + var(--bar));
   background: linear-gradient(transparent, var(--stage) 0.75rem);
 }
 
@@ -292,48 +215,21 @@
   gap: 0.5rem;
 }
 
-.controls .picks,
-.views {
-  background: var(--slab-line);
+.controls .toggle,
+.dictation .answer > .toggle {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.375rem 0.25rem 1rem;
+  border-radius: 1.375rem;
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.controls .picks button {
+  min-height: 2.5rem;
 }
 
 .views {
   margin-top: 0.75rem;
-}
-
-.controls .picks button,
-.views button,
-.courses button {
-  min-height: 2.5rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--on-stage-muted);
-  font-size: 0.9375rem;
-}
-
-.controls .picks button[aria-pressed="true"],
-.views button[aria-pressed="true"] {
-  background: var(--slab);
-  color: var(--on-stage);
-}
-
-/* 토익과 뉴스를 고르는 띠 */
-.courses button {
-  color: var(--text-muted);
-}
-
-.courses button[aria-pressed="true"] {
-  background: var(--pick);
-  box-shadow: 0 1px 3px rgb(23 25 30 / 0.16);
-  color: var(--text);
-  font-weight: 700;
-}
-
-.article-screen .primary {
-  border-color: transparent;
-  background: var(--go);
-  color: var(--on-go);
 }
 
 /* 빈칸 채우기 */
@@ -374,6 +270,16 @@
   white-space: normal;
 }
 
+.dictation .slot {
+  position: relative;
+}
+
+.dictation .slot::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem 0;
+}
+
 .dictation .slot:disabled {
   opacity: 1;
 }
@@ -409,7 +315,7 @@
 }
 
 .dictation .verdict[data-correct="false"] {
-  color: var(--stage-wrong);
+  color: var(--wrong);
 }
 
 .dictation .answer {
@@ -452,9 +358,17 @@
     gap: 0.5rem;
   }
 
-  .dictation .hear > *,
+  .hear > *,
   .chips button {
     min-height: 2.75rem;
+  }
+
+  .heard .meanings button {
+    min-height: 3rem;
+  }
+
+  .heard .answer {
+    gap: 0.5rem;
   }
 
   .chips {
@@ -480,9 +394,15 @@
   gap: 0.125rem;
   padding: 0.875rem 1.125rem;
   border-radius: var(--corner-card);
-  background: var(--stage);
-  color: var(--on-stage);
+  background: var(--surface);
+  color: var(--text);
   text-decoration: none;
+}
+
+.page .listen-today > button {
+  justify-self: stretch;
+  min-height: 3.25rem;
+  border-radius: var(--corner-card);
 }
 
 .listen-today .go {
@@ -506,8 +426,8 @@
   gap: 0.75rem;
   padding: 1.25rem;
   border-radius: var(--corner-card);
-  background: var(--slab);
-  color: var(--on-stage);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .guide p {
@@ -515,7 +435,7 @@
 }
 
 .guide em {
-  color: var(--stage-wrong);
+  color: var(--wrong);
   font-style: normal;
 }
 
@@ -523,7 +443,7 @@
   display: grid;
   gap: 0.5rem;
   padding-left: 1.125rem;
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
   list-style: disc;
 }
 
@@ -531,15 +451,15 @@
   display: grid;
   gap: 0.125rem;
   padding: 0.75rem 1.125rem;
-  border: 1px solid var(--slab-line);
   border-radius: var(--corner-card);
-  color: var(--on-stage);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 600;
   text-decoration: none;
 }
 
 .next-article small {
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
   font-weight: 400;
 }
 
@@ -550,8 +470,8 @@
   margin-top: 0.375rem;
   padding: 0.0625rem 0.375rem;
   border-radius: 0.375rem;
-  background: var(--stage);
-  color: var(--on-stage-muted);
+  background: var(--soft);
+  color: var(--text-muted);
   font-size: 0.8125rem;
   text-align: center;
 }
@@ -717,7 +637,7 @@
 
 /* 채점한 세트의 근거 문장은 종이가 아니라 화면 색의 판에 놓인다. */
 .evidence .heard-lines li:not([data-now="true"]) small {
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
 }
 
 .note {
@@ -735,18 +655,6 @@
 .talk-set {
   gap: 1rem;
   padding-block: 0.75rem 0;
-  background: var(--stage);
-  color: var(--on-stage);
-}
-
-.app:has(.talk-set) {
-  background: var(--stage);
-}
-
-.talk-set button {
-  border-color: transparent;
-  background: var(--slab);
-  color: var(--on-stage);
 }
 
 .talk-set > header {
@@ -761,7 +669,7 @@
 .talk-set > header button {
   min-height: 2.75rem;
   background: none;
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
 }
 
 .talk-set > h1 {
@@ -769,7 +677,7 @@
 }
 
 .talk-set .hint {
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
 }
 
 .talk-questions {
@@ -795,7 +703,7 @@
 
 .talk-questions h2 small {
   display: block;
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
   font-size: 0.9375rem;
   font-weight: 400;
 }
@@ -826,7 +734,7 @@
 
 .talk-questions .options button[aria-disabled="true"]:not([data-mark]) {
   background: none;
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
 }
 
 .evidence {
@@ -834,7 +742,7 @@
   gap: 0.5rem;
   padding: 0.75rem;
   border-radius: var(--corner-card);
-  background: var(--slab);
+  background: var(--surface);
 }
 
 .evidence button {
@@ -844,7 +752,7 @@
 .evidence .note,
 .evidence > p {
   padding-inline: 0.625rem;
-  color: var(--on-stage-muted);
+  color: var(--text-muted);
   font-size: 0.9375rem;
 }
 
@@ -852,13 +760,13 @@
   width: 100%;
   border-collapse: collapse;
   border-radius: var(--corner);
-  background: var(--slab);
+  background: var(--surface);
   font-family: var(--word-font);
 }
 
 .graphic :is(th, td) {
   padding: 0.5rem 0.875rem;
-  border: 1px solid var(--slab-line);
+  border: 1px solid var(--hair);
   font-weight: 500;
   text-align: left;
 }
@@ -874,16 +782,11 @@
   background: linear-gradient(transparent, var(--stage) 0.75rem);
 }
 
-.talk-set > footer .primary {
-  background: var(--go);
-  color: var(--on-go);
-}
-
 .hearing {
   height: 0.375rem;
   overflow: hidden;
   border-radius: 0.1875rem;
-  background: var(--slab-line);
+  background: var(--rest-bar);
 }
 
 .hearing i {

@@ -72,7 +72,7 @@ export function StatsScreen() {
             )}
           </>
         ) : (
-          <div className="plan">
+          <div className="plan panel">
             <h2>{records.hasRead ? "아직 푼 문제가 없어요" : "아직 기록을 읽지 못했어요"}</h2>
             <p>
               {records.hasRead
