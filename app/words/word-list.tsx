@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { useParams } from "next/navigation";
 import {
   memo, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent,
 } from "react";
@@ -12,12 +10,14 @@ import {
   visibleRange, type Filter, type Topics,
 } from "@/lib/words/view";
 import { LoadStatus } from "./load-status";
+import { ShallowLink } from "./shallow-link";
 import { useWords } from "./words-context";
 
 const count = new Intl.NumberFormat("ko-KR");
 
-export function WordList() {
-  const { data, topics, loading, refresh } = useWords();
+/** opened는 상세에 열린 단어의 번호 */
+export function WordList({ opened }: { opened: string | null }) {
+  const { data, topics, loading, offline, refresh } = useWords();
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   // 글자를 치는 동안 목록 계산이 입력을 막지 않게 한다.
   const applied = useDeferredValue(filter);
@@ -38,10 +38,21 @@ export function WordList() {
               {loading ? "읽는 중…" : "새로 읽기"}
             </button>
           )}
-          <Link className="button primary" href="/words/new" prefetch={false}>
-            추가하기
-          </Link>
+          {offline ? (
+            <button type="button" className="primary" disabled>
+              추가하기
+            </button>
+          ) : (
+            <ShallowLink className="button primary" href="/words/new">
+              추가하기
+            </ShallowLink>
+          )}
         </div>
+        {offline && data && (
+          <p className="offline-note" role="status">
+            인터넷이 끊겨서 이 기기에 저장한 단어를 보여 줘요. 추가와 수정은 연결되면 할 수 있어요.
+          </p>
+        )}
         {data && (
           <>
             <input
@@ -110,7 +121,7 @@ export function WordList() {
       {data &&
         (found.length > 0 ? (
           // 조건이 바뀌면 맨 위부터 다시 보여 준다.
-          <Rows key={JSON.stringify(applied)} words={found} topics={topics} />
+          <Rows key={JSON.stringify(applied)} words={found} topics={topics} opened={opened} />
         ) : (
           <p className="status">
             {filtered ? "조건에 맞는 단어가 없어요." : "단어장이 비어 있어요. 단어를 추가해 보세요."}
@@ -146,8 +157,13 @@ function Skipped({ skipped }: { skipped: WordsResponse["skipped"] }) {
 const ROW_REM = 4.5;
 
 /** 보이는 줄만 그린다. 목록은 Tab 한 번으로 지나가고, 안에서는 화살표로 움직인다. */
-function Rows({ words, topics }: { words: readonly Word[]; topics: Topics }) {
-  const { id: opened } = useParams<{ id?: string }>();
+function Rows({
+  words, topics, opened,
+}: {
+  words: readonly Word[];
+  topics: Topics;
+  opened: string | null;
+}) {
   const box = useRef<HTMLUListElement>(null);
   const [size, setSize] = useState({ view: 0, row: ROW_REM * 16 });
   const [firstRow, setFirstRow] = useState(0);
@@ -235,9 +251,8 @@ const Row = memo(function Row({
 }) {
   return (
     <li className="row" style={{ top }} aria-setsize={total} aria-posinset={index + 1}>
-      <Link
+      <ShallowLink
         href={`/words/${word.word_id}`}
-        prefetch={false}
         data-index={index}
         tabIndex={focusable ? 0 : -1}
         aria-current={opened ? "true" : undefined}
@@ -249,7 +264,7 @@ const Row = memo(function Row({
         <span className="row-pos">{word.archived ? "보관함" : word.pos}</span>
         <span className="row-meaning">{word.meaning}</span>
         <span className="row-place">{place}</span>
-      </Link>
+      </ShallowLink>
     </li>
   );
 });

@@ -5,10 +5,12 @@ const LOAD_TIMEOUT_MS = 45_000;
 const SAVE_TIMEOUT_MS = 60_000;
 
 export type LoadResult =
-  /** same이면 마지막으로 받은 것과 같아 본문을 읽지 않았다. */
+  /** same이면 마지막으로 받은 것과 같아 본문이 오지 않았다. */
   | { kind: "ok"; etag: string; body: WordsResponse }
   | { kind: "same" }
   | { kind: "signed_out" }
+  /** 서버에 닿지 못했다. */
+  | { kind: "offline"; message: string }
   | { kind: "error"; message: string };
 
 export type SaveResult =
@@ -30,12 +32,16 @@ async function readBody(response: Response): Promise<Record<string, unknown>> {
 
 export async function loadWords(knownEtag: string | null): Promise<LoadResult> {
   try {
-    // no-cache: 브라우저가 가진 것을 서버에 확인하고, 304면 내려받지 않고 다시 쓴다.
     const response = await fetch("/api/words", {
-      cache: "no-cache",
+      // 기기에 있는 것과 같으면 304만 온다. 처음 받을 때의 reload는 예전 버전의 앱이
+      // 브라우저 캐시에 남긴 단어까지 지운다.
+      ...(knownEtag
+        ? { cache: "no-store", headers: { "if-none-match": knownEtag } }
+        : { cache: "reload" }),
       signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
     });
     if (response.status === 401) return { kind: "signed_out" };
+    if (response.status === 304) return { kind: "same" };
     const etag = response.headers.get("etag") ?? "";
     if (response.ok && etag && etag === knownEtag) return { kind: "same" };
     if (response.ok) {
@@ -47,7 +53,7 @@ export async function loadWords(knownEtag: string | null): Promise<LoadResult> {
       message: typeof error === "string" ? error : "서버에서 문제가 생겼어요.",
     };
   } catch {
-    return { kind: "error", message: "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요." };
+    return { kind: "offline", message: "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요." };
   }
 }
 

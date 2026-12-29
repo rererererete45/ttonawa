@@ -38,14 +38,14 @@ export function privateJson(body: unknown, status = 200): Response {
 }
 
 /**
- * 내용의 지문을 ETag로 붙이고, 브라우저가 가진 것과 같으면 본문 없이 304를 준다.
+ * 내용의 지문을 ETag로 붙이고, 기기가 가진 것과 같으면 본문 없이 304를 준다.
  * updated_at으로 비교하지 않으므로 시트에서 직접 고친 내용도 바뀐 것으로 본다.
  */
 export function jsonWithEtag(request: Request, body: unknown): Response {
   const text = JSON.stringify(body);
   const etag = `"${createHash("sha256").update(text).digest("base64url")}"`;
-  // no-cache는 저장하되 쓸 때마다 서버에 확인하라는 뜻이다.
-  const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
+  // 단어는 기기 저장소에만 둔다. 브라우저의 캐시에 남으면 로그아웃해도 지울 수 없다.
+  const headers = { ETag: etag, "Cache-Control": "private, no-store" };
   // 압축하는 서버가 앞에 W/를 붙일 수 있다.
   const known = (request.headers.get("if-none-match") ?? "")
     .split(",")

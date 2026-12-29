@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { requireOwner } from "@/lib/auth/owner";
-import { WordScreen } from "./word-screen";
 
 export const metadata: Metadata = { title: "단어 | 또나와" };
 
-export default async function WordPage({ params }: PageProps<"/words/[id]">) {
+/** 화면은 words-panes.tsx가 주소를 보고 그린다. 여기서는 주인인지 확인만 한다. */
+export default async function WordPage() {
   await requireOwner();
-  const { id } = await params;
-  return <WordScreen key={id} id={id} />;
+  return null;
 }

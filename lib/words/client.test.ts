@@ -43,17 +43,23 @@ describe("저장 결과", () => {
 describe("불러오기", () => {
   test("마지막으로 받은 것과 같으면 본문을 읽지 않는다", async () => {
     const body = { words: [WORD], skipped: { missing_id: 0, rows: [] } };
-    answer(200, body, { etag: '"a"' });
+    const fetch = answer(200, body, { etag: '"a"' });
     expect(await loadWords(null)).toEqual({ kind: "ok", etag: '"a"', body });
     expect(await loadWords('"a"')).toEqual({ kind: "same" });
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/words",
+      expect.objectContaining({ cache: "no-store", headers: { "if-none-match": '"a"' } }),
+    );
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 304 })));
+    expect(await loadWords('"a"')).toEqual({ kind: "same" });
   });
-  test("로그인 만료와 오류를 구분한다", async () => {
+  test("로그인 만료, 오류, 끊김을 구분한다", async () => {
     answer(401, { error: "x" });
     expect(await loadWords(null)).toEqual({ kind: "signed_out" });
     answer(502, { error: "시트를 찾을 수 없어요." });
     expect(await loadWords(null)).toEqual({ kind: "error", message: "시트를 찾을 수 없어요." });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
-    expect((await loadWords(null)).kind).toBe("error");
+    expect((await loadWords(null)).kind).toBe("offline");
   });
 });
 

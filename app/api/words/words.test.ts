@@ -84,7 +84,7 @@ describe("GET", () => {
   test("바뀐 것이 없으면 304, 시트에서 직접 고치면 updated_at이 같아도 200이다", async () => {
     const first = await get();
     expect(first.status).toBe(200);
-    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+    expect(first.headers.get("cache-control")).toBe("private, no-store");
     const etag = first.headers.get("etag")!;
     expect(await first.json()).toEqual({
       words: [expect.objectContaining({ word_id: "A-01-001", word: "resume", meaning: "이력서" })],

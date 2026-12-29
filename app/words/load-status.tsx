@@ -27,7 +27,8 @@ export function LoadStatus() {
       </p>
     );
   }
-  if (!problem) return null;
+  // 끊겼을 때는 기기에 있는 단어로 그대로 쓴다. 할 수 없는 일은 그 자리에서 알린다.
+  if (!problem || (data && problem.kind === "offline")) return null;
   return (
     <div className="status problem" role="alert">
       <p>

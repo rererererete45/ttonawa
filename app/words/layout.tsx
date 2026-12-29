@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { AppNav } from "@/app/app-nav";
-import { RecordsProvider } from "@/app/records";
+import { DeviceProvider } from "@/app/device-provider";
 import { accountOf } from "@/lib/auth/account";
 import { requireOwner } from "@/lib/auth/owner";
-import { WordsProvider } from "./words-context";
 import { WordsPanes } from "./words-panes";
 import "./words.css";
 
@@ -12,11 +11,9 @@ export default async function WordsLayout({ children }: { children: ReactNode })
   const account = accountOf(await requireOwner());
   return (
     <div className="app">
-      <RecordsProvider account={account}>
-        <WordsProvider>
-          <WordsPanes>{children}</WordsPanes>
-        </WordsProvider>
-      </RecordsProvider>
+      <DeviceProvider account={account}>
+        <WordsPanes>{children}</WordsPanes>
+      </DeviceProvider>
       <AppNav />
     </div>
   );

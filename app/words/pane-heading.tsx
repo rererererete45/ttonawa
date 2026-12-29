@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
+import { ShallowLink } from "./shallow-link";
 
 /** 좁은 화면에서는 목록이 가려지므로 돌아가는 링크를 보이고, 초점을 새 화면의 제목으로 옮긴다. */
 export function PaneHeading({ children, lang }: { children: ReactNode; lang?: string }) {
@@ -13,9 +13,9 @@ export function PaneHeading({ children, lang }: { children: ReactNode; lang?: st
   }, []);
   return (
     <>
-      <Link className="back" href="/words">
+      <ShallowLink className="back" href="/words">
         ← 목록
-      </Link>
+      </ShallowLink>
       <h2 ref={heading} tabIndex={-1} lang={lang}>
         {children}
       </h2>

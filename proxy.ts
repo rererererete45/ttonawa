@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { PUBLIC_FILES } from "@/lib/auth/public-files";
 import { readOwner, unauthorizedResponse } from "@/lib/auth/verify";
 
-/** 로그인하지 않아도 열리는 곳은 이 둘뿐이다. */
+/** 로그인하지 않아도 열리는 곳은 로그인에 쓰는 이 둘과 목록에 적은 파일뿐이다. */
 function isPublic(pathname: string): boolean {
-  return pathname === "/signin" || pathname.startsWith("/api/auth/");
+  return (
+    pathname === "/signin" || pathname.startsWith("/api/auth/") || PUBLIC_FILES.includes(pathname)
+  );
 }
 
 /** 바깥쪽 검사. 화면은 requireOwner(), API는 getOwner()로 각자 다시 확인한다. */
