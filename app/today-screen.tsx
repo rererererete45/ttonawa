@@ -5,7 +5,7 @@ import { useMemo, type CSSProperties } from "react";
 import { countByDay, depthOf, recentDays, streakOf } from "@/lib/study/stats";
 import { summarize, type Plan } from "@/lib/study/today";
 import { dayLabel, weekdayOf } from "@/lib/time";
-import { OfflineStatus } from "./offline";
+import { NewVersion, OfflineStatus } from "./offline";
 import { PlanWaiting } from "./plan-summary";
 import { usePractice } from "./practice";
 import { usePracticePlan } from "./practice-plan";
@@ -19,7 +19,7 @@ import { useWords } from "./words/words-context";
 export function TodayScreen() {
   const { data } = useWords();
   const today = useToday();
-  const { plan, ready } = usePlan();
+  const { plan, state } = usePlan();
   const wrongWords = useWrongWords(data?.words ?? NO_WORDS);
   return (
     <main className="today">
@@ -28,22 +28,23 @@ export function TodayScreen() {
           <h1>오늘</h1>
           {today && <p>{dayLabel(today)}</p>}
         </header>
+        <NewVersion />
         <LoadStatus />
-        {data && <PlanWaiting />}
-        {ready && <TodayDeck plan={plan} />}
+        {data && <PlanWaiting state={state} />}
+        {plan && <TodayDeck plan={plan} />}
       </section>
       <div className="page">
-        {ready && today && <Week today={today} />}
+        {plan && today && <Week today={today} />}
         <nav aria-label="바로 가기">
           <ul className="lines ways cells">
             <PracticeWay />
             <li>
-              <Link href="/quiz?scope=wrong">
+              <Link href="/quiz?scope=wrong" prefetch>
                 <span>오답노트 풀기</span>
-                {ready && <b>{wrongWords.length}개</b>}
+                {plan && <b>{wrongWords.length}개</b>}
               </Link>
             </li>
-            {ready && plan.overdue > 0 && (
+            {plan && plan.overdue > 0 && (
               <li>
                 <Link href="/stats">
                   <span>복습일이 된 단어</span>
@@ -52,7 +53,7 @@ export function TodayScreen() {
               </li>
             )}
             <li>
-              <Link href="/settings">
+              <Link href="/settings" prefetch>
                 <span>설정</span>
               </Link>
             </li>
@@ -111,7 +112,7 @@ function TodayDeck({ plan: { goal, done, left, picks, reviewsOnly } }: { plan: P
           {reviewsOnly && (
             <p>밀린 복습부터 봐요. 밀린 복습이 100개 이하로 줄면 새 단어를 다시 내요.</p>
           )}
-          <Link className="button primary start" href="/quiz?scope=today&start=1">
+          <Link className="button primary start" href="/quiz?scope=today&start=1" prefetch>
             {finished ? `${picks.length}개 더 풀기` : done > 0 ? "이어서 풀기" : "시작하기"}
           </Link>
         </>

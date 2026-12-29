@@ -2,7 +2,7 @@
 
 import { summarize, type Plan } from "@/lib/study/today";
 import { useRecords } from "./records";
-import { usePlan } from "./study";
+import type { PlanState } from "./study";
 
 /** 오늘 몫과 까닭. 답을 미리 알려 주지 않게 단어는 보여 주지 않고 수만 보인다. */
 export function PlanSummary({ plan }: { plan: Plan }) {
@@ -44,11 +44,10 @@ export function PlanSummary({ plan }: { plan: Plan }) {
 }
 
 /** 추천을 아직 만들 수 없을 때 */
-export function PlanWaiting() {
-  const plan = usePlan();
+export function PlanWaiting({ state }: { state: PlanState["state"] }) {
   const { recorder } = useRecords();
-  if (plan.ready) return null;
-  return plan.why === "loading" ? (
+  if (state === "ready" || state === "checking") return null;
+  return state === "loading" ? (
     <p className="status" role="status">
       오늘의 추천을 준비하는 중이에요…
     </p>

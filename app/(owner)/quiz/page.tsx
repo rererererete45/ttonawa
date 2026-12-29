@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireOwner } from "@/lib/auth/owner";
-import { QuizScreen } from "./quiz-screen";
-import type { QuizScope } from "./quiz-setup";
+import { QuizScreen } from "@/app/quiz/quiz-screen";
+import type { QuizScope } from "@/app/quiz/quiz-setup";
 
 export const metadata: Metadata = { title: "단어 시험 | 또나와" };
 

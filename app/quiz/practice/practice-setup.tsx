@@ -75,7 +75,9 @@ export function PracticeSetup({
       className="setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (scope === "plan") onStart(plan?.picks ?? [], "today");
+        if (scope === "plan") {
+          if (state === "ready") onStart(plan?.picks ?? [], "today");
+        }
         else if (today) {
           onStart(
             chosen.map((question) => ({ question, why: whyOf(question, history, today) })),
@@ -185,8 +187,10 @@ export function PracticeSetup({
       {scope === "plan" ? (
         <>
           <Effects />
-          <button type="submit" className="primary start" disabled={!plan || plan.picks.length === 0}>
-            {!plan || plan.done === 0 ? "시작하기" : plan.left === 0 ? `${plan.picks.length}문제 더 풀기` : "이어서 풀기"}
+          <button type="submit" className="primary start" disabled={state !== "ready" || !plan || plan.picks.length === 0}>
+            {state === "checking"
+              ? "다른 기기의 기록을 확인하는 중…"
+              : !plan || plan.done === 0 ? "시작하기" : plan.left === 0 ? `${plan.picks.length}문제 더 풀기` : "이어서 풀기"}
           </button>
         </>
       ) : (

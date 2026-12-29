@@ -5,7 +5,7 @@
 // 새 버전은 화면과 파일을 다 저장하면 창이 닫히기를 기다리지 않고 바꾼다. 휴대폰에서는 앱을 닫아도
 // 다른 창이 남아 예전 버전에 머물 수 있다. 시험을 푸는 창이 있으면 바꾸지 않는다.
 import {
-  NetworkFirst, NetworkOnly, Serwist, type PrecacheEntry, type SerwistGlobalConfig, type SerwistPlugin,
+  CacheFirst, NetworkOnly, Serwist, type PrecacheEntry, type SerwistGlobalConfig, type SerwistPlugin,
 } from "serwist";
 import {
   deletePages, knowsEveryQuiz, OFFLINE_PAGES, offlinePageOf, PAGES_CACHE, PREPARE, QUIZ_LOCK, SWITCH,
@@ -21,7 +21,7 @@ declare global {
 declare const self: ServiceWorkerGlobalScope;
 
 const PAGES = PAGES_CACHE + self.__APP_VERSION;
-/** 인터넷에 연결됐다고 나와도 서버에 닿지 않을 때가 있다. 이만큼 기다리고 저장한 화면을 연다. */
+/** 인터넷에 연결됐다고 나와도 서버에 닿지 않을 때가 있다. 이만큼 기다리고 화면을 새로 연다. */
 const WAIT_SECONDS = 3;
 const SAVE_TIMEOUT_MS = 15_000;
 /**
@@ -57,13 +57,11 @@ const serwist = new Serwist({
   // 여기에 없는 요청은 건드리지 않는다. `/api/`는 저장하지도 대신 답하지도 않는다.
   runtimeCaching: [
     {
+      // 저장한 화면이 있으면 서버를 기다리지 않고 연다. 화면에는 틀만 있어 서버가 새로 주는 것과 같고,
+      // 단어와 기록은 화면이 열린 뒤에 새로 읽는다. 새 버전은 뒤에서 받아 두고 다음에 열 때 나온다.
       matcher: ({ request, sameOrigin, url: { pathname } }) =>
         sameOrigin && request.mode === "navigate" && !pathname.startsWith("/api/"),
-      handler: new NetworkFirst({
-        cacheName: PAGES,
-        networkTimeoutSeconds: WAIT_SECONDS,
-        plugins: [pages],
-      }),
+      handler: new CacheFirst({ cacheName: PAGES, plugins: [pages] }),
     },
     {
       // 앱 안에서 화면을 옮길 때 Next가 보내는 요청. 실패하면 Next가 주소를 새로 열어 위로 온다.

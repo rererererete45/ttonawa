@@ -68,8 +68,11 @@ export const useToday = (): string | null =>
 /** 다른 기기의 기록을 확인하는 일이 이보다 오래 걸리면 알고 있는 기록으로 시작할 수 있게 한다. */
 const PATIENCE_MS = 5_000;
 
-/** loading: 준비하는 중, unread: 시트의 기록을 읽지 못해 추천할 수 없음 */
-export type Readiness = "ready" | "loading" | "unread";
+/**
+ * loading: 준비하는 중, unread: 시트의 기록을 읽지 못해 추천할 수 없음,
+ * checking: 이 기기의 기록으로 만들었고 다른 기기의 기록을 확인하는 중. 보여 주기만 하고 시작은 ready까지 기다린다.
+ */
+export type Readiness = "ready" | "checking" | "loading" | "unread";
 
 /** 추천을 만들 만큼 기록과 설정을 읽었는가 */
 export function useReadiness(): Readiness {
@@ -82,12 +85,14 @@ export function useReadiness(): Readiness {
   }, []);
   // 기록을 모르고 추천하면 이미 외운 단어를 처음 보는 단어로 낸다.
   if (records.ready && records.checked && !records.hasRead) return "unread";
-  const settled =
-    records.hasRead && (records.checked || !patient) && (known || problem !== null || !patient);
-  return settled ? "ready" : "loading";
+  if (!records.hasRead || !(known || problem !== null || !patient)) return "loading";
+  return records.checked || !patient ? "ready" : "checking";
 }
 
-export function usePlan(): { plan: Plan; ready: true } | { plan: null; ready: false; why: "loading" | "unread" } {
+export type PlanState = { plan: Plan; state: "ready" | "checking" } | { plan: null; state: "loading" | "unread" };
+
+/** 무거운 계산이라 한 화면에서 한 번만 부르고, 문제를 푸는 동안에는 부르지 않는다. */
+export function usePlan(): PlanState {
   const { data, topics } = useWords();
   const { history, current } = useStudy();
   const { settings } = useSettings();
@@ -95,7 +100,8 @@ export function usePlan(): { plan: Plan; ready: true } | { plan: null; ready: fa
   const today = useToday();
   const readiness = useReadiness();
 
-  const words = data?.words;
+  // 다 읽기 전에는 만들지 않는다. 단어 5천 개를 하나씩 보는 일이라 올 때마다 하면 화면이 늦게 열린다.
+  const words = current && readiness !== "loading" && readiness !== "unread" ? data?.words : undefined;
   const find = useMemo(() => createWordFinder(words ?? []), [words]);
   const missed = useMemo(
     () => missedInPractice(practice.questions ?? [], practice.history, find),
@@ -105,8 +111,6 @@ export function usePlan(): { plan: Plan; ready: true } | { plan: null; ready: fa
     () => (words && today ? planToday({ words, topics, history, settings, today, missed }) : null),
     [words, topics, history, settings, today, missed],
   );
-  if (readiness === "unread") return { plan: null, ready: false, why: "unread" };
-  return plan && current && readiness === "ready"
-    ? { plan, ready: true }
-    : { plan: null, ready: false, why: "loading" };
+  if (readiness === "unread") return { plan: null, state: "unread" };
+  return plan && readiness !== "loading" ? { plan, state: readiness } : { plan: null, state: "loading" };
 }

@@ -4,11 +4,11 @@ import { useRef } from "react";
 import { createWord, findCreated } from "@/lib/words/client";
 import { readNewWord } from "@/lib/words/input";
 import type { NewWord, Word } from "@/lib/words/rules";
-import { LoadStatus } from "../load-status";
-import { PaneHeading } from "../pane-heading";
-import { openInWords } from "../shallow-link";
-import { WordForm, type FormValues } from "../word-form";
-import { useWords } from "../words-context";
+import { LoadStatus } from "./load-status";
+import { PaneHeading } from "./pane-heading";
+import { openInWords } from "./shallow-link";
+import { WordForm, type FormValues } from "./word-form";
+import { useWords } from "./words-context";
 
 const EMPTY: FormValues = { word: "", pos: "", meaning: "", topic: "", memo: "", archived: false };
 

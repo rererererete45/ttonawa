@@ -20,5 +20,5 @@ export function usePracticePlan(): { plan: PracticePlan | null; state: PracticeR
     [questions, history, settings.dailyQuestions, today],
   );
   if (!plan) return { plan: null, state: questions?.length === 0 || (!questions && !loading) ? "none" : "loading" };
-  return readiness === "ready" ? { plan, state: "ready" } : { plan: null, state: readiness };
+  return { plan: readiness === "ready" || readiness === "checking" ? plan : null, state: readiness };
 }

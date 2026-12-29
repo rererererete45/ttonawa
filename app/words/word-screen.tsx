@@ -11,10 +11,10 @@ import type { Word, WordChanges } from "@/lib/words/rules";
 import { otherMeanings } from "@/lib/words/places";
 import { BOOK_NAMES, topicOf } from "@/lib/words/view";
 import { ForgettingCurve } from "./forgetting-curve";
-import { LoadStatus } from "../load-status";
-import { BackToList, PaneHeading, PaneTitle } from "../pane-heading";
-import { WordForm, type FormValues } from "../word-form";
-import { useWords } from "../words-context";
+import { LoadStatus } from "./load-status";
+import { BackToList, PaneHeading, PaneTitle } from "./pane-heading";
+import { WordForm, type FormValues } from "./word-form";
+import { useWords } from "./words-context";
 
 export function WordScreen({ id }: { id: string }) {
   const { data } = useWords();

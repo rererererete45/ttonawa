@@ -3,7 +3,8 @@ import type { Account, Profile, User } from "next-auth";
 import { encode } from "next-auth/jwt";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import HomePage from "@/app/page";
+import OwnerLayout from "@/app/(owner)/layout";
+import HomePage from "@/app/(owner)/page";
 import { ServiceWorkerProvider } from "@/app/service-worker";
 import { authCookies, sessionCookieName } from "@/lib/auth/cookies";
 import { getAuthOptions } from "@/lib/auth/options";
@@ -37,16 +38,18 @@ const sessionFor = (email: string | undefined, secret = SECRET, maxAge?: number)
 
 async function expectDenied() {
   expect(await getOwner()).toBeNull();
-  await expect(HomePage()).rejects.toMatchObject({
-    digest: expect.stringContaining("NEXT_REDIRECT;replace;/signin;"),
-  });
+  for (const denied of [HomePage(), OwnerLayout({ children: null })]) {
+    await expect(denied).rejects.toMatchObject({
+      digest: expect.stringContaining("NEXT_REDIRECT;replace;/signin;"),
+    });
+  }
 }
 
 test("허용 이메일의 세션이면 첫 화면이 열린다", async () => {
   jar.value = await sessionFor(OWNER);
   expect(await getOwner()).toEqual({ email: OWNER });
   // 서비스 워커는 맨 위 레이아웃이 준다.
-  const page = <ServiceWorkerProvider>{await HomePage()}</ServiceWorkerProvider>;
+  const page = <ServiceWorkerProvider>{await OwnerLayout({ children: await HomePage() })}</ServiceWorkerProvider>;
   expect(renderToStaticMarkup(page)).toContain("<h1>오늘</h1>");
 });
 

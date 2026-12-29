@@ -12,11 +12,12 @@ const ACTIVATE_TIMEOUT_MS = 60_000;
 
 /**
  * ready: 인터넷 없이 최신 화면이 열린다.
+ * newer: ready인데, 지금 열린 화면은 그보다 예전 것이다. 새로 열면 바뀐다.
  * held: 새 버전을 다 받았지만 시험을 푸는 창이 있어 바꾸지 않았다. 예전 화면은 열린다.
  * update_failed: 새 버전을 받지 못했다. 예전 화면은 열린다.
  * failed: 인터넷 없이 열 수 있는 화면이 없다.
  */
-export type FilesState = "ready" | "held" | "update_failed" | "failed";
+export type FilesState = "ready" | "newer" | "held" | "update_failed" | "failed";
 
 /** 서버의 것과 같다고 확인한 서비스 워커. 이 화면을 연 뒤에 바뀐 더 새로운 버전도 들어 있다. */
 const latest = new WeakSet<ServiceWorker>();
@@ -46,7 +47,8 @@ export async function prepareFiles(
   // 버전을 알려 주지 않으면 이 화면보다 예전 것이다.
   if (update === "failed" || !now.version) return "update_failed";
   if (checked) latest.add(active);
-  return now.version === pageVersion || latest.has(active) ? "ready" : "update_failed";
+  if (now.version === pageVersion) return "ready";
+  return latest.has(active) ? "newer" : "update_failed";
 }
 
 /** 시험이 끝나 바꿀 수 있게 됐는지 다시 본다. 더 기다려야 하면 거짓 */
