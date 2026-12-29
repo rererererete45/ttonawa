@@ -54,7 +54,7 @@ test.each([
   expect(formatWordId(key as Parameters<typeof formatWordId>[0])).toBe(id);
 });
 
-test.each(["", "A-1-1", "E-01-001", "A-01-000", "a-01-001", "A-01-0001", "A-01-001 "])(
+test.each(["", "A-1-1", "F-01-001", "A-01-000", "a-01-001", "A-01-0001", "A-01-001 "])(
   "키가 아니다: %j",
   (id) => expect(parseWordId(id)).toBeNull(),
 );

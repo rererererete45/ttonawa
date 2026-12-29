@@ -62,7 +62,7 @@ export function readNewWord(body: Record<string, unknown>): NewWord {
   return values as NewWord;
 }
 
-/** 교재 단어(A~C)의 주제는 Day로 정해지므로 내 단어장(D)에서만 고칠 수 있다. */
+/** 교재 단어의 주제는 Day로 정해지거나 없으므로 내 단어장(D)에서만 고칠 수 있다. */
 export function readWordChanges(body: Record<string, unknown>, book: Book): WordChanges {
   const allowed = [...TEXT_FIELDS, "archived"].filter((name) => book === "D" || name !== "topic");
   const { problems, values } = readFields(body, allowed);

@@ -109,7 +109,7 @@ export function startSession(
   const mixed = order === "mixed" ? shuffle(usable, random) : usable;
   const queue = (count > 0 ? mixed.slice(0, count) : mixed).map((word) => ({ word, missedAt: null }));
   return ask({
-    pool: createPool(words),
+    pool: createPool(words, chosen),
     seed: random.seed(),
     total: queue.length,
     round: 1,

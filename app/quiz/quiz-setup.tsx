@@ -6,7 +6,7 @@ import { usePlan } from "@/app/study";
 import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
 import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
-import { BOOK_NAMES, BOOKS, type Topics } from "@/lib/words/view";
+import { BOOK_NAMES, BOOKS, booksIn, hasDayTopic, type Topics } from "@/lib/words/view";
 import { canVibrate, readSetupText, setSound, setVibration, soundOn, vibrationOn } from "./device";
 import { useWrongWords, WrongNote } from "./wrong-note";
 
@@ -32,13 +32,14 @@ export function QuizSetup({
   );
   const [vibrate, setVibrate] = useState(vibrationOn);
   const [sound, setSoundState] = useState(soundOn);
-  const available = BOOKS.filter((book) => words.some((word) => word.book === book && !word.archived));
+  const available = booksIn(words);
   const wrongWords = useWrongWords(words);
   const { plan } = usePlan();
   const inNote = scope === "wrong";
   const chosen = inNote ? wrongWords.map(({ word }) => word) : wordsInRange(words, setup);
   const questions = setup.count > 0 ? Math.min(setup.count, chosen.length) : chosen.length;
   const usesDays = setup.books.some((book) => book !== "D");
+  const showTopics = setup.books.some(hasDayTopic);
 
   const toggle = (book: Book) =>
     setSetup((before) => ({
@@ -58,7 +59,7 @@ export function QuizSetup({
       >
         {days.map(([day, topic]) => (
           <option key={day} value={day}>
-            Day {day} {topic}
+            Day {day} {showTopics && topic}
           </option>
         ))}
       </select>

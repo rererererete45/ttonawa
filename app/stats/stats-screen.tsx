@@ -181,7 +181,7 @@ function TopicList({
     };
   }, [history, words, topics, today]);
   const name = (key: string) => {
-    if (key.startsWith("D ")) return key.slice(2) || "주제 없는 내 단어";
+    if (key.startsWith("D ")) return key.slice(2) || "주제 없는 단어";
     return `Day ${key} ${topics.get(Number(key)) ?? ""}`.trim();
   };
   const percent = (rate: number) => `${Math.round(rate * 100)}`;

@@ -1,4 +1,5 @@
 // 시험 범위: 책, Day, 문제 수
+import { placesOf, seenAt } from "@/lib/words/places";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOKS } from "@/lib/words/view";
 
@@ -29,10 +30,15 @@ export function parseSetup(text: string | null, days: readonly number[]): Setup 
     : DEFAULT_SETUP;
 }
 
-/** 내 단어장에는 Day가 없어 Day 범위와 관계없이 모두 들어간다. 보관한 단어는 뺀다. */
+/**
+ * 내 단어장에는 Day가 없어 Day 범위와 관계없이 모두 들어간다. 보관한 단어는 뺀다.
+ * 여러 책에 있는 단어는 한 번만 넣고, 고른 책의 뜻으로 낸다.
+ */
 export function wordsInRange(words: readonly Word[], { books, from, to }: Setup): Word[] {
-  return words.filter(
-    ({ archived, book, day }) =>
-      !archived && books.includes(book) && (book === "D" || (day >= from && day <= to)),
-  );
+  return words.flatMap((word) => {
+    const place = placesOf(word).find(
+      ({ book, day }) => books.includes(book) && (book === "D" || (day >= from && day <= to)),
+    );
+    return place && !word.archived ? [seenAt(word, place)] : [];
+  });
 }

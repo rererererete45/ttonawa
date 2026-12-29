@@ -3,15 +3,13 @@ import { StoreError } from "@/lib/store/errors";
 import type { SheetsClient } from "@/lib/store/sheets/client";
 import { toKstIso } from "@/lib/time";
 import { loadWordTable, toWordRow, type WordTable } from "@/lib/store/words";
-import { SOURCE_BOOKS, type SourceWord } from "./source";
+import type { SourceWord } from "./source";
 
 /** 요청 하나에 넣는 행 수. 요청마다 전부 들어가거나 전혀 들어가지 않는다. */
 const BATCH_SIZE = 1000;
 
 const countByBook = (words: readonly SourceWord[]): string =>
-  SOURCE_BOOKS.map(
-    ({ book }) => `${book} ${words.filter((word) => word.book === book).length}개`,
-  ).join(", ");
+  [...Map.groupBy(words, ({ book }) => book)].map(([book, each]) => `${book} ${each.length}개`).join(", ");
 
 function duplicateIds(table: WordTable): string[] {
   return [...table.rowsById].filter(([, rows]) => rows.length > 1).map(([id]) => id);

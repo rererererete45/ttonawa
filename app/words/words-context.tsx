@@ -7,6 +7,7 @@ import {
 import { keepWords, loadKeptWords } from "@/lib/offline/browser";
 import { loadWords } from "@/lib/words/client";
 import type { KeptWords } from "@/lib/words/device-words";
+import { foldWords } from "@/lib/words/places";
 import type { Word, WordsResponse } from "@/lib/words/rules";
 import { topicsByDay, type Topics } from "@/lib/words/view";
 
@@ -18,7 +19,7 @@ const RECHECK_MS = 15_000;
 const RETRY_MS = 10_000;
 
 interface WordsState {
-  /** 아직 한 번도 받지 못했으면 null */
+  /** 아직 한 번도 받지 못했으면 null. 여러 책에 있는 같은 단어는 하나로 합쳐져 있다. */
   data: WordsResponse | null;
   topics: Topics;
   loading: boolean;
@@ -55,7 +56,9 @@ function watchOnline(changed: () => void) {
 }
 
 export function WordsProvider({ account, children }: { account: string; children: ReactNode }) {
-  const [data, setData] = useState<KeptWords | null>(null);
+  /** 시트에서 읽은 그대로 */
+  const [read, setRead] = useState<KeptWords | null>(null);
+  const data = useMemo(() => read && { ...read, words: [...foldWords(read.words)] }, [read]);
   const [kept, setKept] = useState<WordsState["kept"]>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -72,12 +75,12 @@ export function WordsProvider({ account, children }: { account: string; children
   const show = useCallback(
     (next: KeptWords) => {
       latest.current = next;
-      setData(next);
+      setRead(next);
       if (saved.current === next) return;
       void keepWords(account, next).then((count) => {
         if (latest.current !== next) return;
         if (count !== null) saved.current = next;
-        setKept(count ?? "failed");
+        setKept(count === null ? "failed" : foldWords(next.words).length);
       });
     },
     [account],
@@ -135,7 +138,7 @@ export function WordsProvider({ account, children }: { account: string; children
       if (words && !latest.current) {
         saved.current = words;
         show(words);
-        setKept(words.words.length);
+        setKept(foldWords(words.words).length);
       }
       void refresh();
     }, 0);

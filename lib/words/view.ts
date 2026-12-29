@@ -1,13 +1,26 @@
 // 단어장 화면이 쓰는 계산. 화면 코드와 떼어 두어 따로 시험한다.
-import type { Book, Word, WordsResponse } from "./rules";
+import { posParts } from "./compare";
+import { placesOf, seenAt } from "./places";
+import { parseWordId, type Book, type Word, type WordsResponse } from "./rules";
 
 export const BOOK_NAMES: Record<Book, string> = {
   A: "기본",
   B: "800점",
   C: "900점",
+  E: "비밀과외",
   D: "내 단어장",
 };
+/** 화면에 늘어놓는 순서 */
 export const BOOKS = Object.keys(BOOK_NAMES) as Book[];
+/** Day마다 주제가 있고 책끼리 같은 책. 내 단어장은 단어마다 적고, 비밀과외에는 주제가 없다. */
+const WITH_TOPICS: readonly Book[] = ["A", "B", "C"];
+export const hasDayTopic = (book: Book): boolean => WITH_TOPICS.includes(book);
+
+/** 시험에 낼 수 있는 단어가 있는 책 */
+export const booksIn = (words: readonly Word[]): Book[] => {
+  const found = new Set(words.filter(({ archived }) => !archived).flatMap((word) => placesOf(word).map(({ book }) => book)));
+  return BOOKS.filter((book) => found.has(book));
+};
 
 /** Day별 주제. 책마다 표기가 조금 달라 A책의 이름으로 통일한다 (명세서 3.2). */
 export type Topics = ReadonlyMap<number, string>;
@@ -20,23 +33,21 @@ export function topicsByDay(words: readonly Word[]): Topics {
   return topics;
 }
 
-/** 내 단어장은 Day가 없으므로 적어 둔 주제를 그대로 쓴다. */
-export function topicOf(word: Word, topics: Topics): string {
-  return word.book === "D" ? word.topic : (topics.get(word.day) ?? word.topic);
+/** Day에 주제가 없는 책은 단어에 적어 둔 주제를 쓴다. */
+export function topicOf({ word_id, topic }: Word, topics: Topics): string {
+  // 비밀과외에서 본 단어도 주제는 원래 책의 것이다.
+  const key = parseWordId(word_id)!;
+  return hasDayTopic(key.book) ? (topics.get(key.day) ?? topic) : topic;
 }
 
-/** 예: `기본 · Day 1 채용`, `내 단어장` */
+/** 예: `기본 · Day 1 채용`, `비밀과외 · Day 3`, `내 단어장` */
 export function placeOf(word: Word, topics: Topics): string {
-  const topic = topicOf(word, topics);
+  const topic = word.book === "E" ? "" : topicOf(word, topics);
   const place = word.book === "D" ? topic : `Day ${word.day} ${topic}`.trim();
   return [BOOK_NAMES[word.book], place].filter(Boolean).join(" · ");
 }
 
-/** `명사, 동사`처럼 품사가 여럿인 단어는 각각의 품사에서 모두 나온다. */
-const posParts = (pos: string): string[] =>
-  pos.split(",").map((part) => part.trim()).filter(Boolean);
-
-/** 단어장에 있는 품사. 많은 순 */
+/** 단어장에 있는 품사. 많은 순. `명사, 동사`처럼 품사가 여럿인 단어는 각각의 품사에서 모두 센다. */
 export function listPos(words: readonly Word[]): string[] {
   const counts = new Map<string, number>();
   for (const { pos } of words) {
@@ -56,17 +67,25 @@ export const NO_FILTER: Filter = { book: "", day: 0, pos: "", query: "" };
 
 const plain = (text: string) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** 검색은 단어와 뜻에서 찾는다. */
+/** 검색은 단어와 뜻에서 찾는다. 책이나 Day를 고르면 그 자리에서 본 단어를 그 책의 순서로 돌려준다. */
 export function filterWords(words: readonly Word[], filter: Filter): readonly Word[] {
   const query = plain(filter.query);
   if (!query && !filter.book && !filter.day && !filter.pos) return words;
-  return words.filter(
-    (each) =>
-      (!filter.book || each.book === filter.book) &&
-      (!filter.day || each.day === filter.day) &&
-      (!filter.pos || posParts(each.pos).includes(filter.pos)) &&
-      (!query || plain(each.word).includes(query) || plain(each.meaning).includes(query)),
-  );
+  const found: Word[] = [];
+  for (const word of words) {
+    const places = placesOf(word);
+    const place = places.find(
+      ({ book, day }) => (!filter.book || book === filter.book) && (!filter.day || day === filter.day),
+    );
+    if (
+      place &&
+      (!filter.pos || places.some(({ pos }) => posParts(pos).includes(filter.pos))) &&
+      (!query || plain(word.word).includes(query) || places.some(({ meaning }) => plain(meaning).includes(query)))
+    ) {
+      found.push(seenAt(word, place));
+    }
+  }
+  return filter.book ? found.sort((a, b) => a.day - b.day || a.no - b.no) : found;
 }
 
 export interface SkippedGroup {

@@ -65,6 +65,14 @@
   font-size: 0.875rem;
 }
 
+/* 휴대폰에서 여섯 칸이면 이름이 서로 붙는다. */
+@media (max-width: 30rem) {
+  .books:has(label:nth-child(6)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .skipped {
   color: var(--text-muted);
   font-size: 0.9375rem;

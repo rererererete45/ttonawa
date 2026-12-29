@@ -13,7 +13,7 @@ import type { SettingsStore } from "@/lib/settings/store";
 import type { CopyState } from "@/lib/study/study";
 import { InputError } from "@/lib/words/input";
 import type { Book, Word } from "@/lib/words/rules";
-import { BOOK_NAMES, BOOKS } from "@/lib/words/view";
+import { BOOK_NAMES, BOOKS, booksIn } from "@/lib/words/view";
 
 const number = new Intl.NumberFormat("ko-KR");
 
@@ -94,7 +94,7 @@ function SettingsFields({
   onEdit: () => void;
   onSave: (changes: SettingChanges) => Promise<void>;
 }) {
-  const available = BOOKS.filter((book) => words.some((word) => word.book === book && !word.archived));
+  const available = booksIn(words);
   const [daily, setDaily] = useState(`${settings.dailyWords}`);
   const [books, setBooks] = useState<readonly Book[]>(settings.books ?? available);
   const [fields, setFields] = useState<Record<string, string>>({});
