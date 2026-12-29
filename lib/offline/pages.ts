@@ -7,6 +7,9 @@ export const OFFLINE_PAGES = [
   "/quiz?scope=today",
   "/quiz?scope=wrong",
   "/quiz/practice",
+  "/listen",
+  // 어느 편이든 서버가 같은 화면을 준다. 글과 음원은 기기에서 채운다.
+  "/listen/article",
   "/stats",
   "/settings",
   "/words",
@@ -23,8 +26,9 @@ export function offlinePageOf({ pathname, searchParams }: URL): OfflinePage | nu
     return page === "/quiz?scope=today" || page === "/quiz?scope=wrong" ? page : "/quiz";
   }
   switch (pathname) {
-    case "/": case "/quiz/practice": case "/stats": case "/settings": case "/words": case "/words/new": return pathname;
+    case "/": case "/quiz/practice": case "/listen": case "/stats": case "/settings": case "/words": case "/words/new": return pathname;
   }
+  if (/^\/listen\/[^/]+$/.test(pathname)) return "/listen/article";
   return /^\/words\/[^/]+$/.test(pathname) ? "/words/word" : null;
 }
 

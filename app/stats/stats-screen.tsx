@@ -36,6 +36,7 @@ export function StatsScreen() {
   const waiting = !records.hasRead && !records.checked;
   const shown = data && today && !waiting && (current || history.size > 0);
   const hasPractice = practice.history.size > 0;
+  const hasListened = practice.listened.size > 0;
   return (
     <main className="page stats">
       <h1>기록</h1>
@@ -47,7 +48,7 @@ export function StatsScreen() {
         </p>
       )}
       {shown &&
-        (history.size > 0 || hasPractice ? (
+        (history.size > 0 || hasPractice || hasListened ? (
           <>
             {history.size > 0 && (
               <>
@@ -55,7 +56,7 @@ export function StatsScreen() {
                 <Coming history={history} words={data.words} today={today} />
               </>
             )}
-            <Days history={history} practice={practice.history} today={today} />
+            <Days history={history} practice={practice.history} listened={practice.listened} today={today} />
             {hasPractice && practice.questions && (
               <PracticeKinds questions={practice.questions} history={practice.history} />
             )}
@@ -134,13 +135,14 @@ function Coming({ history, words, today }: { history: History; words: readonly W
 
 /** 월요일부터 시작하는 달력. 날을 누르면 그날 푼 수를 아래에 적는다. */
 function Days({
-  history, practice, today,
+  history, practice, listened, today,
 }: {
   history: History;
   practice: PracticeHistory;
+  listened: PracticeHistory;
   today: string;
 }) {
-  const days = useMemo(() => countByDay(history, practice), [history, practice]);
+  const days = useMemo(() => countByDay(history, practice, listened), [history, practice, listened]);
   const [picked, setPicked] = useState<string | null>(null);
   const monday = addDays(today, -((weekdayIndex(today) + 6) % 7));
   const start = addDays(monday, -7 * (WEEKS - 1));

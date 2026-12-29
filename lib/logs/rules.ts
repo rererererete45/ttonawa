@@ -1,10 +1,11 @@
 // 답안 기록의 모양 (명세서 8장 logs). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
+import { parseLineId } from "@/lib/listening/rules";
 import { parseQuestionId } from "@/lib/practice/rules";
 import { parseWordId } from "@/lib/words/rules";
 
 /** 실전 문제의 답. word_id 칸에는 문제 번호를, word 칸에는 정답을 적는다. */
 export const PRACTICE_TYPES = ["part5", "part6", "part7"] as const;
-export const Q_TYPES = ["en2ko", "ko2en", "type", "blank", "card", "import", ...PRACTICE_TYPES] as const;
+export const Q_TYPES = ["en2ko", "ko2en", "type", "blank", "card", "import", ...PRACTICE_TYPES, "dictation"] as const;
 export const SCOPES = ["today", "range", "wrong", "words"] as const;
 export const DEVICES = ["android", "windows", "mac", "other"] as const;
 
@@ -36,9 +37,17 @@ export interface LogEntry {
 export const isPractice = ({ q_type }: Pick<LogEntry, "q_type">): boolean =>
   (PRACTICE_TYPES as readonly string[]).includes(q_type);
 
+/** 듣기의 빈칸을 채운 기록인가. word_id 칸에는 줄의 번호를, word 칸에는 빈칸의 정답을 적는다. */
+export const isDictation = ({ q_type }: Pick<LogEntry, "q_type">): boolean => q_type === "dictation";
+
+/** 단어의 복습일과 오답노트에 쓰는 기록인가 */
+export const isAboutWord = (entry: Pick<LogEntry, "q_type">): boolean => !isPractice(entry) && !isDictation(entry);
+
 /** 기록이 가리키는 번호가 유형에 맞는가 */
-export const hasValidId = ({ word_id, q_type }: Pick<LogEntry, "word_id" | "q_type">): boolean =>
-  isPractice({ q_type }) ? parseQuestionId(word_id) !== null : parseWordId(word_id) !== null;
+export const hasValidId = ({ word_id, q_type }: Pick<LogEntry, "word_id" | "q_type">): boolean => {
+  if (isPractice({ q_type })) return parseQuestionId(word_id) !== null;
+  return (isDictation({ q_type }) ? parseLineId(word_id) : parseWordId(word_id)) !== null;
+};
 
 /** 요청 하나에 담는 한도. 서버의 본문 한도보다 작게 나눈다. */
 export const MAX_ENTRIES = 100;

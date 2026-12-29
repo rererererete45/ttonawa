@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useWords } from "@/app/words/words-context";
 import type { WordFinder } from "@/lib/practice/link";
-import { LETTERS, sourceOf, type Question, type Term } from "@/lib/practice/rules";
+import { LETTERS, sourceOf, type Question } from "@/lib/practice/rules";
 import type { PracticeAnswer } from "@/lib/practice/session";
 import { toNewWord } from "@/lib/practice/terms";
 import { createWord, findCreated } from "@/lib/words/client";
 import { InputError } from "@/lib/words/input";
+import type { NewWord } from "@/lib/words/rules";
 
 /** 답한 뒤에 보여 주는 해설지. 맞혔어도 까닭이 맞았는지 볼 수 있게 늘 보인다. */
 export function Explanation({
@@ -71,7 +72,7 @@ export function Explanation({
                 <li key={term.text} data-key={term.isKey}>
                   <b lang="en">{term.text}</b>
                   <span>{term.meaning}</span>
-                  <AddTerm term={term} question={question} known={find(term.text) !== null} />
+                  <AddTerm values={toNewWord(term, question)} known={find(term.text) !== null} />
                 </li>
               ))}
             </ul>
@@ -111,7 +112,7 @@ const LABELS: Record<Exclude<Adding, "added">, string> = {
 };
 
 /** 해설의 어휘를 내 단어장에 넣는다. 이미 단어장에 있으면 넣을 수 없다. */
-function AddTerm({ term, question, known }: { term: Term; question: Question; known: boolean }) {
+export function AddTerm({ values, known }: { values: NewWord; known: boolean }) {
   const { data, offline, put, refresh } = useWords();
   const [state, setState] = useState<Adding>("idle");
   /** 저장됐는지 모를 때 비교할, 보내기 전의 단어 */
@@ -120,7 +121,6 @@ function AddTerm({ term, question, known }: { term: Term; question: Question; kn
   if (known && state === "idle") return <small>단어장에 있음</small>;
   if (!data || offline) return null;
 
-  const values = toNewWord(term, question);
   async function add() {
     const ids = new Set(data!.words.map(({ word_id }) => word_id));
     setBefore(ids);
@@ -147,7 +147,7 @@ function AddTerm({ term, question, known }: { term: Term; question: Question; kn
     <button
       type="button"
       disabled={state === "busy" || state === "signed_out"}
-      aria-label={`${term.text} ${LABELS[state]}`}
+      aria-label={`${values.word} ${LABELS[state]}`}
       onClick={() => void (state === "unknown" ? check() : add())}
     >
       {LABELS[state]}

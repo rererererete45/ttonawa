@@ -1,6 +1,6 @@
 // 오답노트 (명세서 5.4). 기록만 보고 계산하므로 언제 다시 계산해도 같다.
 import { kstDay } from "@/lib/time";
-import { isPractice, parseAnsweredAt, type LogEntry } from "./rules";
+import { isAboutWord, parseAnsweredAt, type LogEntry } from "./rules";
 
 export interface WrongNoteItem {
   word_id: string;
@@ -21,7 +21,7 @@ export function wrongNote(entries: readonly LogEntry[]): WrongNoteItem[] {
   const firstTries = new Map<string, { entry: LogEntry; time: number }>();
   for (const entry of entries) {
     // 기존 암기장에서 가져온 기록은 시험이 아니고, 실전 문제는 따로 모은다.
-    if (entry.attempt !== 1 || entry.q_type === "import" || isPractice(entry)) continue;
+    if (entry.attempt !== 1 || entry.q_type === "import" || !isAboutWord(entry)) continue;
     const time = parseAnsweredAt(entry.answered_at);
     if (time !== null) firstTries.set(entry.log_id, { entry, time });
   }

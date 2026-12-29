@@ -23,6 +23,10 @@ export const TAB_COLUMNS = {
     "question_id", "day", "no", "part", "kind", "question", "a", "b", "c", "d",
     "answer", "ko", "note", "terms", "archived", "updated_at",
   ],
+  listening: [
+    "line_id", "section", "title", "title_ko", "audio", "en", "ko", "start", "end", "times", "terms",
+    "archived", "updated_at",
+  ],
 } as const;
 
 export type TabName = keyof typeof TAB_COLUMNS;

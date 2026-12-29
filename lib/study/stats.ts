@@ -1,12 +1,12 @@
 // 기록 화면과 오늘 화면의 숫자
-import { NO_PRACTICE, type PracticeHistory } from "@/lib/practice/history";
+import type { PracticeHistory } from "@/lib/practice/history";
 import { addDays } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
 import type { History, WordStudy } from "./history";
 
 export interface DayCount {
   day: string;
-  /** 그날 첫 시도로 답한 수. 카드와 실전 문제도 센다. */
+  /** 그날 첫 시도로 답한 수. 카드와 실전 문제, 듣기의 빈칸도 센다. */
   count: number;
   /** 틀린 수. 실전 문제에서 찍어서 맞힌 것도 넣는다. */
   wrongs: number;
@@ -14,7 +14,7 @@ export interface DayCount {
 
 /** 공부한 날마다 센다. 가져온 기록은 그날 공부한 것이 아니라 뺀다. */
 export function countByDay(
-  history: History, practice: PracticeHistory = NO_PRACTICE,
+  history: History, ...solved: readonly PracticeHistory[]
 ): ReadonlyMap<string, DayCount> {
   const days = new Map<string, DayCount>();
   const add = ({ day, correct }: { day: string; correct: boolean }) => {
@@ -22,7 +22,7 @@ export function countByDay(
     days.set(day, { day, count: known.count + 1, wrongs: known.wrongs + (correct ? 0 : 1) });
   };
   for (const { tries } of history.values()) tries.filter(({ isImport }) => !isImport).forEach(add);
-  for (const { tries } of practice.values()) tries.forEach(add);
+  for (const each of solved) for (const { tries } of each.values()) tries.forEach(add);
   return days;
 }
 

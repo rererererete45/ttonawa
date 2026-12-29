@@ -3,6 +3,7 @@
 import {
   createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode,
 } from "react";
+import { isDictation } from "@/lib/logs/rules";
 import { openQuestions } from "@/lib/practice/browser";
 import { NO_PRACTICE, practiceHistoryOf, type PracticeHistory } from "@/lib/practice/history";
 import { NO_QUESTIONS, type QuestionsState, type QuestionStore } from "@/lib/practice/store";
@@ -11,8 +12,10 @@ import { useRecords } from "./records";
 export interface PracticeState extends QuestionsState {
   /** 푼 문제마다의 상태. 못 올린 기록까지 넣어 계산한다. */
   history: PracticeHistory;
+  /** 듣기에서 빈칸을 채운 줄마다의 상태 */
+  listened: PracticeHistory;
 }
-const PracticeContext = createContext<PracticeState>({ ...NO_QUESTIONS, history: NO_PRACTICE });
+const PracticeContext = createContext<PracticeState>({ ...NO_QUESTIONS, history: NO_PRACTICE, listened: NO_PRACTICE });
 
 const nothing = () => () => undefined;
 const none = () => NO_QUESTIONS;
@@ -28,7 +31,8 @@ export function PracticeProvider({ account, children }: { account: string; child
   const loaded = useSyncExternalStore(store?.subscribe ?? nothing, store?.snapshot ?? none, none);
   const { entries } = useRecords().records;
   const history = useMemo(() => practiceHistoryOf(entries), [entries]);
-  const state = useMemo(() => ({ ...loaded, history }), [loaded, history]);
+  const listened = useMemo(() => practiceHistoryOf(entries, isDictation), [entries]);
+  const state = useMemo(() => ({ ...loaded, history, listened }), [loaded, history, listened]);
   return <PracticeContext value={state}>{children}</PracticeContext>;
 }
 

@@ -79,10 +79,11 @@ function solvesOf(logs: Iterable<{ entry: LogEntry; time: number }>): Solve[] {
   return [...bySession.values()];
 }
 
-export function practiceHistoryOf(entries: readonly LogEntry[]): PracticeHistory {
+/** includes를 바꾸면 듣기의 빈칸처럼 다른 문제의 상태도 같은 규칙으로 계산한다. */
+export function practiceHistoryOf(entries: readonly LogEntry[], includes = isPractice): PracticeHistory {
   const byQuestion = new Map<string, Map<string, { entry: LogEntry; time: number }>>();
   for (const entry of entries) {
-    const time = isPractice(entry) ? parseAnsweredAt(entry.answered_at) : null;
+    const time = includes(entry) ? parseAnsweredAt(entry.answered_at) : null;
     if (time === null) continue;
     const known = byQuestion.get(entry.word_id) ?? new Map();
     // 겹친 log_id는 한 번만 센다.
