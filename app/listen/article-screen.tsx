@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fold } from "@/app/fold";
 import { usePractice } from "@/app/practice";
 import { AddTerm } from "@/app/quiz/practice/explanation";
 import { useRecords } from "@/app/records";
@@ -20,6 +21,7 @@ import { guessPos } from "@/lib/practice/terms";
 import { DictationResult, DictationRound } from "./dictation";
 import { ListenProblem } from "./listen-panes";
 import { Script } from "./script";
+import { Switch, useKeptSwitch } from "./switch";
 import type { Listening, Problem } from "./use-listening";
 
 const RATES = [0.7, 0.85, 1];
@@ -75,7 +77,8 @@ export function ArticleScreen({ article, audioOf }: { article: Article; audioOf:
   const { listened } = usePractice();
   const [rate, setRate] = useState(1);
   const [shadow, setShadow] = useState(false);
-  const [korean, setKorean] = useState(false);
+  const [english, setEnglish] = useKeptSwitch("english", true);
+  const [korean, setKorean] = useKeptSwitch("korean", false);
   const [round, setRound] = useState<Dictation | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const playing = usePlaying(player);
@@ -142,10 +145,6 @@ export function ArticleScreen({ article, audioOf }: { article: Article; audioOf:
             </button>
           )}
         </div>
-        <label className="switch">
-          <input type="checkbox" checked={korean} onChange={(event) => setKorean(event.target.checked)} />
-          해석 보기
-        </label>
       </header>
       {problem && (
         <>
@@ -155,13 +154,16 @@ export function ArticleScreen({ article, audioOf }: { article: Article; audioOf:
           </button>
         </>
       )}
+      {!english && <p className="hint">막대를 누르면 그 문장만 보여요.</p>}
       <Script
-        lines={lines} playing={playing} korean={korean}
+        lines={lines} playing={playing} english={english} korean={korean}
         onPlay={player && ((index) => void player.play(index, index, shadow))}
       />
       {terms.length > 0 && <Terms terms={terms} source={`CNN News Light ${book} ${no}편`} />}
       <footer>
         <div className="controls">
+          <Switch label="영어 자막" on={english} onChange={setEnglish} />
+          <Switch label="해석" on={korean} onChange={setKorean} />
           <div className="picks" role="group" aria-label="속도">
             {RATES.map((each) => (
               <button key={each} type="button" aria-pressed={rate === each} onClick={() => setRate(each)}>
@@ -199,8 +201,7 @@ function Terms({ terms, source }: { terms: Article["terms"]; source: string }) {
   const { data } = useWords();
   const find = useMemo(() => createWordFinder(data?.words ?? []), [data]);
   return (
-    <details className="article-terms">
-      <summary>어휘와 표현 {terms.length}개</summary>
+    <Fold id="listen.terms" title={`어휘와 표현 ${terms.length}개`} startsOpen={false} className="article-terms">
       <ul className="terms">
         {terms.map((term) => (
           <li key={term.text} data-key={term.isKey}>
@@ -213,6 +214,6 @@ function Terms({ terms, source }: { terms: Article["terms"]; source: string }) {
           </li>
         ))}
       </ul>
-    </details>
+    </Fold>
   );
 }

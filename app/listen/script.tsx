@@ -1,15 +1,16 @@
 "use client";
 
-import { Fragment, memo, useEffect, useRef, type CSSProperties } from "react";
+import { Fragment, memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Playing } from "@/lib/listening/player";
 import { plainOf, type Line } from "@/lib/listening/rules";
 
-/** 본문. 말하는 낱말에 불이 들어오고, 줄마다 따로 들을 수 있다. */
+/** 본문. 말하는 낱말에 불이 들어오고, 줄마다 따로 들을 수 있다. 영어를 가리면 글자 대신 막대가 보인다. */
 export function Script({
-  lines, playing, korean, onPlay,
+  lines, playing, english, korean, onPlay,
 }: {
   lines: readonly Line[];
   playing: Playing;
+  english: boolean;
   korean: boolean;
   onPlay: ((index: number) => void) | null;
 }) {
@@ -24,7 +25,9 @@ export function Script({
         const now = playing.line === index;
         return (
           <ScriptLine
-            key={line.line_id} line={line} index={index} now={now} korean={korean} canPlay={onPlay !== null}
+            // 스위치를 바꾸면 한 줄씩 열어 본 것은 다시 가린다.
+            key={`${line.line_id} ${english}`}
+            line={line} index={index} now={now} english={english} korean={korean} canPlay={onPlay !== null}
             word={now ? playing.word : -1} turn={now ? playing.turn : null} play={play}
           />
         );
@@ -34,23 +37,30 @@ export function Script({
 }
 
 const ScriptLine = memo(function ScriptLine({
-  line, index, now, word, turn, korean, canPlay, play,
+  line, index, now, word, turn, english, korean, canPlay, play,
 }: {
   line: Line;
   index: number;
   now: boolean;
   word: number;
   turn: number | null;
+  english: boolean;
   korean: boolean;
   canPlay: boolean;
   play: { readonly current: ((index: number) => void) | null };
 }) {
   const row = useRef<HTMLLIElement>(null);
+  const [peeked, setPeeked] = useState(false);
   useEffect(() => {
     if (!now) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     row.current?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
   }, [now]);
+  const words = plainOf(line.en).split(" ").map((text, at) => (
+    <Fragment key={at}>
+      <span data-lit={at === word}>{text}</span>{" "}
+    </Fragment>
+  ));
   return (
     <li ref={row} data-now={now}>
       <button type="button" className="one" disabled={!canPlay} aria-label={`${index + 1}번째 문장 듣기`} onClick={() => play.current?.(index)}>
@@ -59,13 +69,18 @@ const ScriptLine = memo(function ScriptLine({
         </svg>
       </button>
       <div>
-        <p lang="en">
-          {plainOf(line.en).split(" ").map((text, at) => (
-            <Fragment key={at}>
-              <span data-lit={at === word}>{text}</span>{" "}
-            </Fragment>
-          ))}
-        </p>
+        {english ? (
+          <p className="en" lang="en">
+            {words}
+          </p>
+        ) : (
+          <button
+            type="button" className="en" lang={peeked ? "en" : undefined} data-hidden={!peeked}
+            aria-label={peeked ? undefined : `${index + 1}번째 문장 글 보기`} onClick={() => setPeeked(!peeked)}
+          >
+            {words}
+          </button>
+        )}
         {korean && line.ko && <p className="ko">{line.ko}</p>}
         {turn !== null && (
           <p className="turn" style={{ "--length": turn } as CSSProperties}>
