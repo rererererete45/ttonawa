@@ -47,12 +47,17 @@ export function nextLine(state: Dictation): Dictation {
   return { ...state, queue, phase: queue.length > 0 ? "ask" : "done" };
 }
 
+/** 줄의 첫 낱말이라 대문자가 된 것만 소문자로. 그대로 두면 첫 빈칸의 답이 드러난다. */
+const choicesOf = ({ en }: Line): string[] =>
+  blanksOf(en).map((text, index) =>
+    index === 0 && /^\W*\[\[[A-Z][a-z]/.test(en) ? text[0].toLowerCase() + text.slice(1) : text);
+
 /** 고를 보기. 정답을 모두 넣고, 같은 편의 다른 빈칸에서 낱말 수가 비슷한 것을 골라 섞는다. */
 export function chipsOf(line: Line, lines: readonly Line[], random: Random): string[] {
-  const answers = blanksOf(line.en);
+  const answers = choicesOf(line);
   const size = (text: string) => text.split(" ").length;
   const taken = [...answers];
-  const others = shuffle(lines.flatMap(({ en }) => blanksOf(en)), random)
+  const others = shuffle(lines.flatMap(choicesOf), random)
     .map((text) => ({ text, far: Math.min(...answers.map((answer) => Math.abs(size(answer) - size(text)))) }))
     .sort((a, b) => a.far - b.far);
   const extra = Math.max(3, 4 - answers.length);

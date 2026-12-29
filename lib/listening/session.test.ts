@@ -57,6 +57,13 @@ test("보기에는 정답이 모두 있고, 겹치지 않으며, 같은 편의 �
   }
 });
 
+test("줄의 첫 낱말이 빈칸이면 보기를 소문자로 시작한다. 가운데의 이름은 그대로 둔다", () => {
+  const { lines: each } = sampleArticle("[[Zorping a blim]] is fun.", "They met [[Mr. Grebble]].", '"[[Flarn]] it," he said.', "[[ZBC]] called.");
+  const chips = chipsOf(each[0], each, createRandom(1));
+  expect(chips.toSorted()).toEqual(["Mr. Grebble", "ZBC", "flarn", "zorping a blim"]);
+  expect(answerLine(startDictation(each), ["zorping a blim"], 1).answers[0].correct).toBe(true);
+});
+
 test("푼 답은 서버의 검사를 통과하고, 단어의 복습일과 오답노트에는 들어가지 않는다", () => {
   const run = { session_id: crypto.randomUUID(), scope: "range", device: "android" } as const;
   const log = (round: Dictation) => toDictationEntry(round.answers.at(-1)!, run, Date.parse("2026-12-29T01:00:00Z"), crypto.randomUUID());
