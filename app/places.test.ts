@@ -15,7 +15,7 @@ test("메뉴는 하나만 켜진다. 실전 문제에서 단어 시험까지 켜
   expect(["/quizzes", "/signin"].map(currentPlace)).toEqual([null, null]);
 });
 
-test("뒤로 가면 앱을 나가는 화면은 아래쪽 탭으로 여는 다섯뿐이다. 그 아래 화면과 설정은 들어온 화면으로 간다", () => {
-  expect(["/", "/quiz", "/quiz/practice", "/words", "/stats"].every(isTab)).toBe(true);
-  expect(["/words/new", "/words/A-01-001", "/settings", "/signin", "/sheet", "/quizzes"].some(isTab)).toBe(false);
+test("뒤로 가면 앱을 나가는 화면은 아래쪽 탭으로 여는 여섯뿐이다. 그 아래 화면과 설정은 들어온 화면으로 간다", () => {
+  expect(["/", "/quiz", "/quiz/practice", "/listen", "/words", "/stats"].every(isTab)).toBe(true);
+  expect(["/listen/1-01", "/words/new", "/words/A-01-001", "/settings", "/signin", "/sheet", "/quizzes"].some(isTab)).toBe(false);
 });
