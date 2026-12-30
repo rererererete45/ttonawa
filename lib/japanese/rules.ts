@@ -1,8 +1,16 @@
 // 일본어 한자와 낱말의 모양 (명세서 3.6). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
 import type { Word } from "@/lib/words/rules";
 
-/** 30일 커리큘럼 */
+/** 한자 원본이 나눈 날수 */
 export const COURSE_DAYS = 30;
+
+/** 쉬운 급수부터 */
+export const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1"] as const;
+export type JlptLevel = (typeof JLPT_LEVELS)[number];
+/** 커리큘럼의 단계가 되는 단어장. 이 순서로 한다. 한자는 상용한자 2,136자로 배우는 단어다. */
+export const DECKS = [...JLPT_LEVELS, "kanji"] as const;
+export type Deck = (typeof DECKS)[number];
+export const DECK_NAMES: Record<Deck, string> = { N5: "N5", N4: "N4", N3: "N3", N2: "N2", N1: "N1", kanji: "한자" };
 
 export interface Kanji {
   kanji: string;
@@ -25,7 +33,7 @@ export interface Kanji {
 }
 
 export interface SkippedLine {
-  tab: "kanji" | "japanese";
+  tab: "kanji" | "japanese" | "jlpt";
   row: number;
   problem: string;
 }
@@ -35,7 +43,7 @@ export interface JapaneseResponse {
   kanji: Kanji[];
   words: Word[];
   skipped: SkippedLine[];
-  /** 시트에 두 탭이 모두 있는가 */
+  /** 시트에 kanji와 japanese 탭이 모두 있는가. jlpt 탭은 없어도 된다. */
   ready: boolean;
 }
 

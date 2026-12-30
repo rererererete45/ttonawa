@@ -110,3 +110,27 @@ describe("문제의 유형", () => {
     }
   });
 });
+
+describe("가나로만 쓰는 단어", () => {
+  const plain = ["ペン", "ノート", "カメラ", "きっと", "ずっと", "もっと"].map((text, index) =>
+    sampleWord(index + 1, text, `뜻 ${index}`, "", { day: 95 }));
+  const words = [...WORDS, ...plain];
+  const mixed = createJapaneseCourse(words, KANJI);
+  const typesOf = (coach: Coach) => new Set(seeds.map((seed) =>
+    startSession(words, plain, seed, { order: "given", course: mixed, coach, extras: { hear: false, type: false, recall: true } }).question!.type));
+
+  test("읽기와 한자를 묻지 않고, 처음에는 뜻부터 묻는다", () => {
+    expect(typesOf({ ...NO_COACH, stageOf: () => "new" })).toEqual(new Set(["ja2ko"]));
+    expect(typesOf(NO_COACH)).toEqual(new Set(["ja2ko", "ko2ja"]));
+    expect(typesOf({ ...NO_COACH, checking: () => "ja2ko", unread: () => true })).toEqual(new Set(["ko2ja"]));
+  });
+
+  test("보기도 가나로만 쓰는 단어다", () => {
+    for (const seed of seeds) {
+      const { options } = startSession(words, plain, seed, {
+        order: "given", course: mixed, coach: { ...NO_COACH, checking: () => "ja2ko" }, extras: { hear: false, type: false, recall: true },
+      }).question!;
+      expect(options.every(({ word }) => isKana(word))).toBe(true);
+    }
+  });
+});

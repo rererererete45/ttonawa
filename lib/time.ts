@@ -25,6 +25,12 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 export const weekdayIndex = (day: string): number => new Date(midnight(day)).getUTCDay();
 export const weekdayOf = (day: string): string => WEEKDAYS[weekdayIndex(day)];
 
+/** 앞으로 올 날짜. today를 주면 한 해가 넘게 남은 날짜에 해도 적는다. 예: `1월 28일`, `2028년 1월 23일` */
+export function dateLabel(day: string, today = day): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return `${daysBetween(today, day) >= 365 ? `${year}년 ` : ""}${month}월 ${date}일`;
+}
+
 /** 화면에 보일 날짜. 예: `12월 28일 (월)` */
 export function dayLabel(day: string): string {
   const [, month, date] = day.split("-").map(Number);

@@ -1,5 +1,6 @@
 // 설정의 모양과 검사 (명세서 8장 settings). 화면과 서버가 함께 쓴다.
-import { DEFAULT_PACE, isPace, PACES, type Pace } from "@/lib/japanese/pace";
+import { DEFAULT_PLAN, isPace, MAX_PACE, MIN_PACE, type CoursePlan } from "@/lib/japanese/pace";
+import { DECKS } from "@/lib/japanese/rules";
 import { InputError } from "@/lib/words/input";
 import type { Book } from "@/lib/words/rules";
 import { BOOKS } from "@/lib/words/view";
@@ -11,8 +12,8 @@ export interface Settings {
   books: readonly Book[] | null;
   /** 하루에 새로 푸는 실전 문제 수 */
   dailyQuestions: number;
-  /** 일본어 커리큘럼을 며칠에 끝낼지 */
-  japanesePace: Pace;
+  /** 일본어 급수마다 며칠에 끝낼지. 하나는 한다. */
+  japanesePlan: CoursePlan;
 }
 export type SettingChanges = Partial<Settings>;
 
@@ -22,12 +23,12 @@ export const MIN_QUESTIONS = 5;
 export const MAX_QUESTIONS = 60;
 /** 실전 문제는 한 Day가 24~25문제라, 25문제면 하루에 한 Day다. */
 export const DEFAULT_SETTINGS: Settings = {
-  dailyWords: 20, books: null, dailyQuestions: 25, japanesePace: DEFAULT_PACE,
+  dailyWords: 20, books: null, dailyQuestions: 25, japanesePlan: DEFAULT_PLAN,
 };
 
 /** 시트의 key 칸에 적는 이름 */
 export const SETTING_KEYS = {
-  dailyWords: "daily_words", books: "books", dailyQuestions: "daily_questions", japanesePace: "japanese_pace",
+  dailyWords: "daily_words", books: "books", dailyQuestions: "daily_questions", japanesePlan: "japanese_plan",
 } as const;
 const ALL_BOOKS = "all";
 
@@ -44,6 +45,23 @@ function readBooks(value: unknown): Settings["books"] | undefined {
   return BOOKS.filter((book) => value.includes(book));
 }
 
+/** 급수마다의 날수. 적지 않은 급수는 하지 않는다. 모두 하지 않거나 모르는 것이 있으면 undefined */
+function readPlan(value: unknown): CoursePlan | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const given = new Map(Object.entries(value));
+  const plan = Object.fromEntries(DECKS.map((deck) => [deck, given.get(deck) ?? 0])) as CoursePlan;
+  const isKnown = [...given.keys()].every((deck) => deck in plan);
+  const days = Object.values(plan);
+  return isKnown && days.every((each) => each === 0 || isPace(each)) && days.some(isPace) ? plan : undefined;
+}
+
+/** `N5:30,N4:60`을 읽는다. 0일은 적지 않는다. */
+const planFrom = (text: string) => readPlan(Object.fromEntries(text.split(",").map((each) => {
+  const [deck, days] = each.split(":").map((part) => part.trim());
+  return [deck, Number(days)];
+})));
+const planText = (plan: CoursePlan) => DECKS.filter((deck) => plan[deck] > 0).map((deck) => `${deck}:${plan[deck]}`).join(",");
+
 /** PATCH로 받은 값. 정한 키만 받는다. */
 export function readSettingChanges(body: Record<string, unknown>): SettingChanges {
   const problems: Record<string, string> = {};
@@ -59,10 +77,11 @@ export function readSettingChanges(body: Record<string, unknown>): SettingChange
     } else if (name === "dailyQuestions") {
       if (isQuestions(value)) changes.dailyQuestions = value as number;
       else problems.dailyQuestions = `${MIN_QUESTIONS}부터 ${MAX_QUESTIONS}까지의 수를 적어 주세요.`;
-    } else if (name === "japanesePace") {
-      if (isPace(value)) changes.japanesePace = value;
-      else problems.japanesePace = `${PACES.join(", ")} 가운데 골라 주세요.`;
-    } else problems._ = "dailyWords, books, dailyQuestions, japanesePace만 보낼 수 있어요.";
+    } else if (name === "japanesePlan") {
+      const plan = readPlan(value);
+      if (plan) changes.japanesePlan = plan;
+      else problems.japanesePlan = `급수를 하나 이상, ${MIN_PACE}일부터 ${MAX_PACE}일까지로 골라 주세요.`;
+    } else problems._ = "dailyWords, books, dailyQuestions, japanesePlan만 보낼 수 있어요.";
   }
   if (Object.keys(body).length === 0) problems._ = "바꿀 내용이 없어요.";
   if (Object.keys(problems).length > 0) throw new InputError(problems);
@@ -70,12 +89,12 @@ export function readSettingChanges(body: Record<string, unknown>): SettingChange
 }
 
 /** 시트에 적을 key와 value */
-export function toSettingRows({ dailyWords, books, dailyQuestions, japanesePace }: SettingChanges): [string, string | number][] {
+export function toSettingRows({ dailyWords, books, dailyQuestions, japanesePlan }: SettingChanges): [string, string | number][] {
   return [
     ...(dailyWords === undefined ? [] : [[SETTING_KEYS.dailyWords, dailyWords] as [string, number]]),
     ...(books === undefined ? [] : [[SETTING_KEYS.books, books?.join(",") ?? ALL_BOOKS] as [string, string]]),
     ...(dailyQuestions === undefined ? [] : [[SETTING_KEYS.dailyQuestions, dailyQuestions] as [string, number]]),
-    ...(japanesePace === undefined ? [] : [[SETTING_KEYS.japanesePace, japanesePace] as [string, number]]),
+    ...(japanesePlan === undefined ? [] : [[SETTING_KEYS.japanesePlan, planText(japanesePlan)] as [string, string]]),
   ];
 }
 
@@ -84,20 +103,19 @@ export function parseSettings(values: ReadonlyMap<string, string>): Settings {
   const numberOf = (key: string) => Number(values.get(key)?.trim() || NaN);
   const daily = numberOf(SETTING_KEYS.dailyWords);
   const questions = numberOf(SETTING_KEYS.dailyQuestions);
-  const pace = numberOf(SETTING_KEYS.japanesePace);
   const text = values.get(SETTING_KEYS.books)?.trim() || ALL_BOOKS;
   const books = text === ALL_BOOKS ? null : readBooks(text.split(",").map((each) => each.trim()));
   return {
     dailyWords: isDaily(daily) ? daily : DEFAULT_SETTINGS.dailyWords,
     books: books ?? DEFAULT_SETTINGS.books,
     dailyQuestions: isQuestions(questions) ? questions : DEFAULT_SETTINGS.dailyQuestions,
-    japanesePace: isPace(pace) ? pace : DEFAULT_SETTINGS.japanesePace,
+    japanesePlan: planFrom(values.get(SETTING_KEYS.japanesePlan) ?? "") ?? DEFAULT_SETTINGS.japanesePlan,
   };
 }
 
 /** 응답이나 기기에서 읽은 것이 설정의 모양인가 */
 export function isSettings(value: unknown): value is Settings {
-  const { dailyWords, books, dailyQuestions, japanesePace } = (value ?? {}) as Partial<Record<keyof Settings, unknown>>;
+  const { dailyWords, books, dailyQuestions, japanesePlan } = (value ?? {}) as Partial<Record<keyof Settings, unknown>>;
   return isDaily(dailyWords) && books !== undefined && readBooks(books) !== undefined && isQuestions(dailyQuestions)
-    && isPace(japanesePace);
+    && readPlan(japanesePlan) !== undefined;
 }

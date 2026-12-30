@@ -21,7 +21,7 @@ test("뒤로 가면 앱을 나가는 화면은 아래쪽 탭으로 여는 여섯
 });
 
 test("일본어의 메뉴는 네 칸이고, 영어의 메뉴와 함께 켜지지 않는다", () => {
-  expect(JAPANESE_PLACES.filter(({ wideOnly }) => !wideOnly).map(({ label }) => label)).toEqual(["오늘", "일본어 시험", "한자", "기록"]);
+  expect(JAPANESE_PLACES.filter(({ wideOnly }) => !wideOnly).map(({ label }) => label)).toEqual(["오늘", "일본어 시험", "단어장", "기록"]);
   expect(["/ja", "/ja/quiz", "/ja/words", "/ja/words/x", "/ja/stats", "/ja/settings"].map(currentPlace))
     .toEqual(["/ja", "/ja/quiz", "/ja/words", "/ja/words", "/ja/stats", "/ja/settings"]);
   expect(["/ja", "/ja/quiz", "/ja/words", "/ja/stats"].every(isTab)).toBe(true);

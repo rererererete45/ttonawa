@@ -5,7 +5,7 @@ import { SheetsClient, type Cell } from "./sheets/client";
 import { FakeGoogle } from "./sheets/fake-google";
 
 type Row = Record<string, Cell>;
-const rows = (tab: "kanji" | "japanese", list: Row[]): Cell[][] => [
+const rows = (tab: "kanji" | "japanese" | "jlpt", list: Row[]): Cell[][] => [
   [...TAB_COLUMNS[tab]], ...list.map((row) => TAB_COLUMNS[tab].map((name) => row[name] ?? "")),
 ];
 const kanji = (changes: Row = {}): Row => ({ kanji: "山", day: 1, no: 1, level: "N5·N4", topic: "자연", hun: "메", eum: "산", kun: "やま", on: "さん", ...changes });
@@ -62,4 +62,45 @@ test("탭이 하나라도 없으면 아직 넣지 않은 것이다", async () =>
   google.addTab("japanese", rows("japanese", [word(), word({ word_id: "J-01-002", no: 2, ruby: "" })]));
   const { ready, words, skipped } = await loadJapanese(client);
   expect([ready, words.length, words[0].topic, skipped]).toEqual([true, 1, "자연", [expect.objectContaining({ tab: "japanese", row: 3 })]]);
+});
+
+describe("jlpt 탭", () => {
+  const google = new FakeGoogle();
+  const client = new SheetsClient(google.config, google.http);
+  google.addTab("kanji", rows("kanji", [kanji()]));
+  google.addTab("japanese", rows("japanese", [word()]));
+  const entry = (changes: Row = {}): Row => ({
+    word_id: "J-95-001", level: "N5", no: 2, word: "ペン", reading: "ペン", ruby: "ペン", pos: "명사", meaning: "펜",
+    example: "ペンで書く。", translation: "펜으로 써요.", ...changes,
+  });
+  const load = async (...list: Row[]) => {
+    google.tabs.delete("jlpt");
+    google.addTab("jlpt", rows("jlpt", list));
+    return loadJapanese(client);
+  };
+
+  test("없어도 한자는 그대로 쓰고, 있으면 쉬운 급수부터 뒤에 붙는다", async () => {
+    expect((await loadJapanese(client)).words).toHaveLength(1);
+    const { words, skipped } = await load(entry({ word_id: "J-91-001", level: "N1" }), entry());
+    expect(words.map(({ word_id }) => word_id)).toEqual(["J-01-001", "J-95-001", "J-91-001"]);
+    expect(words[1]).toMatchObject({
+      topic: "JLPT N5", meaning: "펜",
+      ja: { reading: "ペン", kanji: "", jlpt: { level: "N5", no: 2 }, example: { ja: "ペンで書く。", ko: "펜으로 써요." } },
+    });
+    expect(skipped).toEqual([]);
+  });
+
+  test("한자로도 배우는 단어는 하나로 둔다. 뜻은 그대로이고 급수와 예문이 붙는다", async () => {
+    const { words } = await load(entry({ word_id: "J-01-001", level: "N4", no: 7, word: "火山", meaning: "다른 뜻", ruby: "" }));
+    expect(words).toHaveLength(1);
+    expect(words[0]).toMatchObject({ word_id: "J-01-001", meaning: "화산", ja: { kanji: "山", jlpt: { level: "N4", no: 7 }, example: { ja: "ペンで書く。" } } });
+  });
+
+  test("번호와 급수가 다르거나 읽기가 틀린 행은 뺀다", async () => {
+    const { words, skipped } = await load(
+      entry({ level: "N4" }), entry({ word_id: "J-95-002", reading: "펜" }), entry({ word_id: "J-02-009" }), entry(), entry(),
+    );
+    expect(words).toHaveLength(2);
+    expect(skipped.map(({ tab, row }) => [tab, row])).toEqual([["jlpt", 2], ["jlpt", 3], ["jlpt", 4], ["jlpt", 6]]);
+  });
 });

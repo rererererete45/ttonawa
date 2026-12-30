@@ -1,33 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type CSSProperties } from "react";
+import { useMemo } from "react";
 import { OfflineStatus, NewVersion } from "@/app/offline";
 import { PlanWaiting } from "@/app/plan-summary";
 import { useWrongWords } from "@/app/quiz/wrong-note";
 import { RecordStatus } from "@/app/records";
-import { usePlan, useSettings, useStudy, useToday } from "@/app/study";
+import { usePlan, useStudy, useToday } from "@/app/study";
 import { DeckSkeleton, TodayDeck, TodayHeader, Week, WeekSkeleton } from "@/app/today-screen";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
+import type { CourseDay } from "@/lib/japanese/calendar";
 import { curriculumOf, type Curriculum } from "@/lib/japanese/curriculum";
-import { COURSE_DAYS } from "@/lib/japanese/rules";
-import { dayLabel } from "@/lib/time";
+import { DECK_NAMES } from "@/lib/japanese/rules";
+import { CourseStages } from "./course";
 import { useJapanese } from "./japanese-context";
 import { NoSheet } from "./no-sheet";
 
 /** 커리큘럼에서 지금 어디인지. 자료나 기록을 아직 다 읽지 못했으면 null */
 export function useCurriculum(): Curriculum | null {
   const { data } = useWords();
-  const { kanji } = useJapanese();
+  const { days } = useJapanese();
   const { history, current } = useStudy();
-  const { settings } = useSettings();
   const today = useToday();
   return useMemo(
-    () => (data && today && (current || history.size > 0)
-      ? curriculumOf(data.words, kanji, history, today, settings.japanesePace)
-      : null),
-    [data, kanji, history, current, today, settings.japanesePace],
+    () => (data && today && (current || history.size > 0) ? curriculumOf(data.words, days, history, today) : null),
+    [data, days, history, current, today],
   );
 }
 
@@ -51,17 +49,13 @@ export function JapaneseToday() {
         {ready !== false && (plan && curriculum ? (
           <TodayDeck
             plan={plan}
-            note={now.length > 0 && (
-              <p className="unit">
-                <b>{now.map(({ day }) => `${day}일차`).join(", ")}</b> {now.map(({ topic }) => topic).join(", ")}
-              </p>
-            )}
+            note={now.length > 0 && <UnitNote days={now} />}
           />
         ) : waiting && <DeckSkeleton />)}
       </section>
       {ready !== false && (
         <div className="page">
-          {curriculum ? <Course curriculum={curriculum} /> : waiting && <WeekSkeleton />}
+          {curriculum && today ? <Course curriculum={curriculum} today={today} /> : waiting && <WeekSkeleton />}
           {plan && today ? <Week today={today} /> : waiting && <WeekSkeleton />}
           <nav aria-label="바로 가기">
             <ul className="lines ways cells">
@@ -90,43 +84,25 @@ export function JapaneseToday() {
 }
 const NO_WORDS: never[] = [];
 
-/** 30일의 지도. JLPT 급수가 바뀌는 자리에서 줄을 나눈다. 누르면 그날의 한자를 본다. */
-function Course({ curriculum: { days, now, lastDay } }: { curriculum: Curriculum }) {
-  const levels = [...Map.groupBy(days, ({ level }) => level)];
+/** 커리큘럼의 단계들. 단계마다 기간과 끝나는 날을 바꿀 수 있다. */
+function Course({ curriculum: { days }, today }: { curriculum: Curriculum; today: string }) {
   const finished = days.filter(({ seen, words }) => seen === words).length;
+  const total = days.reduce((sum, { words }) => sum + words, 0);
   return (
     <section className="panel course" aria-labelledby="course-title">
       <header>
-        <h2 id="course-title">{COURSE_DAYS}일 커리큘럼</h2>
-        <span>
-          {finished > 0
-            ? `${days.length}일 중 ${finished}일 끝냈어요`
-            : `한자 ${days.reduce((sum, { kanji }) => sum + kanji, 0).toLocaleString("ko-KR")}개`}
-        </span>
+        <h2 id="course-title">{days.length}일 커리큘럼</h2>
+        <span>{finished > 0 ? `${finished}일 끝냈어요` : `단어 ${total.toLocaleString("ko-KR")}개`}</span>
       </header>
-      {levels.map(([level, list]) => (
-        <div key={level} className="course-level">
-          <h3>{level}</h3>
-          <ol>
-            {list.map(({ day, topic, seen, words }) => (
-              <li key={day}>
-                <Link
-                  href={`/ja/words?day=${day}`}
-                  data-state={seen === words ? "done" : now.includes(day) ? "now" : seen > 0 ? "some" : "later"}
-                  aria-current={now.includes(day) ? "step" : undefined}
-                  aria-label={`${day}일차 ${topic}, 단어 ${words}개 중 ${seen}개 봄`}
-                  style={{ "--length": seen / words } as CSSProperties}
-                >
-                  {day}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ))}
-      <p className="hint">
-        {lastDay ? `이대로 하면 새 단어는 ${dayLabel(lastDay)}에 끝나요. 하루 쉬면 하루 밀려요.` : "새 단어를 모두 봤어요. 이제 복습만 나와요."}
-      </p>
+      <CourseStages today={today} hasMap />
     </section>
   );
+}
+
+/** 오늘 새로 보는 날들. `N5 30일차, N4 1일차` */
+function UnitNote({ days }: { days: readonly CourseDay[] }) {
+  const names = [...Map.groupBy(days, ({ deck }) => deck)]
+    .map(([deck, list]) => `${DECK_NAMES[deck]} ${list.map(({ no }) => `${no}일차`).join(", ")}`);
+  const topics = [...new Set(days.map(({ topic }) => topic).filter(Boolean))];
+  return <p className="unit"><b>{names.join(", ")}</b> {topics.join(", ")}</p>;
 }

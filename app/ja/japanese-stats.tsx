@@ -11,17 +11,15 @@ import { useJapanese } from "./japanese-context";
 const number = new Intl.NumberFormat("ko-KR");
 const length = (value: number) => ({ "--length": value }) as CSSProperties;
 
-/** 일본어에만 있는 두 묶음: JLPT 급수마다 얼마나 봤는지, 읽기와 뜻 가운데 무엇이 약한지 */
+/** 일본어에만 있는 두 묶음: 단어장마다 얼마나 봤는지, 읽기와 뜻 가운데 무엇이 약한지 */
 export function JapaneseStats({ history, words }: { history: History; words: readonly Word[] }) {
   const { kanji } = useJapanese();
-  const levels = useMemo(() => {
-    const byDay = new Map(kanji.map(({ day, level }) => [day, level]));
-    return levelStats(history, words, (day) => byDay.get(day) ?? "");
-  }, [history, words, kanji]);
+  const levels = useMemo(() => levelStats(history, words, kanji), [history, words, kanji]);
+  const seenAll = useMemo(() => words.filter(({ word_id }) => history.has(word_id)).length, [history, words]);
   const types = useMemo(() => typeStats(history), [history]);
   return (
     <>
-      <Fold id="stats.ja.levels" title="JLPT 급수" note={`${number.format(levels.reduce((sum, { seen }) => sum + seen, 0))}개 봤어요`}>
+      <Fold id="stats.ja.levels" title="단어장" note={`${number.format(seenAll)}개 봤어요`}>
         <ul className="topics">
           {levels.map(({ level, words: total, seen }) => (
             <li key={level}>

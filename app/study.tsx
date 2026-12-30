@@ -128,7 +128,7 @@ export function usePlan(): PlanState {
   const plan = useMemo(() => {
     if (!words || !today) return null;
     return isJapanese
-      ? planJapanese({ words, topics, history, today, pace: settings.japanesePace, proof })
+      ? planJapanese({ words, topics, history, today, proof })
       : planToday({ words, topics, history, settings, today, missed, proof });
   }, [words, topics, history, settings, today, missed, proof, isJapanese]);
   if (readiness === "unread") return { plan: null, state: "unread" };

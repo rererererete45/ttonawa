@@ -89,6 +89,11 @@ describe("일본어는 읽을 줄 알아야 외운 것이다", () => {
     expect(stateIn(read())).toBe("doubt");
     expect(stateIn(read(), other())).toBe("memorized");
   });
+  test("가나로만 쓰는 단어에는 읽기를 묻지 않는다", () => {
+    const kana = (changes: Partial<LogEntry> = {}) => other({ word: "ペン", attempt: 1, ...changes });
+    expect(stateIn(kana({ session_id: ONE }))).toBe("doubt");
+    expect(stateIn(kana({ session_id: ONE }), kana({ session_id: ONE, attempt: 2, q_type: "ko2ja" }))).toBe("memorized");
+  });
   test("며칠 전에 배운 단어는 어느 유형이든 바로 떠올리면 된다", () => {
     const before = at({ word_id: "J-01-001", q_type: "ja_read" }, "2026-12-26");
     expect(stateIn(before, read({ q_type: "ko2ja" }))).toBe("memorized");

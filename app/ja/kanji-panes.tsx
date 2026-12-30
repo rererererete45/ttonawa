@@ -7,13 +7,20 @@ import { LoadStatus } from "@/app/words/load-status";
 import { ShallowLink } from "@/app/words/shallow-link";
 import { useStudy } from "@/app/study";
 import { useWords } from "@/app/words/words-context";
-import { levelOfKanji, searchKanji, wordsByHead } from "@/lib/japanese/search";
+import { dayName, isKanjiWord } from "@/lib/japanese/calendar";
+import { levelOfKanji, searchKanji, searchWords, wordsByHead } from "@/lib/japanese/search";
 import type { Kanji } from "@/lib/japanese/rules";
 import { LEVELS } from "@/lib/study/memory";
+import { parseWordId } from "@/lib/words/rules";
+import { DayOptions } from "./day-options";
 import { useJapanese } from "./japanese-context";
-import { KanjiDetail } from "./kanji-detail";
+import { pathOf } from "./links";
+import { KanjiDetail, WordRows } from "./kanji-detail";
 import { NoSheet } from "./no-sheet";
 import { useCurriculum } from "./today";
+import { WordDetail } from "./word-detail";
+
+const NO_WORDS: never[] = [];
 
 /** 주소에서 열린 한자. 목록이면 null */
 function openedIn(pathname: string): string | null {
@@ -31,6 +38,9 @@ export function KanjiPanes({ children }: { children: ReactNode }) {
   const list = useRef<HTMLElement>(null);
   const detail = useRef<HTMLElement>(null);
   const wasOpened = useRef(opened);
+  const { data } = useWords();
+  const isWord = opened !== null && parseWordId(opened) !== null;
+  const title = (isWord ? data?.words.find(({ word_id }) => word_id === opened)?.word : opened) ?? "단어장";
   // 상세를 닫아 초점이 사라졌으면 보던 한자로 돌려준다.
   useEffect(() => {
     const before = wasOpened.current;
@@ -42,17 +52,19 @@ export function KanjiPanes({ children }: { children: ReactNode }) {
     wasOpened.current = opened;
   }, [opened]);
   useEffect(() => {
-    document.title = `${opened ?? "한자"} | 슬쩍`;
-  }, [opened]);
+    document.title = `${title} | 슬쩍`;
+  }, [title]);
   return (
     <main className="words kanji" data-opened={opened !== null}>
-      <section ref={list} className="list-pane" aria-label="한자 목록">
+      <section ref={list} className="list-pane" aria-label="단어 목록">
         <KanjiList opened={opened} />
       </section>
-      <section ref={detail} className="detail-pane" aria-label="한자 상세">
+      <section ref={detail} className="detail-pane" aria-label="단어 상세">
         {opened === null ? (
           // 넓은 화면의 오른쪽에만 보인다.
-          <p className="status">목록에서 한자를 고르면 여기에 보여요.</p>
+          <p className="status">목록에서 한자나 단어를 고르면 여기에 보여요.</p>
+        ) : isWord ? (
+          <WordDetail key={opened} id={opened} />
         ) : (
           <KanjiDetail key={opened} kanji={opened} />
         )}
@@ -62,29 +74,40 @@ export function KanjiPanes({ children }: { children: ReactNode }) {
   );
 }
 
-/** 찾은 한자를 이만큼까지 보인다. */
+/** 찾은 한자와 단어를 이만큼까지 보인다. */
 const FOUND_MOST = 120;
+const WORDS_MOST = 60;
 
 function KanjiList({ opened }: { opened: string | null }) {
   const { data } = useWords();
-  const { kanji, byKanji, ready, skipped } = useJapanese();
+  const { kanji, byKanji, days, ready, skipped } = useJapanese();
   const { history } = useStudy();
   const curriculum = useCurriculum();
   const [query, setQuery] = useState("");
   const wanted = useDeferredValue(query);
   // 오늘 화면의 지도에서 왔으면 그날을, 한자를 바로 열었으면 그 한자를 배우는 날을 편다.
   const [picked, setPicked] = useState<number | null>(null);
+  const words = data?.words ?? NO_WORDS;
+  const dayOf = (id: string) => (byKanji.get(id) ?? words.find(({ word_id }) => word_id === id))?.day || undefined;
   // 상세에서 앞뒤 한자로 넘기면 목록도 그 한자의 날로 따라간다.
   const [shownKanji, setShownKanji] = useState(opened);
   if (shownKanji !== opened) {
     setShownKanji(opened);
-    setPicked((opened && byKanji.get(opened)?.day) || picked);
+    setPicked((opened && dayOf(opened)) || picked);
   }
-  const day = picked ?? dayInUrl() ?? (opened ? byKanji.get(opened)?.day : undefined) ?? curriculum?.now[0] ?? 1;
-  const byHead = useMemo(() => wordsByHead(data?.words ?? []), [data]);
+  const wantedDay = picked ?? dayInUrl() ?? (opened ? dayOf(opened) : undefined) ?? curriculum?.now[0] ?? 1;
+  const day = Math.min(wantedDay, Math.max(1, days.length));
+  const byHead = useMemo(() => wordsByHead(words), [words]);
   const found = useMemo(() => searchKanji(kanji, byHead, wanted), [kanji, byHead, wanted]);
+  const foundWords = useMemo(() => searchWords(words, wanted), [words, wanted]);
   const searching = wanted.trim() !== "";
   const shown = searching ? found.slice(0, FOUND_MOST) : kanji.filter((each) => each.day === day);
+  // 한자로 배우는 단어는 한자의 상세에 있다. 여기에는 JLPT 단어장에서 온 것만 늘어놓는다.
+  const rows = useMemo(
+    () => (searching ? foundWords.slice(0, WORDS_MOST)
+      : words.filter((word) => word.day === day && !word.archived && (shown.length === 0 || !isKanjiWord(word)))),
+    [searching, foundWords, words, day, shown.length],
+  );
   const info = curriculum?.days.find((each) => each.day === day);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -94,25 +117,24 @@ function KanjiList({ opened }: { opened: string | null }) {
     setPicked(next);
     scroller.current?.scrollTo(0, 0);
   };
-  const days = [...new Set(kanji.map((each) => each.day))];
 
   return (
     <>
       <header className="list-header">
         <div className="title-row">
-          <h1>한자</h1>
-          {data && ready && <p role="status">{searching ? `${found.length.toLocaleString("ko-KR")}개 찾음` : `${kanji.length.toLocaleString("ko-KR")}개`}</p>}
+          <h1>단어장</h1>
+          {data && ready && <p role="status">{(searching ? found.length + foundWords.length : words.length).toLocaleString("ko-KR")}개{searching && " 찾음"}</p>}
         </div>
         <LoadStatus waiting={null} />
         {ready && (
           <>
             <label className="search">
-              <span className="hidden">한자 찾기</span>
+              <span className="hidden">한자와 단어 찾기</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.500 15.500L20 20" />
               </svg>
               <input
-                type="search" value={query} placeholder="한자, 뜻과 음, 읽기" enterKeyHint="search" autoComplete="off"
+                type="search" value={query} placeholder="한자, 단어, 뜻, 읽기" enterKeyHint="search" autoComplete="off"
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
@@ -124,11 +146,7 @@ function KanjiList({ opened }: { opened: string | null }) {
                 <label className="menu">
                   <span className="hidden">일차</span>
                   <select value={day} onChange={(event) => go(Number(event.target.value))}>
-                    {days.map((each) => (
-                      <option key={each} value={each}>
-                        {each}일차 {kanji.find((one) => one.day === each)?.topic}
-                      </option>
-                    ))}
+                    <DayOptions days={days.map((each) => [each.day, dayName(each)])} />
                   </select>
                 </label>
                 <button type="button" className="round-button" aria-label="다음 일차" disabled={day >= days.length} onClick={() => go(day + 1)}>
@@ -144,7 +162,7 @@ function KanjiList({ opened }: { opened: string | null }) {
         {ready && !searching && info && (
           <div className="day-info">
             <p>
-              {info.level}, 한자 {info.kanji}개, 단어 {info.words}개
+              {info.kanji > 0 && `한자 ${info.kanji}개, `}단어 {info.words}개
               {info.seen > 0 && ` 중 ${info.seen}개 봤어요`}
             </p>
             <Link className="button" href={`/ja/quiz?day=${day}`} prefetch={false}>
@@ -152,15 +170,16 @@ function KanjiList({ opened }: { opened: string | null }) {
             </Link>
           </div>
         )}
-        {ready && searching && found.length === 0 && (
-          <p className="status">찾은 한자가 없어요. 発, 필 발, はつ, 발언처럼 찾아 보세요.</p>
+        {ready && searching && found.length + foundWords.length === 0 && (
+          <p className="status">찾은 것이 없어요. 発, 필 발, はつ, 발언처럼 찾아 보세요.</p>
         )}
-        <ul className="kanji-grid">
-          {shown.map((each) => (
-            <KanjiCell key={each.kanji} kanji={each} opened={each.kanji === opened} level={levelOfKanji(byHead.get(each.kanji) ?? [], history)} />
-          ))}
-        </ul>
-        {searching && found.length > FOUND_MOST && <p className="hint">앞의 {FOUND_MOST}개만 보여요. 더 적으면 줄어들어요.</p>}
+        {shown.length > 0 && (
+          <ul className="kanji-grid">
+            {shown.map((each) => (
+              <KanjiCell key={each.kanji} kanji={each} opened={each.kanji === opened} level={levelOfKanji(byHead.get(each.kanji) ?? [], history)} />
+            ))}
+          </ul>
+        )}
         {ready && shown.length > 0 && (
           <ul className="legend" aria-label="색의 뜻">
             <li><i data-level="unseen" aria-hidden="true" /><span>안 봄</span></li>
@@ -168,6 +187,10 @@ function KanjiList({ opened }: { opened: string | null }) {
               <li key={key}><i data-level={key} aria-hidden="true" /><span>{label}</span></li>
             ))}
           </ul>
+        )}
+        {rows.length > 0 && <WordRows words={rows} opened={opened} />}
+        {searching && (found.length > FOUND_MOST || foundWords.length > WORDS_MOST) && (
+          <p className="hint">앞의 것만 보여요. 더 적으면 줄어들어요.</p>
         )}
         {skipped.length > 0 && (
           <details className="skipped">
@@ -195,7 +218,7 @@ function KanjiCell({ kanji: { kanji, hun, eum }, level, opened }: { kanji: Kanji
   return (
     <li>
       <ShallowLink
-        href={`/ja/words/${encodeURIComponent(kanji)}`} data-kanji={kanji} data-level={level}
+        href={pathOf(kanji)} data-kanji={kanji} data-level={level}
         aria-current={opened ? "true" : undefined}
       >
         <b lang="ja">{kanji}</b>

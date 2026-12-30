@@ -44,3 +44,21 @@ export function searchKanji(
     .sort((a, b) => a.at - b.at)
     .map(({ each }) => each);
 }
+
+/** 단어에서 찾는다. 단어나 읽기, 뜻이 그대로 맞은 것, 그것으로 시작하는 것, 뜻에 든 것 순서다. */
+export function searchWords(words: readonly Word[], text: string): Word[] {
+  const query = toHiragana(plain(text));
+  if (!query) return [];
+  const rank = ({ word, meaning, ja, archived }: Word): number => {
+    if (archived) return 3;
+    const [written, read] = [toHiragana(word), toHiragana(ja!.reading)];
+    if (written === query || read === query || meaning.split(",").some((sense) => plain(sense) === query)) return 0;
+    if (written.startsWith(query) || read.startsWith(query)) return 1;
+    return written.includes(query) || plain(meaning).includes(query) ? 2 : 3;
+  };
+  return words
+    .map((each) => ({ each, at: rank(each) }))
+    .filter(({ at }) => at < 3)
+    .sort((a, b) => a.at - b.at)
+    .map(({ each }) => each);
+}

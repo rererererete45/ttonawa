@@ -58,7 +58,7 @@ const same = (href: string, changes: Partial<Place>): Place => ({ ...PLACES.find
 export const JAPANESE_PLACES: readonly Place[] = [
   same("/", { href: "/ja" }),
   same("/quiz", { href: "/ja/quiz", label: "일본어 시험" }),
-  { href: "/ja/words", label: "한자", icon: `${GRID}${GRID_LINES}`, solid: GRID, cut: GRID_LINES },
+  { href: "/ja/words", label: "단어장", icon: `${GRID}${GRID_LINES}`, solid: GRID, cut: GRID_LINES },
   same("/stats", { href: "/ja/stats" }),
   same("/settings", { href: "/ja/settings" }),
 ];
