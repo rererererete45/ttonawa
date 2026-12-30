@@ -109,6 +109,31 @@ export function composeExam({
   });
 }
 
+/** 교재에 실린 모의고사 한 회. 단원 이름에 `모의고사`가 있고 네 파트가 모두 있으면 통째로 풀 수 있다. */
+export interface MockTest {
+  /** 시트에 적힌 단원 */
+  unit: string;
+  /** 예: `시원스쿨 550+ 1회` */
+  name: string;
+  tasks: readonly Task[];
+  /** 한 문제라도 풀어 봤는가 */
+  isOpened: boolean;
+}
+export function mockTestsOf(tasks: readonly Task[], heard: PracticeHistory): MockTest[] {
+  return [...Map.groupBy(tasks.filter(({ article: { unit } }) => unit.includes("모의고사")), ({ article: { unit } }) => unit)]
+    .filter(([, mine]) => PARTS.every((part) => mine.some((task) => task.part === part)))
+    .map(([unit, mine]) => ({
+      unit, name: unit.replace(" / ", " ").replace(/(?:실전 )?모의고사\s*/, "").trim(),
+      tasks: [...mine].sort((a, b) => a.part - b.part || a.article.no - b.article.no || a.from - b.from),
+      isOpened: mine.some(({ questions }) => questions.some(({ id }) => heard.has(id))),
+    }));
+}
+/** 아직 펴지 않은 모의고사의 문제는 연습에 섞지 않는다. 미리 풀어 버리면 시험으로 볼 것이 없다. */
+export function withoutSealed(tasks: readonly Task[], tests: readonly MockTest[]): readonly Task[] {
+  const sealed = new Set(tests.filter(({ isOpened }) => !isOpened).map(({ unit }) => unit));
+  return sealed.size === 0 ? tasks : tasks.filter(({ article: { unit } }) => !sealed.has(unit));
+}
+
 /** 답을 고를 시간(초). 실제 시험은 Part 1과 2에서 5초, Part 3과 4에서 세 문제를 읽어 주는 동안까지 36초쯤이다. */
 export const ANSWER_SECONDS: Record<ToeicPart, number> = { 1: 5, 2: 5, 3: 36, 4: 36 };
 /** Part 3과 4의 첫 세트는 안내가 나오는 동안 문제를 미리 읽는다. */

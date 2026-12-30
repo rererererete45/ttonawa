@@ -3,7 +3,7 @@ import { addDays, daysBetween } from "@/lib/time";
 import { RETRY_PERCENT, WEAK_PERCENT } from "./config";
 import { solvedOn, type PracticeHistory, type Retry } from "./history";
 import { kindStats } from "./kinds";
-import type { Kind, Question } from "./rules";
+import { inOrder, type Kind, type Question } from "./rules";
 
 export type Why =
   /** 지금 푸는 Day의 문제 */
@@ -27,8 +27,8 @@ export interface PracticePlan {
   left: number;
   /** 지금 시작하면 낼 문제. 몫을 마쳤으면 더 풀 묶음이다. */
   picks: readonly PracticePick[];
-  /** 아직 안 푼 문제가 있는 첫 Day. 모두 풀었으면 null */
-  day: number | null;
+  /** 아직 안 푼 문제가 있는 첫 Day의 문제. 모두 풀었으면 null */
+  next: Question | null;
   /** 약해서 앞당겨 내는 유형. 약한 순 */
   weakKinds: readonly Kind[];
   /** 다시 풀 날이 됐는데 아직 안 푼 문제 수 */
@@ -37,8 +37,6 @@ export interface PracticePlan {
   /** 지금처럼 매일 풀면 모든 문제를 한 번씩 푸는 날. 이미 다 풀었으면 null */
   finishOn: string | null;
 }
-
-const inOrder = (a: Question, b: Question) => a.day - b.day || a.no - b.no;
 
 /** 문제가 다시 나온 까닭. 틀린 적이 없거나 이미 두 번 맞혔으면 Day의 문제로 본다. */
 export function whyOf(question: Question, history: PracticeHistory, today: string): Why {
@@ -133,7 +131,7 @@ export function planPractice({
         question, why: { kind: "again", days: daysBetween(retry.missedOn, today) },
       })),
     ),
-    day: unsolved[0]?.day ?? null,
+    next: unsolved[0] ?? null,
     weakKinds,
     waiting: retries.length,
     unsolved: unsolved.length,

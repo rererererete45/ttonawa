@@ -70,6 +70,33 @@ test("Day와 번호 순으로 주고, 읽을 수 없는 행은 빼고 알린다"
   ]);
 });
 
+test("`questions_이름` 탭은 번호 없이 day와 no로 읽고, 지문은 첫 문제에만 적어도 된다", async () => {
+  google.addTab("questions", [[...TAB_COLUMNS.questions], row({ day: 30 })]);
+  const choices = ["blim", "blam", "blom", "blum"];
+  google.addTab("questions_가짜 실전", [
+    ["day", "번호", "유형", "문제", "a", "b", "c", "d", "정답"],
+    [1, 2, "", "[Q] Who is the zorp?", ...choices, "b"],
+    [1, 1, "", "The zorp opens at nine.\n[Q] What is the zorp?", ...choices, "A"],
+    [2, 1, "품사", "The zorp ------- here.", ...choices, "C"],
+    [2, 2, "", "The zorp ------- here.", ...choices, "C"],
+    [2, 1, "어휘", "The zorp ------- here.", ...choices, "D"],
+    [3, 1, "Part 7 독해", "The zorp ------- here.", ...choices, "D"],
+  ]);
+  google.addTab("questions_머리글 없음", [["문제"], ["x"]]);
+  const { questions, skipped } = await read();
+  expect(questions.map(({ question_id, set, kind, answer }) => [question_id, set, kind, answer])).toEqual([
+    ["P-01-101", undefined, "vocab", 0], ["가짜_실전-01-001", "가짜_실전", "reading", 0], ["가짜_실전-01-002", "가짜_실전", "reading", 1],
+    ["가짜_실전-02-001", "가짜_실전", "pos", 2],
+  ]);
+  expect(questions[2].text).toBe("The zorp opens at nine.\n[Q] Who is the zorp?");
+  expect(skipped.map(({ row: at, problem }) => [at, problem])).toEqual([
+    [6, "questions_가짜 실전 탭: day와 no가 앞의 행과 같아요"],
+    [5, "questions_가짜 실전 탭: 비었거나 읽을 수 없는 칸이 있어요: kind"],
+    [7, "questions_가짜 실전 탭: 비었거나 읽을 수 없는 칸이 있어요: question"],
+    [1, "questions_머리글 없음 탭: 첫 행에 day, no, a, b, c, d, answer 머리글이 없어요"],
+  ]);
+});
+
 test("바뀌지 않았으면 본문 없이 304를 준다", async () => {
   google.addTab("questions", [[...TAB_COLUMNS.questions], row()]);
   const etag = (await get()).headers.get("etag")!;

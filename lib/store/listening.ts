@@ -21,8 +21,8 @@ const LATER: readonly string[] = ["role", "unit"] satisfies Column[];
 const QUESTIONS = "listening_questions";
 const QUESTION_COLUMNS = TAB_COLUMNS[QUESTIONS];
 type QuestionColumn = (typeof QUESTION_COLUMNS)[number];
-const isQuestionTab = (title: string) => /^listening_questions(_\w+)?$/.test(title);
-const isLineTab = (title: string) => /^listening(_\w+)?$/.test(title) && !isQuestionTab(title);
+const isQuestionTab = (title: string) => /^listening_questions(_[\p{L}\p{N}_ ]+)?$/u.test(title);
+const isLineTab = (title: string) => /^listening(_[\p{L}\p{N}_ ]+)?$/u.test(title) && !isQuestionTab(title);
 
 export interface ListeningTable extends Omit<ListeningResponse, "ready"> {
   /** 편마다의 드라이브 파일 번호. 화면에는 보내지 않는다. */

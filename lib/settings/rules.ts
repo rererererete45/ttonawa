@@ -4,7 +4,7 @@ import { DECKS } from "@/lib/japanese/rules";
 import { isMemoryModel, type MemoryModel } from "@/lib/study/tune";
 import { InputError } from "@/lib/words/input";
 import type { Book } from "@/lib/words/rules";
-import { BOOKS } from "@/lib/words/view";
+import { isEnglishBook, sortBooks } from "@/lib/words/view";
 
 export interface Settings {
   /** 하루 단어 수 */
@@ -45,8 +45,7 @@ const isQuestions = (value: unknown) => isWithin(value, MIN_QUESTIONS, MAX_QUEST
 function readBooks(value: unknown): Settings["books"] | undefined {
   if (value === null) return null;
   if (!Array.isArray(value) || value.length === 0) return undefined;
-  if (value.some((each) => !BOOKS.includes(each as Book))) return undefined;
-  return BOOKS.filter((book) => value.includes(book));
+  return value.every(isEnglishBook) ? sortBooks(value) : undefined;
 }
 
 /** 급수마다의 날수. 적지 않은 급수는 하지 않는다. 모두 하지 않거나 모르는 것이 있으면 undefined */

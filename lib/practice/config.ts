@@ -18,8 +18,8 @@ export const KIND_LEAST = 5;
 export const KIND_MARGIN = 0.05;
 /**
  * 한 문제에 쓸 시간(초). 시험에서는 Part 5의 30문제를 10분쯤에 풀어야 Part 7을 읽을 시간이 남는다.
- * 빈칸 앞뒤만 보면 되는 품사는 짧게, 뜻을 따져야 하는 어휘는 길게 잡는다.
+ * 빈칸 앞뒤만 보면 되는 품사는 짧게, 뜻을 따져야 하는 어휘는 길게 잡는다. 독해는 지문을 읽는 시간까지 한 문제에 1분이다.
  */
-export const GOAL_SECONDS = { vocab: 30, pos: 15, verb: 20, pronoun: 20, link: 20, part6: 40, part7: 40 } as const;
+export const GOAL_SECONDS = { vocab: 30, pos: 15, verb: 20, pronoun: 20, link: 20, part6: 40, part7: 40, reading: 60 } as const;
 /** 맞혔어도 목표의 이 배보다 오래 걸렸으면 반만 맞힌 것으로 센다. */
 export const SLOW_TIMES = 1.5;

@@ -4,7 +4,7 @@ import { practiceHistoryOf } from "@/lib/practice/history";
 import { createRandom } from "@/lib/quiz/random";
 import { addDays } from "@/lib/time";
 import { planDrill, poolOf, shareOut, spread, takeTurns } from "./drill";
-import { composeExam, examsOf, examSession, minutesOf, partsOf, REAL, scoreOf, SIZES } from "./exam";
+import { composeExam, examsOf, examSession, minutesOf, mockTestsOf, partsOf, REAL, scoreOf, SIZES, withoutSealed } from "./exam";
 import { sampleLine } from "./fixture";
 import type { Article, Role, ToeicPart } from "./rules";
 import { countOf, idsOf, isForExam, levelOf, studyOf, tasksOf, type Task } from "./tasks";
@@ -180,4 +180,20 @@ test("밀린 문제가 한 파트에 몰려 있어도 파트마다 돌아가며 
 test("같은 것만 남으면 이어서라도 모두 놓는다", () => {
   const same = tasks.filter(({ part, questions }) => part === 2 && questions[0].kind === "or").slice(0, 3);
   expect(spread(same)).toHaveLength(3);
+});
+
+test("교재의 모의고사는 통째로 차례대로 풀고, 펴 보기 전에는 연습에 섞지 않는다", () => {
+  const unit = "지어낸 550+ / 실전 모의고사 1회";
+  const mock = tasksOf([speech(94), talk(93), replies(92), photos(91)].map((each) => ({ ...each, unit })));
+  const half = tasksOf([{ ...photos(95), unit: "지어낸 550+ / 모의고사 2회" }]);
+  const all = [...tasks, ...mock, ...half];
+  const [test, ...others] = mockTestsOf(all, new Map());
+  expect(others).toEqual([]);
+  expect(test).toMatchObject({ unit, name: "지어낸 550+ 1회", isOpened: false });
+  expect(test.tasks.map(({ part }) => part)).toEqual([...test.tasks.map(({ part }) => part)].sort());
+  expect(countOf(test.tasks)).toBe(countOf(mock));
+  expect(withoutSealed(all, [test])).toHaveLength(tasks.length + half.length);
+  const opened = mockTestsOf(all, historyOf([entry(idsOf(mock)[0], "2027-01-10", true, 1)]));
+  expect(opened[0].isOpened).toBe(true);
+  expect(withoutSealed(all, opened)).toBe(all);
 });

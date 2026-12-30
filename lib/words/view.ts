@@ -1,9 +1,9 @@
 // 단어장 화면이 쓰는 계산. 화면 코드와 떼어 두어 따로 시험한다.
 import { posParts } from "./compare";
 import { placesOf, seenAt } from "./places";
-import { parseWordId, type Book, type Word, type WordsResponse } from "./rules";
+import { isAddedBook, parseWordId, type Book, type Word, type WordsResponse } from "./rules";
 
-export const BOOK_NAMES: Record<Book, string> = {
+const BOOK_NAMES: Record<string, string> = {
   A: "기본",
   B: "800점",
   C: "900점",
@@ -11,17 +11,26 @@ export const BOOK_NAMES: Record<Book, string> = {
   D: "내 단어장",
   J: "일본어",
 };
-/** 영어 화면에 늘어놓는 순서. 일본어는 화면이 따로 있다. */
-export const BOOKS: readonly Book[] = ["A", "B", "C", "E", "D"];
+/** 시트에 탭으로 더한 교재는 탭의 이름을 그대로 쓴다. */
+export const bookName = (book: Book): string => BOOK_NAMES[book] ?? book.replaceAll("_", " ");
+/** 영어 화면에 늘어놓는 순서. 더한 교재는 내 단어장의 앞에 이름순으로 온다. 일본어는 화면이 따로 있다. */
+const BOOKS: readonly Book[] = ["A", "B", "C", "E", "", "D"];
+export const isEnglishBook = (book: unknown): book is Book =>
+  typeof book === "string" && book !== "" && (BOOKS.includes(book) || isAddedBook(book));
+export function sortBooks(books: Iterable<Book>): Book[] {
+  const place = (book: Book) => BOOKS.indexOf(isAddedBook(book) ? "" : book);
+  return [...new Set(books)].filter(isEnglishBook).sort((a, b) => place(a) - place(b) || (a < b ? -1 : 1));
+}
+/** 고른 책에 하나를 더하거나, 이미 있으면 뺀다. */
+export const toggleBook = (books: readonly Book[], book: Book): Book[] =>
+  sortBooks(books.includes(book) ? books.filter((each) => each !== book) : [...books, book]);
 /** Day마다 주제가 있고 책끼리 같은 책. 내 단어장은 단어마다 적고, 비밀과외에는 주제가 없다. */
 const WITH_TOPICS: readonly Book[] = ["A", "B", "C", "J"];
 export const hasDayTopic = (book: Book): boolean => WITH_TOPICS.includes(book);
 
 /** 시험에 낼 수 있는 단어가 있는 책 */
-export const booksIn = (words: readonly Word[]): Book[] => {
-  const found = new Set(words.filter(({ archived }) => !archived).flatMap((word) => placesOf(word).map(({ book }) => book)));
-  return BOOKS.filter((book) => found.has(book));
-};
+export const booksIn = (words: readonly Word[]): Book[] =>
+  sortBooks(words.filter(({ archived }) => !archived).flatMap((word) => placesOf(word).map(({ book }) => book)));
 
 /** Day별 주제. 책마다 표기가 조금 달라 A책의 이름으로 통일한다 (명세서 3.2). */
 export type Topics = ReadonlyMap<number, string>;
@@ -32,6 +41,15 @@ export function topicsByDay(words: readonly Word[]): Topics {
     if (book === "A" && topic && !topics.has(day)) topics.set(day, topic);
   }
   return topics;
+}
+
+/** 고를 수 있는 Day와 그 주제. 더한 교재는 30일보다 길 수 있다. books를 주면 그 책에 있는 Day만 낸다. */
+export function daysOf(words: readonly Word[], topics: Topics, books: readonly Book[] | null = null): [day: number, topic: string][] {
+  const days = new Set<number>();
+  for (const word of words) {
+    for (const { book, day } of placesOf(word)) if (day > 0 && (!books || books.includes(book))) days.add(day);
+  }
+  return [...days].sort((a, b) => a - b).map((day) => [day, topics.get(day) ?? ""]);
 }
 
 /** Day에 주제가 없는 책은 단어에 적어 둔 주제를 쓴다. */
@@ -47,7 +65,7 @@ export function topicOf({ word_id, topic }: Word, topics: Topics): string {
 export function placeOf(word: Word, topics: Topics, known: Partial<Pick<Filter, "book" | "day">> = {}): string {
   const topic = word.book === "E" ? "" : topicOf(word, topics);
   const place = word.book === "D" ? topic : known.day ? "" : `Day ${word.day} ${topic}`.trim();
-  return [known.book ? "" : BOOK_NAMES[word.book], place].filter(Boolean).join(" · ");
+  return [known.book ? "" : bookName(word.book), place].filter(Boolean).join(" · ");
 }
 
 /** 단어장에 있는 품사. 많은 순. `명사, 동사`처럼 품사가 여럿인 단어는 각각의 품사에서 모두 센다. */
@@ -101,10 +119,11 @@ export interface SkippedGroup {
 /** 시트에 있지만 앱에 나오지 않는 행을 이유별로 묶는다. */
 export function groupSkipped({ missing_id, rows }: WordsResponse["skipped"]): SkippedGroup[] {
   const details = (reason: (typeof rows)[number]["reason"]) =>
-    rows.filter((row) => row.reason === reason).map(({ row, problem }) => `${row}행: ${problem}`);
+    rows.filter((row) => row.reason === reason).map(({ tab, row, problem }) => `${tab ? `${tab} 탭의 ` : ""}${row}행: ${problem}`);
   const duplicate = details("duplicate_id");
   const badId = details("bad_id");
   const badCells = details("bad_cells");
+  const added = details("added");
   return [
     ...(missing_id > 0
       ? [
@@ -139,6 +158,15 @@ export function groupSkipped({ missing_id, rows }: WordsResponse["skipped"]): Sk
             title: `값이 잘못된 행 ${badCells.length}개`,
             help: "시트에서 해당 칸을 고치면 나와요.",
             details: badCells,
+          },
+        ]
+      : []),
+    ...(added.length > 0
+      ? [
+          {
+            title: `더한 교재에서 빠진 행 ${added.length}개`,
+            help: "day와 no는 숫자로, word와 meaning은 빠짐없이 적어 주세요. 한 Day에 같은 번호가 두 번 나오면 위의 것만 나와요.",
+            details: added,
           },
         ]
       : []),

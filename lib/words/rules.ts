@@ -2,7 +2,14 @@
 import type { JlptLevel } from "@/lib/japanese/rules";
 
 /** A 기본, B 800점, C 900점, D 내 단어장, E 비밀과외, J 일본어 */
-export type Book = "A" | "B" | "C" | "D" | "E" | "J";
+type KnownBook = "A" | "B" | "C" | "D" | "E" | "J";
+/**
+ * 시트에 `words_이름` 탭으로 더한 교재는 그 이름이 책의 코드다. 두 글자부터라 한 글자인 위의 책과 겹치지 않는다.
+ * 숫자만 있거나 `L1` 같은 이름은 듣기의 번호와 헷갈려 쓰지 않는다.
+ */
+export type Book = KnownBook | (string & {});
+const ADDED_NAME = "(?!L?\\d+(?:-|$))[\\p{L}\\p{N}_]{2,20}";
+export const isAddedBook = (book: string): boolean => new RegExp(`^${ADDED_NAME}$`, "u").test(book);
 
 /** 책에서 단어가 나오는 자리와 그 책에 적힌 뜻 */
 export interface Place {
@@ -49,7 +56,9 @@ export interface Word {
 export interface SkippedRow {
   /** 시트의 행 번호 */
   row: number;
-  reason: "duplicate_id" | "bad_id" | "bad_cells";
+  /** words 탭이 아니면 그 이름 */
+  tab?: string;
+  reason: "duplicate_id" | "bad_id" | "bad_cells" | "added";
   problem: string;
 }
 
@@ -69,15 +78,16 @@ export type WordChanges = Partial<NewWord & Pick<Word, "archived">>;
 
 export type WordKey = Pick<Word, "book" | "day" | "no">;
 
-/** 예: A책 Day 1의 1번은 `A-01-001` */
+/** 예: A책 Day 1의 1번은 `A-01-001`, `words_해커스` 탭의 단어는 `해커스-01-001` */
 export function formatWordId({ book, day, no }: WordKey): string {
   return `${book}-${String(day).padStart(2, "0")}-${String(no).padStart(3, "0")}`;
 }
 
+const WORD_ID = new RegExp(`^([A-EJ]|${ADDED_NAME})-(\\d{2})-(\\d{3,6})$`, "u");
 /** 형식이 다르면 null */
 export function parseWordId(id: string): WordKey | null {
-  const match = /^([A-EJ])-(\d{2})-(\d{3,6})$/.exec(id);
+  const match = WORD_ID.exec(id);
   if (!match) return null;
-  const key = { book: match[1] as Book, day: Number(match[2]), no: Number(match[3]) };
+  const key = { book: match[1], day: Number(match[2]), no: Number(match[3]) };
   return key.no >= 1 && formatWordId(key) === id ? key : null;
 }

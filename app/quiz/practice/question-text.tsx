@@ -17,7 +17,7 @@ export function QuestionText({
   question: Question;
   picked: number | null | undefined;
 }) {
-  const { before, target, after } = promptOf(text)!;
+  const { before, target, after, ask } = promptOf(text)!;
   const right = picked === answer;
   const filled = picked !== undefined && (
     <>
@@ -34,6 +34,14 @@ export function QuestionText({
       </ins>
     </>
   );
+  if (ask) {
+    return (
+      <>
+        <p>{before}</p>
+        <p className="asked"><b>{ask}</b></p>
+      </>
+    );
+  }
   if (target === null) {
     return (
       <p>

@@ -1,10 +1,10 @@
 // 여러 책에 있는 같은 단어를 한 단어로 다룬다 (명세서 3.3).
 // 시트에는 책마다 한 줄씩 교재 그대로 두고, 화면에서만 합친다. 그래야 같은 단어의 기록이 갈라지지 않는다.
 import { sensesOf } from "./compare";
-import type { Book, Place, Word } from "./rules";
+import { isAddedBook, type Book, type Place, type Word } from "./rules";
 
-/** 다른 책과 철자가 같으면 따로 두지 않고 합치는 책. A~C책은 원본대로 둔다. */
-const FOLDED: Book = "E";
+/** 다른 책과 철자가 같으면 따로 두지 않고 합치는 책. 비밀과외와 시트에 더한 교재다. A~C책은 원본대로 둔다. */
+const isFolded = ({ book }: Word): boolean => book === "E" || isAddedBook(book);
 
 /** `turnout`과 `turn out`은 다른 단어라 띄어쓰기를 남긴다. 괄호와 `+명사` 같은 설명은 보지 않는다. */
 const headwordOf = (word: string): string =>
@@ -42,16 +42,16 @@ function closest(candidates: readonly number[], kept: readonly Word[], meaning: 
 
 /** 시트에서 읽은 순서(책, Day, 번호)대로 넘겨야 어느 기기에서나 같은 단어에 합친다. */
 export function foldWords(words: readonly Word[]): readonly Word[] {
-  if (!words.some(({ book }) => book === FOLDED)) return words;
+  if (!words.some(isFolded)) return words;
   const kept: Word[] = [];
   const byHeadword = new Map<string, number[]>();
   const keep = (word: Word) => {
     const key = headwordOf(word.word);
     byHeadword.set(key, [...(byHeadword.get(key) ?? []), kept.push(word) - 1]);
   };
-  for (const word of words) if (word.book !== FOLDED) keep(word);
+  for (const word of words) if (!isFolded(word)) keep(word);
   for (const word of words) {
-    if (word.book !== FOLDED) continue;
+    if (!isFolded(word)) continue;
     const same = byHeadword.get(headwordOf(word.word));
     if (!same) keep(word);
     // 보관한 줄은 합치지 않는다. 앞의 단어는 그대로 나온다.

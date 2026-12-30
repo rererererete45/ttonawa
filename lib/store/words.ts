@@ -12,7 +12,8 @@ import { TAB_COLUMNS } from "./schema";
 import type { Cell, ReadTarget, RowValues, SheetsClient } from "./sheets/client";
 import { toKstIso } from "@/lib/time";
 
-type Column = (typeof TAB_COLUMNS.words)[number];
+export type WordColumn = (typeof TAB_COLUMNS.words)[number];
+type Column = WordColumn;
 
 export interface WordTable {
   /** 열 이름별 위치 (0부터) */
@@ -48,7 +49,7 @@ function toInteger(cell: Cell, fallback: number): number | null {
   return /^\d+$/.test(text) ? Number(text) : null;
 }
 
-function toFlag(cell: Cell): boolean | null {
+export function toFlag(cell: Cell): boolean | null {
   const text = String(cell).trim().toLowerCase();
   if (text === "true") return true;
   return text === "" || text === "false" ? false : null;
@@ -135,7 +136,9 @@ export function toWordRow(
 ): RowValues {
   const row: RowValues = new Array(Math.max(...columns.values()) + 1).fill(null);
   for (const [name, value] of Object.entries(values)) {
-    row[columns.get(name as Column)!] = value;
+    const at = columns.get(name as Column);
+    // 더한 교재의 탭에는 없는 열이 있을 수 있다.
+    if (at !== undefined) row[at] = value;
   }
   return row;
 }
@@ -242,11 +245,13 @@ export async function updateWord(
   id: string,
   changes: WordChanges,
   now: () => number = Date.now,
+  /** 시트에 더한 교재의 단어면 그 탭과 읽는 방법 */
+  { tab, load }: { tab: string; load: () => Promise<WordTable> } = { tab: "words", load: () => loadWordTable(client) },
 ): Promise<Word> {
   let saved: Word | undefined;
   // 보낼 때마다 다시 읽어 행을 찾는다. 그사이 시트가 정렬되면 다른 단어를 덮어쓰기 때문이다.
-  await client.updateRows("words", async () => {
-    const { columns, words, rowsById } = await loadWordTable(client);
+  await client.updateRows(tab, async () => {
+    const { columns, words, rowsById } = await load();
     const rows = rowsById.get(id);
     if (!rows) throw new StoreError("not_found", "단어를 찾을 수 없어요.");
     const current = words.find((word) => word.word_id === id);
@@ -263,10 +268,16 @@ export async function updateWord(
       saved = current;
       return [];
     }
+    const missing = Object.keys(changed).filter((name) => !columns.has(name as Column));
+    if (missing.length > 0) {
+      throw new StoreError("not_initialized", `${tab} 탭의 첫 행에 ${missing.join(", ")} 머리글을 넣으면 저장할 수 있어요.`);
+    }
     const updates = { ...changed, updated_at: toKstIso(now()) };
     saved = { ...current, ...updates };
-    // 읽은 직후 정렬되면 다른 행에 쓸 수 있다. ID도 함께 써 두면 겹친 ID로 드러난다.
-    return [{ row: rows[0], values: toWordRow(columns, { word_id: id, ...updates }) }];
+    // 읽은 직후 정렬되면 다른 행에 쓸 수 있다. 번호도 함께 써 두면 겹친 번호로 드러난다.
+    const { day, no } = current;
+    const row = columns.has("word_id") ? { word_id: id, ...updates } : { day, no, ...updates };
+    return [{ row: rows[0], values: toWordRow(columns, row) }];
   });
   return saved!;
 }

@@ -25,12 +25,13 @@ export function recentTally({ tries }: WordStudy, today: string): Tally {
 
 /**
  * 주제를 가르는 열쇠. 교재의 단어는 Day로 묶는다 (명세서 3.2). 내 단어는 적어 둔 주제가
- * Day의 주제와 같으면 그 Day에, 아니면 주제끼리 묶는다. 비밀과외에만 있는 단어는 주제가 없는 단어로 묶는다.
+ * Day의 주제와 같으면 그 Day에, 아니면 주제끼리 묶는다. 시트에 더한 교재도 같다. 비밀과외에만 있는 단어는 주제가 없는
+ * 단어로 묶는다.
  */
 export function createTopicKey(words: readonly Word[], topics: Topics): (id: string) => string {
   const days = new Map([...topics].map(([day, topic]) => [topic, `${day}`]));
   const own = new Map(
-    words.filter(({ book }) => book === "D").map(({ word_id, topic }) => [word_id, topic.trim()]),
+    words.filter(({ book }) => !hasDayTopic(book)).map(({ word_id, topic }) => [word_id, topic.trim()]),
   );
   return (id) => {
     const key = parseWordId(id);

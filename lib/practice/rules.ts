@@ -11,16 +11,20 @@ export const KIND_NAMES = {
   link: "전치사·접속사",
   part6: "Part 6",
   part7: "Part 7 동의어",
+  reading: "Part 7 독해",
 } as const;
 export type Kind = keyof typeof KIND_NAMES;
 export const KINDS = Object.keys(KIND_NAMES) as Kind[];
-export const partOf = (kind: Kind): Part => (kind === "part6" ? 6 : kind === "part7" ? 7 : 5);
+export const partOf = (kind: Kind): Part => (kind === "part6" ? 6 : kind === "part7" || kind === "reading" ? 7 : 5);
 
 /** 번호의 첫 글자가 교재다. */
 export type SetCode = "P" | "T" | "V";
+/** 시트에 `questions_이름` 탭으로 더한 문제집은 그 이름이 교재다. 두 글자부터라 위의 글자와 겹치지 않는다. */
+const ADDED_NAME = "(?!L?\\d+(?:-|$))[\\p{L}\\p{N}_]{2,20}";
+export const isAddedSet = (set: string): boolean => new RegExp(`^${ADDED_NAME}$`, "u").test(set);
 
 export interface QuestionKey {
-  set: SetCode;
+  set: string;
   /** 회차, TEST 번호, Day */
   unit: number;
   no: number;
@@ -37,7 +41,9 @@ export interface Term {
 /** 실전 문제 하나 */
 export interface Question {
   question_id: string;
-  /** 30일로 나눈 자리 */
+  /** 시트에 더한 문제집의 이름. 처음부터 있던 문제면 없다. */
+  set?: string;
+  /** 문제집 안에서 나눈 자리. 처음부터 있던 문제는 30일로 나눴다. */
   day: number;
   no: number;
   kind: Kind;
@@ -63,13 +69,20 @@ export interface QuestionsResponse {
 }
 
 export const PRACTICE_DAYS = 30;
+/** 처음부터 있던 문제를 먼저, 그다음 더한 문제집을 이름순으로 푼다. */
+export const inOrder = (a: Question, b: Question): number =>
+  ((a.set ?? "") < (b.set ?? "") ? -1 : (a.set ?? "") > (b.set ?? "") ? 1 : 0) || a.day - b.day || a.no - b.no;
+export const setName = (set: string): string => set.replaceAll("_", " ");
+/** 예: `Day 3`, `해커스 실전 Day 3` */
+export const dayOf = ({ set, day }: Pick<Question, "set" | "day">): string => `${set ? `${setName(set)} ` : ""}Day ${day}`;
 export const LETTERS = ["A", "B", "C", "D"] as const;
 
-/** 예: 750+ 1회의 101번은 `P-01-101` */
+const QUESTION_ID = new RegExp(`^([PTV]|${ADDED_NAME})-(\\d{2})-(\\d{3})$`, "u");
+/** 예: 750+ 1회의 101번은 `P-01-101`, `questions_해커스` 탭의 문제는 `해커스-01-101` */
 export function parseQuestionId(id: string): QuestionKey | null {
-  const match = /^([PTV])-(\d{2})-(\d{3})$/.exec(id);
+  const match = QUESTION_ID.exec(id);
   if (!match) return null;
-  const [set, unit, no] = [match[1] as SetCode, Number(match[2]), Number(match[3])];
+  const [set, unit, no] = [match[1], Number(match[2]), Number(match[3])];
   return unit >= 1 && no >= 1 ? { set, unit, no } : null;
 }
 
@@ -78,7 +91,8 @@ export function sourceOf(id: string): string {
   const key = parseQuestionId(id);
   if (!key) return "";
   const { set, unit, no } = key;
-  return `${{ P: `750+ ${unit}회`, T: `어휘 TEST ${unit}`, V: `비밀과외 Day ${unit}` }[set]} ${no}번`;
+  const known: Record<string, string> = { P: `750+ ${unit}회`, T: `어휘 TEST ${unit}`, V: `비밀과외 Day ${unit}` };
+  return `${known[set] ?? dayOf({ set, day: unit })} ${no}번`;
 }
 
 /** 문제의 글을 빈칸이나 뜻을 묻는 단어의 앞뒤로 나눈 것 */
@@ -87,9 +101,11 @@ export interface Prompt {
   /** Part 7에서 뜻을 묻는 단어. 빈칸 문제면 null */
   target: string | null;
   after: string;
+  /** Part 7 독해의 묻는 말. 그때는 before가 지문 전체다. */
+  ask?: string;
 }
 
-/** 빈칸이 하나가 아니거나 묻는 단어가 글에 없으면 null */
+/** 빈칸이 하나가 아니거나 묻는 단어가 글에 없으면 null. 독해는 지문 뒤에 `[Q] 묻는 말`을 적는다. */
 export function promptOf(text: string): Prompt | null {
   const asked = /^([^]+?)\s*\[Q\] The (?:word|phrase) "([^"]+)" is closest in meaning to\s*$/.exec(text);
   if (asked) {
@@ -99,6 +115,8 @@ export function promptOf(text: string): Prompt | null {
     const end = found.index + found[0].length;
     return { before: passage.slice(0, found.index), target: found[0], after: passage.slice(end) };
   }
+  const [, passage, ask] = /^([^]+?)\s*\[Q\]\s*([^]+?)\s*$/.exec(text) ?? [];
+  if (passage) return { before: passage, target: null, after: "", ask };
   const parts = text.split(/-{4,}/);
   return parts.length === 2 ? { before: parts[0], target: null, after: parts[1] } : null;
 }

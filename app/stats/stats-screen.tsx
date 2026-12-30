@@ -17,6 +17,7 @@ import { examsOf } from "@/lib/listening/exam";
 import { partStats } from "@/lib/listening/heard";
 import type { LogEntry } from "@/lib/logs/rules";
 import { CAUSES, causesOf, NO_PRACTICE, type Cause, type PracticeHistory } from "@/lib/practice/history";
+import { KIND_LEAST } from "@/lib/practice/config";
 import { kindStats } from "@/lib/practice/kinds";
 import { KIND_NAMES, type Question } from "@/lib/practice/rules";
 import { NO_QUESTIONS } from "@/lib/practice/store";
@@ -207,7 +208,9 @@ function Days({
 /** 실전 문제의 유형마다 처음에 틀린 비율. 약한 유형이 위에 온다. */
 function PracticeKinds({ questions, history }: { questions: readonly Question[]; history: PracticeHistory }) {
   const { list } = useMemo(() => kindStats(questions, history), [questions, history]);
-  const tried = list.filter(({ solved }) => solved > 0).sort((a, b) => b.weakness - a.weakness);
+  const isEnough = ({ solved }: { solved: number }) => solved >= KIND_LEAST;
+  const tried = list.filter(({ solved }) => solved > 0)
+    .sort((a, b) => Number(isEnough(b)) - Number(isEnough(a)) || b.weakness - a.weakness);
   const solved = tried.reduce((sum, each) => sum + each.solved, 0);
   const causes = useMemo(() => causesOf(history), [history]);
   return (
@@ -215,6 +218,7 @@ function PracticeKinds({ questions, history }: { questions: readonly Question[];
       <p className="hint">
         {number.format(questions.filter(({ archived }) => !archived).length)}문제 중 {number.format(solved)}문제를
         풀었어요. 처음 풀 때 틀린 비율이 높은 유형부터 보여요.
+        {tried.some((each) => !isEnough(each)) && ` 비율은 ${KIND_LEAST}문제를 풀면 나와요.`}
       </p>
       <ul className="topics">
         {tried.map(({ kind, solved: count, wrongs, isWeak }) => (
@@ -224,9 +228,9 @@ function PracticeKinds({ questions, history }: { questions: readonly Question[];
               {isWeak && <em> 약해요</em>}
             </span>
             <span>
-              <b>{Math.round((wrongs / count) * 100)}%</b> {count}문제 중 {wrongs}문제 틀림
+              {isEnough({ solved: count }) && <b>{Math.round((wrongs / count) * 100)}%</b>} {count}문제 중 {wrongs}문제 틀림
             </span>
-            <i style={length(wrongs / count, 1)} aria-hidden="true" />
+            {isEnough({ solved: count }) && <i style={length(wrongs / count, 1)} aria-hidden="true" />}
           </li>
         ))}
       </ul>

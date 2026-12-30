@@ -10,7 +10,7 @@ import { hasValues, updateWord } from "@/lib/words/client";
 import { readWordChanges } from "@/lib/words/input";
 import type { Word, WordChanges } from "@/lib/words/rules";
 import { otherMeanings } from "@/lib/words/places";
-import { BOOK_NAMES, placeOf } from "@/lib/words/view";
+import { bookName, placeOf } from "@/lib/words/view";
 import { ForgettingCurve } from "./forgetting-curve";
 import { LoadStatus } from "./load-status";
 import { BackToList, PaneHeading, PaneTitle } from "./pane-heading";
@@ -98,7 +98,7 @@ function WordDetail({
         <p className="gloss">{word.meaning}</p>
         {otherMeanings(word).map(({ book, meaning }) => (
           <p key={meaning} className="also">
-            {BOOK_NAMES[book]}: {meaning}
+            {bookName(book)}: {meaning}
           </p>
         ))}
         <p className="pos">{word.pos}</p>
@@ -112,7 +112,7 @@ function WordDetail({
       <MyRecord id={word.word_id} archived={word.archived} />
       <dl className="cells">
         <Info name="실린 곳">
-          {[placeOf(word, topics), ...(word.also ?? []).map(({ book, day }) => `${BOOK_NAMES[book]} · Day ${day}`)].join("\n")}
+          {[placeOf(word, topics), ...(word.also ?? []).map(({ book, day }) => `${bookName(book)} · Day ${day}`)].join("\n")}
         </Info>
         <Info name="메모">{word.memo}</Info>
         {word.archived && <Info name="상태">보관함 (시험에 내지 않아요)</Info>}
