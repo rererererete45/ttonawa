@@ -223,33 +223,33 @@ export function ArticleScreen({
         <div className="controls">
           <Switch label="영어 자막" on={english} onChange={setEnglish} />
           <Switch label="해석" on={korean} onChange={setKorean} />
-          <div className="picks" role="group" aria-label="속도">
-            {RATES.map((each) => (
-              <button key={each} type="button" aria-pressed={rate === each} onClick={() => setRate(each)}>
-                {each === 1 ? "1배속" : each}
-              </button>
-            ))}
-          </div>
-          <div className="picks" role="group" aria-label="듣는 방법">
-            {([[false, "이어 듣기"], [true, "따라 말하기"]] as const).map(([value, label]) => (
-              <button
-                key={label} type="button" aria-pressed={shadow === value}
-                onClick={() => {
-                  player?.stop();
-                  setShadow(value);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
         </div>
-        <button
-          type="button" className="primary start" disabled={!player}
-          onClick={() => (playing.playing ? player?.stop() : void player?.play(0, lastToHear(article), shadow))}
-        >
-          {playing.playing ? "멈추기" : player || problem ? "전체 듣기" : "음원을 받는 중이에요…"}
-        </button>
+        <div className="player">
+          <div className="menu">
+            <select aria-label="속도" value={rate} onChange={(event) => setRate(Number(event.target.value))}>
+              {RATES.map((each) => (
+                <option key={each} value={each}>
+                  {each}배속
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button" aria-pressed={shadow}
+            onClick={() => {
+              player?.stop();
+              setShadow(!shadow);
+            }}
+          >
+            따라 말하기
+          </button>
+          <button
+            type="button" className="primary" disabled={!player}
+            onClick={() => (playing.playing ? player?.stop() : void player?.play(0, lastToHear(article), shadow))}
+          >
+            {playing.playing ? "멈추기" : player || problem ? "전체 듣기" : "받는 중…"}
+          </button>
+        </div>
       </footer>}
     </main>
   );

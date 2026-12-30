@@ -37,11 +37,11 @@ export function Fold({
   return (
     <details className={`fold ${className}`.trim()} data-level={level} open={open} onToggle={onToggle}>
       <summary>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M8 5.5v13l10-6.5z" />
-        </svg>
         <Heading>{title}</Heading>
         {note && <span>{note}</span>}
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9.5 6l6 6-6 6" />
+        </svg>
       </summary>
       <div>{children}</div>
     </details>

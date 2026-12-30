@@ -8,7 +8,6 @@ import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOK_NAMES, BOOKS, booksIn, hasDayTopic, type Topics } from "@/lib/words/view";
 import { readSetupText } from "./device";
-import { Effects } from "./effects";
 import { useWrongWords, WrongNote } from "./wrong-note";
 
 export type QuizScope = "today" | "range" | "wrong";
@@ -87,7 +86,7 @@ export function QuizSetup({
       }}
     >
       <fieldset className="choice">
-        <legend>범위</legend>
+        <legend className="hidden">범위</legend>
         <div className="picks">
           {(["today", "range", "wrong"] as const).map((each) => (
             <label key={each}>
@@ -111,7 +110,6 @@ export function QuizSetup({
         <>
           <PlanWaiting state={state} />
           {plan && <PlanSummary plan={plan} />}
-          <Effects />
           <button type="submit" className="primary start" disabled={state !== "ready" || plan.picks.length === 0}>
             {state === "checking" ? "다른 기기의 기록을 확인하는 중…" : plan?.left === 0 ? "더 풀기" : "시작하기"}
           </button>
@@ -163,7 +161,6 @@ export function QuizSetup({
               ))}
             </div>
           </fieldset>
-          <Effects />
           <p role="status" className="range-count">
             {chosen.length === 0
               ? "고른 범위에 단어가 없어요."

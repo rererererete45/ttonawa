@@ -10,7 +10,7 @@ export function AppNav() {
   return (
     <nav className="app-nav" aria-label="메뉴">
       <b className="wide-only">또나와</b>
-      {PLACES.map(({ href, label, icon, wideOnly }) => (
+      {PLACES.map(({ href, label, icon, solid, cut, wideOnly }) => (
         <Link
           key={href}
           href={href}
@@ -20,7 +20,9 @@ export function AppNav() {
           aria-current={href === here ? "page" : undefined}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={icon} />
+            <path className="outline" d={icon} />
+            <path className="solid" d={solid} />
+            {cut && <path className="solid cut" d={cut} />}
           </svg>
           {label}
         </Link>

@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { OfflineStatus } from "@/app/offline";
+import { Effects } from "@/app/quiz/effects";
 import { RecordStatus, useRecords } from "@/app/records";
+import { SignOutButton } from "@/app/sign-out-button";
 import { useSettings, useStudy } from "@/app/study";
 import { LoadStatus, SignInLink } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
@@ -32,8 +35,18 @@ export function SettingsScreen() {
           설정을 읽는 중이에요…
         </p>
       )}
-      <SyncStatus />
-      <Rebuild offline={offline} />
+      {data && (
+        <section aria-labelledby="effects-title">
+          <h2 id="effects-title">채점할 때</h2>
+          <Effects />
+        </section>
+      )}
+      <section aria-labelledby="sync-title">
+        <h2 id="sync-title">기록</h2>
+        <SyncStatus />
+        <Rebuild offline={offline} />
+      </section>
+      <SignOutButton />
     </main>
   );
 }
@@ -99,6 +112,8 @@ function SettingsFields({
   const [questions, setQuestions] = useState(`${settings.dailyQuestions}`);
   const [books, setBooks] = useState<readonly Book[]>(settings.books ?? available);
   const [fields, setFields] = useState<Record<string, string>>({});
+  const isSame = daily === `${settings.dailyWords}` && questions === `${settings.dailyQuestions}`
+    && books.join() === (settings.books ?? available).join();
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -122,31 +137,29 @@ function SettingsFields({
   return (
     <form className="settings-form" onSubmit={submit} noValidate>
       <fieldset disabled={busy || offline}>
-        <legend className="hidden">오늘의 추천</legend>
-        <div>
+        <legend className="hidden">하루에 풀 양</legend>
+        <section aria-labelledby="daily-title">
+          <h2 id="daily-title">하루에 풀 양</h2>
           <div className="cells">
-            <div className="cell">
-              <label htmlFor="daily">하루 단어 수</label>
-              <input
-                id="daily"
-                type="number"
-                inputMode="numeric"
-                min={MIN_DAILY}
-                max={MAX_DAILY}
-                value={daily}
-                aria-invalid={fields.dailyWords ? true : undefined}
-                aria-describedby="daily-hint"
-                onChange={(event) => {
-                  onEdit();
-                  setDaily(event.target.value);
-                }}
-              />
-            </div>
+            <Stepper
+              label="단어" value={daily} least={MIN_DAILY} most={MAX_DAILY} problem={fields.dailyWords}
+              hint={`${MIN_DAILY}개부터 ${MAX_DAILY}개까지`}
+              onChange={(value) => {
+                onEdit();
+                setDaily(value);
+              }}
+            />
+            <Stepper
+              label="새 실전 문제" value={questions} least={MIN_QUESTIONS} most={MAX_QUESTIONS} problem={fields.dailyQuestions}
+              hint="25문제면 하루에 한 Day"
+              onChange={(value) => {
+                onEdit();
+                setQuestions(value);
+              }}
+            />
           </div>
-          <p id="daily-hint" className={fields.dailyWords ? "field-problem" : "hint"}>
-            {fields.dailyWords ?? `${MIN_DAILY}개부터 ${MAX_DAILY}개까지 정할 수 있어요.`}
-          </p>
-        </div>
+          <p className="hint">전에 틀린 실전 문제는 여기에 더해서 나와요.</p>
+        </section>
         <fieldset className="choice" aria-describedby="books-hint">
           <legend>새 단어를 낼 책</legend>
           <div className="picks many">
@@ -171,36 +184,64 @@ function SettingsFields({
             {fields.books ?? "복습할 단어는 고르지 않은 책에서도 나와요."}
           </p>
         </fieldset>
-        <div>
-          <div className="cells">
-            <div className="cell">
-              <label htmlFor="questions">하루에 새로 풀 실전 문제 수</label>
-              <input
-                id="questions"
-                type="number"
-                inputMode="numeric"
-                min={MIN_QUESTIONS}
-                max={MAX_QUESTIONS}
-                value={questions}
-                aria-invalid={fields.dailyQuestions ? true : undefined}
-                aria-describedby="questions-hint"
-                onChange={(event) => {
-                  onEdit();
-                  setQuestions(event.target.value);
-                }}
-              />
-            </div>
-          </div>
-          <p id="questions-hint" className={fields.dailyQuestions ? "field-problem" : "hint"}>
-            {fields.dailyQuestions ??
-              "25문제면 하루에 한 Day씩 30일에 모두 풀어요. 전에 틀린 문제는 여기에 더해서 나와요."}
-          </p>
-        </div>
       </fieldset>
-      <button type="submit" className="primary start" disabled={busy || offline}>
-        {busy ? "저장하는 중…" : "저장하기"}
-      </button>
+      {/* 바꾼 것이 있을 때만 나온다. */}
+      {(!isSame || busy) && (
+        <button type="submit" className="primary start" disabled={busy || offline}>
+          {busy ? "저장하는 중…" : "저장하기"}
+        </button>
+      )}
     </form>
+  );
+}
+
+const STEP = 5;
+
+/** 다섯씩 올리고 내리는 수. 가운데를 눌러 바로 적을 수도 있다. */
+function Stepper({
+  label, value, least, most, hint, problem, onChange,
+}: {
+  label: string;
+  value: string;
+  least: number;
+  most: number;
+  hint: string;
+  problem?: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const now = Number(value) || 0;
+  // 12에서 올리면 17이 아니라 15가 된다.
+  const move = (by: 1 | -1) => {
+    const next = by > 0 ? Math.floor(now / STEP) * STEP + STEP : Math.ceil(now / STEP) * STEP - STEP;
+    onChange(`${Math.min(most, Math.max(least, next))}`);
+  };
+  return (
+    <div className="cell">
+      <label htmlFor={id}>
+        {label}
+        <small id={`${id}-hint`} className={problem ? "field-problem" : undefined}>
+          {problem ?? hint}
+        </small>
+      </label>
+      <div className="stepper">
+        <button type="button" aria-label={`${label} 줄이기`} disabled={now <= least} onClick={() => move(-1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+          </svg>
+        </button>
+        <input
+          id={id} type="number" inputMode="numeric" min={least} max={most} value={value}
+          aria-invalid={problem ? true : undefined} aria-describedby={`${id}-hint`}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button type="button" aria-label={`${label} 늘리기`} disabled={now >= most} onClick={() => move(1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14M12 5v14" />
+          </svg>
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -218,22 +259,21 @@ function SyncStatus() {
   const { copy } = useStudy();
   const { records } = useRecords();
   return (
-    <section className="panel" aria-labelledby="sync-title">
-      <h2 id="sync-title">동기화 상태</h2>
+    <div className="panel sync">
       <RecordStatus />
       {records.ready && (
         <p className="hint">
-          이 기기가 아는 기록 {number.format(records.entries.length)}개 ·{" "}
-          {copyText(copy)}
+          이 기기가 아는 기록은 {number.format(records.entries.length)}개예요. {copyText(copy)}
         </p>
       )}
-    </section>
+      <OfflineStatus />
+    </div>
   );
 }
 
 const RESULTS = {
   done: "다시 계산했어요.",
-  not_read: "기록을 다시 읽지 못했어요. 전에 읽은 기록은 그대로 있어요. 위의 동기화 상태를 확인하고 다시 눌러 주세요.",
+  not_read: "기록을 다시 읽지 못했어요. 전에 읽은 기록은 그대로 있어요. 위의 기록 상태를 확인하고 다시 눌러 주세요.",
   not_copied: "다시 계산했지만 시트에 복습 상태를 적지 못했어요. 추천은 그대로 쓸 수 있고, 다음에 다시 적어요.",
 };
 
@@ -242,8 +282,8 @@ function Rebuild({ offline }: { offline: boolean }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<keyof typeof RESULTS | null>(null);
   return (
-    <section className="panel" aria-labelledby="rebuild-title">
-      <h2 id="rebuild-title">전체 다시 계산</h2>
+    <div className="panel sync">
+      <h3>전체 다시 계산</h3>
       <p className="hint">
         시트의 기록을 처음부터 다시 읽어 복습 상태를 새로 계산해요. 시트에서 기록을 직접 고쳤을 때
         쓰세요. 못 올린 기록은 지워지지 않아요.
@@ -264,6 +304,6 @@ function Rebuild({ offline }: { offline: boolean }) {
         {result && RESULTS[result]}
         {result === "done" && ` 단어 ${number.format(history.size)}개의 복습 상태를 시트에 적었어요.`}
       </p>
-    </section>
+    </div>
   );
 }

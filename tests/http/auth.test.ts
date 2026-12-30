@@ -43,7 +43,7 @@ describe("설정이 모두 있을 때", () => {
     const page = await fetch(server.url, { redirect: "manual", headers });
     expect(page.status).toBe(200);
     expect(page.headers.get("cache-control")).toContain("no-store");
-    expect(await page.text()).toContain("로그아웃");
+    expect(await page.text()).toContain("<h1>오늘</h1>");
     // 시트 설정을 비워 두었으므로 문을 통과한 요청은 시트 앞에서 503으로 끝난다.
     const api = await fetch(`${server.url}/api/words`, { headers });
     expect(api.status).toBe(503);

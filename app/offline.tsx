@@ -117,14 +117,18 @@ export function NewVersion() {
   );
 }
 
-/** 인터넷 없이 쓸 준비가 됐는지. 화면 파일, 단어, 기록이 모두 기기에 있을 때만 준비됐다고 한다. */
-export function OfflineStatus() {
+/**
+ * 인터넷 없이 쓸 준비가 됐는지. 화면 파일, 단어, 기록이 모두 기기에 있을 때만 준비됐다고 한다.
+ * onlyProblem이면 할 일이 있을 때만 알린다.
+ */
+export function OfflineStatus({ onlyProblem = false }: { onlyProblem?: boolean }) {
   const { files, prepare } = useContext(OfflineContext);
   const { kept, problem, offline, loading, refresh } = useWords();
   const { hasRead, storageBroken } = useRecords().records;
   if (!WORKER_ENABLED) return null;
 
   if ((files === "ready" || files === "newer") && typeof kept === "number" && hasRead && !storageBroken) {
+    if (onlyProblem) return problem?.kind === "signed_out" ? <SignedOut /> : null;
     return (
       <div className="records" data-calm="true" data-offline="ready">
         <p role="status">
@@ -155,6 +159,7 @@ export function OfflineStatus() {
     text = "새 버전을 받지 못했어요. 지금 인터넷이 끊기면 예전 화면이 열려요.";
     canRetry = true;
   } else if (files === "held") text = "새 버전을 받았어요. 다른 창에 열린 시험을 닫으면 바뀌어요.";
+  if (onlyProblem && !canRetry) return null;
   return (
     <div className="records" data-calm={!canRetry} data-offline="waiting">
       <p role="status">{text}</p>

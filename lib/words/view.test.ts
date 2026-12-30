@@ -33,6 +33,9 @@ test("주제는 A책의 이름으로 보여 주고 내 단어장은 그대로 �
     "내 단어장 · 내 주제",
   ]);
   expect(placeOf(word("D-00-002"), topics)).toBe("내 단어장");
+  // 책이나 Day를 골라 놓은 목록에서는 그것을 줄마다 되풀이하지 않는다.
+  expect(placeOf(words[0], topics, { book: "A" })).not.toContain("기본");
+  expect(placeOf(words[0], topics, { book: "A", day: 1 })).toBe("");
 });
 
 describe("필터와 검색", () => {

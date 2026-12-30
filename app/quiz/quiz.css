@@ -175,18 +175,18 @@
 .kind,
 .pos,
 .reverse dt {
-  color: var(--on-card-muted);
+  color: var(--text-muted);
 }
 
 .reverse .kind {
-  color: #157a3f;
+  color: var(--right);
   font-weight: 700;
 }
 
 .reverse > div {
   display: grid;
   gap: 0.375rem;
-  padding-bottom: 1rem;
+  padding-bottom: 1.75rem;
 }
 
 .reverse .headword[lang="en"] {
@@ -199,7 +199,7 @@
   gap: 0.25rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--card-hair);
+  border-top: 1px solid var(--hair);
   text-align: left;
 }
 
@@ -212,13 +212,13 @@
   grid-template-columns: 4.75rem minmax(0, 1fr);
 }
 
-/* 카드 위로 삐져나온 견출지 */
+/* 다시 나온 단어라는 표 */
 .flag {
   position: absolute;
-  top: 0;
-  right: 1.25rem;
-  padding: 0.3125rem 0.75rem 0.375rem;
-  border-radius: 0 0 0.375rem 0.375rem;
+  top: 0.875rem;
+  right: 0.875rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
   background: var(--flag);
   color: var(--on-flag);
   font-size: 0.875rem;
@@ -228,21 +228,21 @@
 .run {
   position: absolute;
   z-index: 4;
-  top: 0;
-  left: 1.25rem;
-  padding: 0.3125rem 0.75rem 0.375rem;
-  border-radius: 0 0 0.375rem 0.375rem;
-  background: var(--right-slab);
-  color: var(--on-mark);
+  top: 0.875rem;
+  left: 0.875rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  background: var(--right-fill);
+  color: var(--right);
   font-size: 0.875rem;
   white-space: nowrap;
-  transform-origin: top;
   animation: run-down 320ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
 @keyframes run-down {
   from {
-    transform: scaleY(0.2);
+    opacity: 0;
+    transform: scale(0.7);
   }
 }
 
@@ -250,9 +250,8 @@
 .reverse .flag {
   top: auto;
   right: auto;
-  bottom: 0;
+  bottom: 1rem;
   left: 50%;
-  border-radius: 0.375rem 0.375rem 0 0;
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -260,12 +259,12 @@
 /* 채점 동그라미 */
 .graded {
   position: absolute;
-  /* 크기는 deck.tsx에서 정한다. 카드 안쪽 여백이 위쪽에 더 많아 가운데보다 조금 아래에 둔다. */
+  /* 크기는 deck.tsx에서 정한다. */
   max-width: 106%;
   max-height: 94%;
-  top: calc(50% + 0.75rem);
+  top: 50%;
   left: 50%;
-  color: #1e9e55;
+  color: var(--right-bar);
   transform: translate(-50%, -50%);
 }
 
@@ -293,7 +292,7 @@
 
 /* 흰 카드끼리 겹쳐도 경계가 보이게 한다. */
 .round .leaving .face {
-  box-shadow: 0 0 0 1px var(--card-hair), 0 0.5rem 1.5rem rgb(20 28 51 / 0.28);
+  box-shadow: 0 0 0 1px var(--hair), 0 0.5rem 1.5rem rgb(20 28 51 / 0.18);
 }
 
 .round .leaving[data-flipped="true"] {
@@ -334,6 +333,9 @@
 }
 
 .answer {
+  /* 카드의 그림자가 답 위에 지지 않게 */
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.625rem;
@@ -366,43 +368,81 @@
   cursor: default;
 }
 
-/* 답안지의 동그라미. 고르면 사인펜으로 칠하듯 채워진다. */
+/* 답안지의 동그라미. 고르면 칠해진다. */
 .number {
   display: grid;
   width: 1.75rem;
   height: 1.75rem;
   place-content: center;
-  border: 1.5px solid var(--text-muted);
+  border: 1px solid transparent;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--on-mark) 70%, transparent 71%) center / 0 0 no-repeat;
+  background: var(--soft);
+  color: var(--text-muted);
   font-size: 0.875rem;
   font-weight: 700;
-  transition: background-size 120ms ease-out;
+  transition: background 120ms ease-out;
 }
 
 [data-picked="true"] > .number {
-  background-size: 150% 150%;
-  color: #17191e;
+  background: var(--go);
+  color: var(--on-go);
 }
 
 /* 채점한 뒤에는 정답과 내가 고른 답만 남기고 가라앉힌다. */
-.options button[data-mark="O"] {
-  background: var(--right-slab);
-  color: var(--on-mark);
+.options button[data-mark="O"],
+.typed[data-mark="O"] {
+  --mark: var(--right);
+  background: var(--right-fill);
+  box-shadow: inset 0 0 0 1.5px var(--right-bar);
 }
 
-.options button[data-mark="X"] {
-  background: var(--wrong-slab);
-  color: var(--on-mark);
+.options button[data-mark="X"],
+.typed[data-mark="X"] {
+  --mark: var(--wrong);
+  background: var(--wrong-fill);
 }
 
 .options button[data-mark] > .number {
-  border-color: currentcolor;
+  background: none;
+  color: var(--mark);
 }
 
 .options button[aria-disabled="true"]:not([data-mark]) {
   background: none;
   color: var(--text-muted);
+}
+
+/* 채점 표시. 색 없이도 구분된다. */
+.mark {
+  display: grid;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-content: center;
+  border-radius: 50%;
+  background: var(--mark);
+  color: var(--surface);
+  animation: mark 220ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.mark svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  stroke-width: 2.75;
+}
+
+@keyframes mark {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@media (forced-colors: active) {
+  .mark {
+    background: none;
+    color: inherit;
+  }
 }
 
 .answer > button,
@@ -441,21 +481,6 @@
   font-size: 1.25rem;
 }
 
-.typed::after {
-  content: attr(data-mark) / "";
-  font-weight: 700;
-}
-
-.typed[data-mark="O"] {
-  background: var(--right-slab);
-  color: var(--on-mark);
-}
-
-.typed[data-mark="X"] {
-  background: var(--wrong-slab);
-  color: var(--on-mark);
-}
-
 .type-form {
   display: grid;
   gap: 0.5rem;
@@ -463,8 +488,8 @@
 
 .type-form input {
   min-height: 3.5rem;
-  background: var(--card);
-  color: var(--on-card);
+  background: var(--surface);
+  color: var(--text);
   font-size: 1.375rem;
   font-weight: 600;
   text-align: center;
@@ -486,91 +511,106 @@
   font-size: 1.5rem;
 }
 
-.piles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 1rem;
-  padding: 0.5rem 0.5rem 0;
+/* 한 번에 맞힌 비율과 수 */
+.score {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  border-radius: var(--corner-card);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
 }
 
-.pile {
-  display: grid;
-  gap: 0.625rem;
+.score .ring {
+  --ring: var(--right-bar);
+  flex: none;
+  width: 8rem;
 }
 
-/* 옆에서 본 카드 더미. 한 장이 한 줄이고, 많으면 줄이 얇아진다. */
-.pile i {
-  --most: 8.5rem;
-  --height: min(calc(var(--cards) * 0.625rem), calc(var(--share) * var(--most)));
-  height: var(--height);
-  border-radius: 0.1875rem;
-  background: repeating-linear-gradient(
-    to top,
-    var(--paper) 0 calc(100% / var(--cards) - 2px),
-    transparent 0 calc(100% / var(--cards))
-  );
-  animation: stack 620ms cubic-bezier(0.2, 0.7, 0.2, 1);
+.score .ring-value {
+  animation: fill 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.pile[data-kind="clean"] {
-  --paper: var(--right-bar);
-}
-
-.pile[data-kind="missed"] {
-  --paper: var(--wrong-bar);
-}
-
-.pile[data-empty="true"] i {
-  height: 2px;
-  background: var(--rest-bar);
-}
-
-@keyframes stack {
+@keyframes fill {
   from {
-    clip-path: inset(100% 0 0);
-  }
-
-  to {
-    clip-path: inset(0);
+    stroke-dasharray: 0 1;
   }
 }
 
-.pile p {
-  display: grid;
-}
-
-.pile b {
-  color: var(--text);
-  font-size: 3rem;
+.score strong {
+  font-size: 2.25rem;
   font-weight: 800;
-  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
   line-height: 1;
 }
 
-.result .actions {
-  margin-top: 0.5rem;
+.score small {
+  margin-left: 0.0625rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.score dl {
+  flex: 1;
+}
+
+.score dl div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.score dl div + div {
+  border-top: 1px solid var(--hair);
+}
+
+.score dt {
+  flex: 1;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.score dt::before {
+  content: "";
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--right-bar);
+}
+
+.score [data-kind="missed"] dt::before {
+  background: var(--wrong-bar);
+}
+
+.score dd {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 푼 순서. 맞힌 칸은 위로, 틀린 칸은 아래로 놓아 색 없이도 구분된다. */
 .flow {
   display: flex;
-  gap: 2px;
-  height: 3.5rem;
-  background: linear-gradient(var(--hair) 0 0) 0 50% / 100% 1px no-repeat;
+  gap: 0.1875rem;
+  height: 3rem;
 }
 
 .flow li {
   flex: 1;
-  max-width: 1.25rem;
-  height: calc(50% - 2px);
-  border-radius: 0.1875rem;
-  background: var(--right);
+  max-width: 0.75rem;
+  height: calc(50% - 0.125rem);
+  border-radius: 0.25rem;
+  background: var(--right-bar);
 }
 
 .flow [data-correct="false"] {
   align-self: end;
-  background: var(--wrong);
+  background: var(--wrong-bar);
 }
 
 .facts div {
@@ -636,7 +676,11 @@
   }
 
   .round .face {
-    padding-block: 2.25rem 0.75rem;
+    padding-block: 2.5rem 0.75rem;
+  }
+
+  .round .graded {
+    top: calc(50% + 0.875rem);
   }
 
   .front h1:not([lang="en"]) {

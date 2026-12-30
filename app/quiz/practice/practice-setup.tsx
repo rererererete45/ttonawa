@@ -12,7 +12,6 @@ import { whyOf, type PracticePick, type PracticePlan } from "@/lib/practice/plan
 import { KIND_NAMES, type Kind, type Question } from "@/lib/practice/rules";
 import { dayProgress, inDay, missedQuestions, ofKinds } from "@/lib/practice/select";
 import { dayLabel } from "@/lib/time";
-import { Effects } from "../effects";
 
 type Scope = "plan" | "day" | "kind" | "wrong";
 const COUNTS = [10, 20, 30, 0];
@@ -87,7 +86,7 @@ export function PracticeSetup({
       }}
     >
       <fieldset className="choice">
-        <legend>범위</legend>
+        <legend className="hidden">범위</legend>
         <div className="picks">
           {([["plan", "오늘"], ["day", "Day"], ["kind", "유형"], ["wrong", `틀림 ${missed.length}`]] as const).map(
             ([each, label]) => (
@@ -185,22 +184,16 @@ export function PracticeSetup({
         ))}
 
       {scope === "plan" ? (
-        <>
-          <Effects />
-          <button type="submit" className="primary start" disabled={state !== "ready" || !plan || plan.picks.length === 0}>
-            {state === "checking"
-              ? "다른 기기의 기록을 확인하는 중…"
-              : !plan || plan.done === 0 ? "시작하기" : plan.left === 0 ? `${plan.picks.length}문제 더 풀기` : "이어서 풀기"}
-          </button>
-        </>
+        <button type="submit" className="primary start" disabled={state !== "ready" || !plan || plan.picks.length === 0}>
+          {state === "checking"
+            ? "다른 기기의 기록을 확인하는 중…"
+            : !plan || plan.done === 0 ? "시작하기" : plan.left === 0 ? `${plan.picks.length}문제 더 풀기` : "이어서 풀기"}
+        </button>
       ) : (
         !(scope === "wrong" && missed.length === 0) && (
-          <>
-            <Effects />
-            <button type="submit" className="primary start" disabled={chosen.length === 0}>
-              {scope === "kind" && kinds.length === 0 ? "유형을 골라 주세요" : `${chosen.length}문제 풀기`}
-            </button>
-          </>
+          <button type="submit" className="primary start" disabled={chosen.length === 0}>
+            {scope === "kind" && kinds.length === 0 ? "유형을 골라 주세요" : `${chosen.length}문제 풀기`}
+          </button>
         )
       )}
     </form>

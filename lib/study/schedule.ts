@@ -65,9 +65,9 @@ export function scheduleOf(reviews: readonly Review[]): Schedule {
 }
 
 /** 이날 기억하고 있을 확률. 기기의 시계가 틀려 마지막 복습이 더 뒤면 막 본 것으로 친다. */
-export function recallOn(day: string, { day: last, stability, difficulty }: Schedule): number {
-  return scheduler.model.forgettingCurve(
-    { stability, difficulty },
-    Math.max(0, daysBetween(last, day)),
-  );
-}
+export const recallOn = (day: string, schedule: Schedule): number =>
+  recallAfter(Math.max(0, daysBetween(schedule.day, day)), schedule);
+
+/** 마지막으로 푼 뒤 이만큼 지났을 때 기억하고 있을 확률. 날의 중간도 된다. */
+export const recallAfter = (away: number, { stability, difficulty }: Schedule): number =>
+  scheduler.model.forgettingCurve({ stability, difficulty }, away);

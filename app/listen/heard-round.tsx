@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { vibrateWrong } from "@/app/quiz/device";
-import { Piles } from "@/app/quiz/quiz-result";
+import { Mark } from "@/app/quiz/mark";
+import { Score } from "@/app/quiz/score";
 import { playRight, playWrong } from "@/app/quiz/sound";
 import { RecordStatus, useRecords } from "@/app/records";
 import { clock } from "@/lib/clock";
@@ -236,12 +237,7 @@ function Question({
                   onClick={() => pick(at)}
                 >
                   {part === 1 ? <span>{options[at]}</span> : <span className="number">{LETTERS[at]}</span>}
-                  {mark && (
-                    <b>
-                      {mark}
-                      <span className="hidden">{mark === "O" ? " 정답" : " 내가 고른 답"}</span>
-                    </b>
-                  )}
+                  {mark && <Mark mark={mark} />}
                 </button>
               </li>
             );
@@ -303,7 +299,7 @@ function HeardResult({
         <h1 ref={heading} tabIndex={-1}>
           {total}문제 중 {total - missed.length}문제를 한 번에 맞혔어요
         </h1>
-        <Piles clean={total - missed.length} missed={missed.length} />
+        <Score clean={total - missed.length} missed={missed.length} />
         <div className="actions">
           <button type="button" onClick={onAgain}>
             처음부터 다시

@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { NO_HISTORY } from "@/lib/study/history";
 import { countByDay, depthOf, recentDays, streakOf } from "@/lib/study/stats";
 import { summarize, type Plan } from "@/lib/study/today";
 import { dayLabel, weekdayOf } from "@/lib/time";
 import { NewVersion, OfflineStatus } from "./offline";
+import { PLACES, SETTINGS_ICON } from "./places";
 import { PlanWaiting } from "./plan-summary";
 import { usePractice } from "./practice";
 import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
 import { RecordStatus } from "./records";
-import { SignOutButton } from "./sign-out-button";
+import { Ring } from "./ring";
 import { usePlan, useStudy, useToday } from "./study";
 import { LoadStatus } from "./words/load-status";
 import { useWords } from "./words/words-context";
@@ -25,8 +27,15 @@ export function TodayScreen() {
     <main className="today">
       <section className="desk">
         <header>
-          <h1>오늘</h1>
-          {today && <p>{dayLabel(today)}</p>}
+          <div>
+            {today && <p>{dayLabel(today)}</p>}
+            <h1>오늘</h1>
+          </div>
+          <Link className="button round-button" href="/settings" aria-label="설정" prefetch>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={SETTINGS_ICON} />
+            </svg>
+          </Link>
         </header>
         <NewVersion />
         <LoadStatus />
@@ -34,10 +43,13 @@ export function TodayScreen() {
         {plan && <TodayDeck plan={plan} />}
       </section>
       <div className="page">
+        <nav aria-label="다른 공부">
+          <PracticeTile />
+          <ListenTile today={today} />
+        </nav>
         {plan && today && <Week today={today} />}
         <nav aria-label="바로 가기">
           <ul className="lines ways cells">
-            <PracticeWay />
             <li>
               <Link href="/quiz?scope=wrong" prefetch>
                 <span>오답노트 풀기</span>
@@ -52,16 +64,10 @@ export function TodayScreen() {
                 </Link>
               </li>
             )}
-            <li>
-              <Link href="/settings" prefetch>
-                <span>설정</span>
-              </Link>
-            </li>
           </ul>
         </nav>
         <RecordStatus onlyLeft />
-        <OfflineStatus />
-        <SignOutButton />
+        <OfflineStatus onlyProblem />
       </div>
     </main>
   );
@@ -72,71 +78,97 @@ const NO_WORDS: never[] = [];
 function TodayDeck({ plan: { goal, done, left, picks, reviewsOnly } }: { plan: Plan }) {
   const finished = left === 0;
   return (
-    <>
-      <div className="deck">
-        {[1, 2, 3].slice(0, Math.max(0, picks.length - 1)).map((depth) => (
-          <i key={depth} className="edge" style={{ "--depth": depth } as CSSProperties} />
-        ))}
-        <div className="card">
-          <div className="face" data-finished={finished}>
-            {finished ? (
-              <>
-                <h2>오늘 몫을 마쳤어요</h2>
-                <p>추천 단어 {done}개를 풀었어요.</p>
-              </>
-            ) : (
-              <>
-                <h2>
-                  오늘 남은 단어 <strong>{left}</strong>
-                </h2>
-                <div className="progress" aria-hidden="true">
-                  <i style={{ "--length": done / goal } as CSSProperties} />
-                </div>
-                <p>{done > 0 ? `${goal}개 중 ${done}개를 풀었어요.` : `하루에 ${goal}개씩 풀어요.`}</p>
-              </>
-            )}
-          </div>
+    <div className="deck">
+      {[1, 2].slice(0, Math.max(0, picks.length - 1)).map((depth) => (
+        <i key={depth} className="edge" style={{ "--depth": depth } as CSSProperties} />
+      ))}
+      <div className="card">
+        <div className="face" data-finished={finished}>
+          {finished ? (
+            <>
+              <h2>오늘 몫을 마쳤어요</h2>
+              <p>추천 단어 {done}개를 풀었어요.</p>
+            </>
+          ) : (
+            <>
+              <Ring value={done / goal}>
+                <h2>남은 단어</h2>
+                <strong>{left}</strong>
+              </Ring>
+              <p>{done > 0 ? `${goal}개 중 ${done}개를 풀었어요.` : `하루에 ${goal}개씩 풀어요.`}</p>
+            </>
+          )}
+          {picks.length === 0 ? (
+            <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>
+          ) : (
+            <>
+              <ul className="kinds" aria-label={finished ? "더 풀면 나올 단어" : "이번에 나올 단어"}>
+                {summarize(picks).map(({ kind, label, count }) => (
+                  <li key={kind}>
+                    <span>{label}</span> <b>{count}</b>
+                  </li>
+                ))}
+              </ul>
+              {reviewsOnly && (
+                <p>밀린 복습부터 봐요. 밀린 복습이 100개 이하로 줄면 새 단어를 다시 내요.</p>
+              )}
+              <Link className="button primary start" href="/quiz?scope=today&start=1" prefetch>
+                {finished ? `${picks.length}개 더 풀기` : done > 0 ? "이어서 풀기" : "시작하기"}
+              </Link>
+            </>
+          )}
         </div>
       </div>
-      {picks.length === 0 ? (
-        <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>
-      ) : (
-        <>
-          <ul className="kinds" aria-label={finished ? "더 풀면 나올 단어" : "이번에 나올 단어"}>
-            {summarize(picks).map(({ kind, label, count }) => (
-              <li key={kind}>
-                <b>{count}</b> {label}
-              </li>
-            ))}
-          </ul>
-          {reviewsOnly && (
-            <p>밀린 복습부터 봐요. 밀린 복습이 100개 이하로 줄면 새 단어를 다시 내요.</p>
-          )}
-          <Link className="button primary start" href="/quiz?scope=today&start=1" prefetch>
-            {finished ? `${picks.length}개 더 풀기` : done > 0 ? "이어서 풀기" : "시작하기"}
-          </Link>
-        </>
-      )}
-    </>
+    </div>
   );
 }
 
-/** 실전 문제로 가는 줄. 오늘 풀 수를 함께 적는다. */
-function PracticeWay() {
-  const { plan } = usePracticePlan();
+function Tile({ href, children }: { href: string; children: ReactNode }) {
+  const { label, icon } = PLACES.find((place) => place.href === href)!;
   return (
-    <li>
-      <Link href="/quiz/practice">
-        <span>실전 문제</span>
-        {plan && (
-          <b>
-            {plan.left > 0
-              ? `${plan.day ? `Day ${plan.day}, ` : ""}${plan.left}문제 남음`
-              : plan.done > 0 ? "오늘 몫을 마쳤어요" : "오늘은 없어요"}
-          </b>
-        )}
-      </Link>
-    </li>
+    <Link className="tile" href={href} prefetch>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={icon} />
+      </svg>
+      <b>{label}</b>
+      {children}
+    </Link>
+  );
+}
+
+/** 실전 문제로 간다. 오늘 풀 수를 함께 적는다. */
+function PracticeTile() {
+  const { plan } = usePracticePlan();
+  const total = plan ? plan.done + plan.left : 0;
+  return (
+    <Tile href="/quiz/practice">
+      <span>
+        {!plan
+          ? "\u00a0"
+          : plan.left > 0
+            ? `${plan.day ? `Day ${plan.day}, ` : ""}${plan.left}문제 남음`
+            : plan.done > 0 ? "오늘 몫을 마쳤어요" : "오늘은 없어요"}
+      </span>
+      {plan && total > 0 && (
+        <span className="progress" aria-hidden="true">
+          <i style={{ "--length": plan.done / total } as CSSProperties} />
+        </span>
+      )}
+    </Tile>
+  );
+}
+
+/** 듣기로 간다. 정해진 몫이 없어 오늘 푼 수만 적는다. */
+function ListenTile({ today }: { today: string | null }) {
+  const { listened, heard } = usePractice();
+  const count = useMemo(
+    () => (today && countByDay(NO_HISTORY, listened, heard).get(today)?.count) || 0,
+    [listened, heard, today],
+  );
+  return (
+    <Tile href="/listen">
+      <span>{count > 0 ? `오늘 ${count}문제 풀었어요` : "오늘은 아직이에요"}</span>
+    </Tile>
   );
 }
 

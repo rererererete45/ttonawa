@@ -11,6 +11,7 @@ import { createStopwatch } from "@/lib/quiz/stopwatch";
 import type { Word } from "@/lib/words/rules";
 import { Deck } from "./deck";
 import { vibrateWrong } from "./device";
+import { Mark } from "./mark";
 import { playRight, playWrong } from "./sound";
 import { Track } from "./track";
 
@@ -209,12 +210,7 @@ function Options({
             >
               <span className="number">{index + 1}</span>
               <span lang={type === "ko2en" ? "en" : undefined}>{text}</span>
-              {mark && (
-                <b>
-                  {mark}
-                  <span className="hidden">{isAnswer ? " 정답" : " 내가 고른 답"}</span>
-                </b>
-              )}
+              {mark && <Mark mark={mark} />}
             </button>
           </li>
         );
@@ -245,6 +241,7 @@ function TypeAnswer({
       <p className="typed" data-mark={phase === "right" ? "O" : "X"}>
         <span className="hidden">내가 쓴 답: </span>
         <span lang="en">{typed || "모르겠어요"}</span>
+        <Mark mark={phase === "right" ? "O" : "X"} />
       </p>
     );
   }
