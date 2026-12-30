@@ -10,7 +10,7 @@ import { ShallowLink } from "@/app/words/shallow-link";
 import { clock } from "@/lib/clock";
 import { planDrill, type DrillPlan, type PartPool } from "@/lib/listening/drill";
 import {
-  composeExam, examsOf, minutesOf, realSize, scoreOf, SIZES, type Exam, type Form,
+  composeExam, examsOf, minutesOf, realSize, SIZES, type Exam, type Form,
 } from "@/lib/listening/exam";
 import { HEARD_KIND_NAMES, HEARD_TIPS, type HeardKind } from "@/lib/listening/kinds";
 import type { Solved } from "@/lib/listening/solved";
@@ -259,13 +259,13 @@ function ExamPanel({ form, last }: { form: Form; last: Exam | null }) {
   const seconds = form === "lc" ? "Part 1과 2는 5초, Part 3과 4는 한 세트에 36초" : form <= 2 ? "5초" : "한 세트에 36초";
   return (
     <div className="plan panel">
-      <h2>{last ? <>지난 점수 <strong>{scoreText(scoreOf(last.parts))}</strong></> : "실제 시험처럼 풀어요"}</h2>
+      <h2>{last ? <>지난번 <strong>{scoreText(last.parts) ?? `${last.total}문제 중 ${last.right}개`}</strong></> : "실제 시험처럼 풀어요"}</h2>
       <ul className="rules">
         <li>
           <span>한 번만 들려드려요. 답할 시간은 {seconds}예요.</span>
         </li>
         <li>
-          <span>채점은 끝난 뒤에 하고, LC 예상 점수를 알려드려요.</span>
+          <span>{form === 1 ? "채점은 끝난 뒤에 해요." : "채점은 끝난 뒤에 하고, 25문제 넘게 풀면 LC 예상 점수를 알려드려요."}</span>
         </li>
         <li>
           <span>점수가 부풀지 않게 풀어 본 적 없는 문제부터 내요.</span>

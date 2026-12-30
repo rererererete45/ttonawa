@@ -25,7 +25,7 @@ export function createCoach(history: History, words: readonly Word[], { doubts }
     const study = history.get(id);
     if (!study || study.wrongs === 0) return [];
     return [...study.logs.values()]
-      .filter(({ correct, q_type, user_answer }) => !correct && test(q_type) && user_answer !== "")
+      .filter(({ attempt, correct, q_type, user_answer }) => attempt === 1 && !correct && test(q_type) && user_answer !== "")
       .sort((a, b) => (a.answered_at < b.answered_at ? 1 : -1))
       .map(({ user_answer }) => user_answer);
   };

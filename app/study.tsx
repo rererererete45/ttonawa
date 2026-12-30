@@ -8,11 +8,15 @@ import { planJapanese } from "@/lib/japanese/curriculum";
 import { createWordFinder, missedInPractice } from "@/lib/practice/link";
 import { EMPTY_SETTINGS, type SettingsState, type SettingsStore } from "@/lib/settings/store";
 import { openSettings, openStudy } from "@/lib/study/browser";
+import { tuneMemory } from "@/lib/study/client";
 import { historyIn } from "@/lib/study/history";
 import { NO_PROOF, proofOn, type Proof } from "@/lib/study/proof";
+import { DEFAULT_WEIGHTS } from "@/lib/study/schedule";
 import { EMPTY_STUDY, type Study, type StudyState } from "@/lib/study/study";
 import { planToday, type Plan } from "@/lib/study/today";
+import { countReviews, wantsTuning } from "@/lib/study/tune";
 import { kstDay } from "@/lib/time";
+import { keep, readKept } from "./kept";
 import { useLanguage } from "./language";
 import { usePractice } from "./practice";
 import { useRecords } from "./records";
@@ -35,7 +39,50 @@ export function StudyProvider({ account, children }: { account: string; children
     );
     return () => clearTimeout(timer);
   }, [account]);
-  return <StudyContext value={opened}>{children}</StudyContext>;
+  return (
+    <StudyContext value={opened}>
+      {opened && <Memory account={account} {...opened} />}
+      {children}
+    </StudyContext>
+  );
+}
+
+/** 설정을 이만큼 기다려도 모르면 기본값으로 계산한다. */
+const SETTINGS_MS = 3_000;
+/** 화면이 다 그려지고 한가해진 뒤에 맞춘다. */
+const TUNE_MS = 4_000;
+const tunedKey = (account: string) => `ttonawa.tuned.${account}`;
+
+/**
+ * 기억의 모양을 설정에서 받아 계산에 넘기고, 복습이 많이 늘었으면 서버에 다시 맞춰 달라고 한다 (명세서 6.1).
+ * 하루에 한 번만 부탁한다. 실패해도 지금 쓰던 값으로 계속한다.
+ */
+function Memory({ account, study, settings }: Opened & { account: string }) {
+  const { settings: { memoryModel }, known, problem } = useSyncExternalStore(settings.subscribe, settings.snapshot, noSettings);
+  const { history, current } = useSyncExternalStore(study.subscribe, study.snapshot, noStudy);
+  const { records } = useRecords();
+  const today = useToday();
+  const weights = memoryModel?.weights ?? DEFAULT_WEIGHTS;
+  const isRead = known || problem !== null;
+  useEffect(() => {
+    const timer = setTimeout(() => study.use(weights), isRead ? 0 : SETTINGS_MS);
+    return () => clearTimeout(timer);
+  }, [study, weights, isRead]);
+  const isCalm = known && current && records.hasRead && records.pending === 0 && records.sync.kind === "idle";
+  const wants = useMemo(
+    () => isCalm && today !== null && wantsTuning(countReviews(history), memoryModel, today), [isCalm, today, history, memoryModel],
+  );
+  useEffect(() => {
+    if (!wants || !today) return;
+    const timer = setTimeout(async () => {
+      if (study.isSolving() || !navigator.onLine || readKept(tunedKey(account)) === today) return;
+      keep(tunedKey(account), today);
+      const result = await tuneMemory(account);
+      if (result.kind === "ok") await settings.receive(result.body.settings);
+    }, TUNE_MS);
+    return () => clearTimeout(timer);
+  }, [wants, today, account, study, settings]);
+  return null;
 }
 
 const nothing = () => () => undefined;

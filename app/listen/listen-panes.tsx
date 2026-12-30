@@ -11,7 +11,7 @@ import { SetupSkeleton } from "@/app/skeleton";
 import { openInWords, ShallowLink } from "@/app/words/shallow-link";
 import { clock } from "@/lib/clock";
 import { dueTasks, poolOf, takeTurns } from "@/lib/listening/drill";
-import { examsOf, scoreOf } from "@/lib/listening/exam";
+import { examsOf } from "@/lib/listening/exam";
 import { heardIdsOf, subjectOf } from "@/lib/listening/heard";
 import { HEARD_KIND_NAMES } from "@/lib/listening/kinds";
 import { blanksOf, secondsOf, type Article } from "@/lib/listening/rules";
@@ -234,7 +234,7 @@ function Parts({ pools, heard, onAgain }: { pools: Pools; heard: PracticeHistory
       <ShallowLink className="lc" href="/listen/lc">
         <span>
           <b>LC 모의시험</b>
-          <small>{lastExam ? `지난 예상 점수 ${scoreText(scoreOf(lastExam.parts))}` : "실제 비율대로 풀고 예상 점수를 봐요"}</small>
+          <small>{lastExam ? `지난 예상 점수 ${scoreText(lastExam.parts)}` : "실제 비율대로 풀고 예상 점수를 봐요"}</small>
         </span>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9.5 6l6 6-6 6" />

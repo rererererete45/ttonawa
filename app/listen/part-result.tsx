@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Score } from "@/app/quiz/score";
 import { RecordStatus, useRecords } from "@/app/records";
 import { clock } from "@/lib/clock";
-import { examsOf, scoreOf, type Exam, type Form } from "@/lib/listening/exam";
+import { examsOf, type Exam, type Form, type PartScore } from "@/lib/listening/exam";
 import { itemOf } from "@/lib/listening/heard";
 import { HEARD_KIND_NAMES, HEARD_TIPS, type HeardKind } from "@/lib/listening/kinds";
 import { plainOf } from "@/lib/listening/rules";
@@ -130,26 +130,30 @@ function Estimate({
   form, parts, total, right, before,
 }: {
   form: Form;
-  parts: Parameters<typeof scoreOf>[0];
+  parts: readonly PartScore[];
   total: number;
   right: number;
   before: Exam | null;
 }) {
   const change = before ? right - before.right : 0;
+  const score = scoreText(parts);
   return (
     <div className="estimate">
-      <p>
-        <small>{form === "lc" ? "LC 예상 점수" : "LC 전체를 이만큼 맞히면"}</small>
-        <strong>{scoreText(scoreOf(parts))}</strong>
-      </p>
+      {score && (
+        <p>
+          <small>{form === "lc" ? "LC 예상 점수" : "LC 전체를 이만큼 맞히면"}</small>
+          <strong>{score}</strong>
+        </p>
+      )}
       {before && (
         <p>
           {change === 0 ? "지난번과 똑같이 맞혔어요." : `지난번보다 ${Math.abs(change)}문제 ${change > 0 ? "더" : "덜"} 맞혔어요.`}
         </p>
       )}
       <p className="hint">
-        ETS 문제집에 실린 참고용 환산표로 냈어요.
-        {total < ENOUGH ? " 문제가 적어서 실제와 차이가 클 수 있어요." : " 실제 점수는 회차의 난이도에 따라 달라요."}
+        {!score ? "LC 예상 점수는 Part 2, 3, 4나 LC 모의시험을 25문제 넘게 풀면 나와요."
+          : total < ENOUGH ? "ETS 문제집에 실린 참고용 환산표로 냈어요. 적게 풀어서 범위를 넓게 잡았어요."
+          : "ETS 문제집에 실린 참고용 환산표로 냈어요. 실제 점수는 회차의 난이도에 따라 달라요."}
       </p>
     </div>
   );

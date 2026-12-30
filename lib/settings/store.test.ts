@@ -5,7 +5,7 @@ import type { Settings } from "./rules";
 import { SettingsStore } from "./store";
 
 type Result = ApiResult<{ settings: Settings }>;
-const ok = (dailyWords: number): Result => ({ kind: "ok", body: { settings: { dailyWords, books: null, dailyQuestions: 25, japanesePlan: DEFAULT_PLAN } } });
+const ok = (dailyWords: number): Result => ({ kind: "ok", body: { settings: { dailyWords, books: null, dailyQuestions: 25, japanesePlan: DEFAULT_PLAN, memoryModel: null } } });
 const lost: Result = { kind: "unknown", message: "끊김" };
 
 function setup(server: { load: Result; save?: Result }, kept: Settings | null = null) {
@@ -19,7 +19,7 @@ function setup(server: { load: Result; save?: Result }, kept: Settings | null = 
 }
 
 test("끊겼을 때는 기기에 둔 설정으로, 기기에도 없으면 기본값으로 동작한다", async () => {
-  const kept = { dailyWords: 50, books: ["A"], dailyQuestions: 25, japanesePlan: DEFAULT_PLAN } as const;
+  const kept = { dailyWords: 50, books: ["A"], dailyQuestions: 25, japanesePlan: DEFAULT_PLAN, memoryModel: null } as const;
   const first = setup({ load: lost }, kept);
   await first.store.refresh();
   expect(first.store.snapshot()).toEqual({ settings: kept, known: true, problem: lost });

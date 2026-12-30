@@ -4,6 +4,7 @@ import type { ApiResult } from "@/lib/logs/client";
 import type { Records } from "@/lib/logs/recorder";
 import type { LogEntry } from "@/lib/logs/rules";
 import { NO_HISTORY, updateHistory, type History } from "./history";
+import type { Weights } from "./schedule";
 import { toStateRows, type StateRow } from "./states";
 
 /** 이만큼 계산하면 화면에 차례를 넘긴다. */
@@ -46,6 +47,8 @@ export class Study {
   private state = EMPTY_STUDY;
   private readonly listeners = new Set<() => void>();
   private computed: readonly LogEntry[] | null = null;
+  /** 기억의 모양. 설정을 읽기 전에는 모르므로 계산을 미룬다. */
+  private weights: Weights | null = null;
   private computing: Promise<void> | null = null;
   /** 풀고 있는 시험의 수. 시험이 끝난 뒤에만 사본을 쓴다. */
   private solving = 0;
@@ -66,6 +69,18 @@ export class Study {
   };
   readonly snapshot = (): StudyState => this.state;
 
+  /** 기억의 모양을 정한다. 바뀌었으면 모든 단어를 다시 계산한다. */
+  use(weights: Weights): void {
+    if (this.weights === weights || this.weights?.join() === weights.join()) return;
+    const isFirst = this.weights === null;
+    this.weights = weights;
+    if (!isFirst) {
+      this.computed = null;
+      this.touch();
+    }
+    this.changed();
+  }
+
   /** 답을 남길 때마다 부른다. 사본을 다시 써야 한다고 적어 둔다. */
   touch(): void {
     this.deps.mark.write(crypto.randomUUID());
@@ -83,6 +98,11 @@ export class Study {
       this.solving -= 1;
       void this.copy();
     };
+  }
+
+  /** 문제를 풀고 있는가 */
+  isSolving(): boolean {
+    return this.solving > 0;
   }
 
   /** 시트의 기록을 처음부터 다시 읽어 계산하고 사본을 다시 쓴다. */
@@ -111,7 +131,7 @@ export class Study {
     const idle = sync.kind === "idle";
     if (idle && !this.wasIdle) this.mayWrite = true;
     this.wasIdle = idle;
-    if (!ready) return;
+    if (!ready || !this.weights) return;
     if (entries !== this.computed) {
       if (this.state.current) this.set({ current: false });
       this.computing ??= this.compute();
@@ -125,7 +145,8 @@ export class Study {
     for (;;) {
       const { entries } = this.deps.recorder.snapshot();
       if (entries === this.computed) break;
-      const steps = updateHistory(this.computed ? this.state.history : NO_HISTORY, entries);
+      const weights = this.weights!;
+      const steps = updateHistory(this.computed ? this.state.history : NO_HISTORY, entries, weights);
       let until = this.deps.now() + SLICE_MS;
       let step = steps.next();
       while (!step.done) {
@@ -135,6 +156,8 @@ export class Study {
         }
         step = steps.next();
       }
+      // 계산하는 사이에 기억의 모양이 바뀌었으면 처음부터 다시 한다.
+      if (weights !== this.weights) continue;
       this.computed = entries;
       this.set({ history: step.value, current: entries === this.deps.recorder.snapshot().entries });
     }

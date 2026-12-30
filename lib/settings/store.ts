@@ -58,6 +58,12 @@ export class SettingsStore {
     return result;
   }
 
+  /** 서버가 스스로 바꾼 설정을 받는다. */
+  async receive(settings: Settings): Promise<void> {
+    this.turn += 1;
+    await this.accept(settings);
+  }
+
   private async open(): Promise<void> {
     const kept = await this.deps.loadKept().catch(() => null);
     if (kept && !this.state.known) this.set({ settings: kept, known: true, problem: null });

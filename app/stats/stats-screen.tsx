@@ -277,7 +277,7 @@ function HeardParts({ entries }: { entries: readonly LogEntry[] }) {
       </ul>
       {exams.length > 0 && (
         <>
-          <p className="hint">시험의 LC 예상 점수와 맞힌 수예요.</p>
+          <p className="hint">시험마다의 LC 예상 점수와 맞힌 수예요. 적게 푼 시험은 맞힌 비율만 보여요.</p>
           <ScoreRows exams={exams} named />
         </>
       )}

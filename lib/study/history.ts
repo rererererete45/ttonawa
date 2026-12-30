@@ -4,7 +4,7 @@ import { isAboutWord, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import { wrongNote, type WrongNoteItem } from "@/lib/logs/wrong-note";
 import { kstDay } from "@/lib/time";
 import { KNOWN_MS } from "./config";
-import { scheduleOf, type Review, type Schedule } from "./schedule";
+import { DEFAULT_WEIGHTS, scheduleOf, type Review, type Schedule, type Weights } from "./schedule";
 
 /** 첫 시도 하나 */
 export interface Try {
@@ -36,7 +36,7 @@ export interface WordStudy {
   wrongs: number;
   /** 오답노트에 있으면 그 내용 */
   note: WrongNoteItem | null;
-  /** 이 계산에 쓴 기록 */
+  /** 이 계산에 쓴 기록. 한 시험에서 다시 푼 답도 있다. */
   logs: ReadonlyMap<string, LogEntry>;
 }
 
@@ -57,21 +57,54 @@ export function historyIn(history: History, language: Language): History {
   return parts[language];
 }
 
+const isChoice = ({ q_type }: LogEntry) => q_type !== "type" && q_type !== "card" && q_type !== "import";
+
 /** 시트에서 등급 칸이 지워졌을 때만 맞았는지로 대신한다. */
 const gradeIn = ({ grade, correct }: LogEntry): number =>
   grade !== null && [1, 2, 3, 4].includes(grade) ? grade : correct ? 3 : 1;
 
-const isChoice = ({ q_type }: LogEntry) => q_type !== "type" && q_type !== "card" && q_type !== "import";
+interface Timed {
+  entry: LogEntry;
+  /** 푼 시각(밀리초) */
+  time: number;
+}
 
-function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>): WordStudy {
-  const inOrder = [...logs.values()]
-    .map((entry) => ({ entry, time: parseAnsweredAt(entry.answered_at)! }))
-    // 시각이 같아도 기기마다 같은 결과가 나오게 log_id로 순서를 정한다.
+/** 푼 순서대로. 시각이 같아도 기기마다 같은 결과가 나오게 log_id로 순서를 정한다. */
+const inTimeOrder = (logs: Iterable<LogEntry>): Timed[] =>
+  [...logs].map((entry) => ({ entry, time: parseAnsweredAt(entry.answered_at)! }))
     .sort((a, b) => a.time - b.time || (a.entry.log_id < b.entry.log_id ? -1 : 1));
-  // 토익은 철자를 묻지 않는다. 뜻을 골라 본 적이 있는 단어면, 못 쓴 것은 잊은 것으로 세지 않는다.
+
+/** 토익은 철자를 묻지 않는다. 뜻을 골라 본 적이 있는 단어면, 못 쓴 것은 잊은 것으로 세지 않는다. */
+function spellingTest(inOrder: readonly Timed[]): (entry: LogEntry) => boolean {
   const hasChoice = inOrder.some(({ entry }) => isChoice(entry));
-  const isSpelling = ({ q_type, correct }: LogEntry) => q_type === "type" && !correct && hasChoice;
-  const tries = inOrder.map(({ entry, time }): Try => ({
+  return ({ q_type, correct }) => q_type === "type" && !correct && hasChoice;
+}
+
+/**
+ * 한 단어의 답을 기억을 계산할 등급으로 바꾼다 (명세서 6.1).
+ * - 처음 보자마자 맞힌 단어는 새로 외운 것이 아니라 이미 알던 것이다(4).
+ * - 맞혔어도 그날 틀린 적이 있으면 처음 것은 찍은 것이다(1).
+ * - 답을 본 시험에서 다시 맞힌 것은 방금 본 것을 옮긴 것에 가깝다(2).
+ */
+export function reviewsOf(logs: Iterable<LogEntry>): Review[] {
+  const inOrder = inTimeOrder(logs);
+  const isSpelling = spellingTest(inOrder);
+  const asked = inOrder.filter(({ entry }) => !isSpelling(entry));
+  const reviews = asked.map(({ entry, time }) =>
+    ({ time, grade: entry.attempt > 1 && entry.correct ? 2 : gradeIn(entry) }));
+  const [first] = asked;
+  if (!first) return reviews;
+  if (isChoice(first.entry) && first.entry.correct && first.entry.response_ms <= KNOWN_MS) reviews[0].grade = 4;
+  const firstDay = kstDay(first.time);
+  if (asked.some(({ entry, time }) => !entry.correct && kstDay(time) === firstDay)) reviews[0].grade = 1;
+  return reviews;
+}
+
+function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>, weights: Weights): WordStudy {
+  const inOrder = inTimeOrder(logs.values());
+  const isSpelling = spellingTest(inOrder);
+  // 한 시험에서 다시 푼 답은 기억에만 쓰고, 시도와 오답으로 세지 않는다.
+  const tries = inOrder.filter(({ entry }) => entry.attempt === 1).map(({ entry, time }): Try => ({
     time,
     day: kstDay(time),
     correct: entry.correct,
@@ -79,23 +112,13 @@ function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>): WordSt
     isQuiz: entry.q_type !== "card" && entry.q_type !== "import" && !isSpelling(entry),
     isImport: entry.q_type === "import",
   }));
-  const reviews: Review[] = [];
-  for (const [index, { entry }] of inOrder.entries()) {
-    const { day } = tries[index];
-    // 같은 날 또 맞힌 것은 외웠는지 확인한 것이다. 하루도 지나지 않아 복습일을 늦출 까닭이 되지 않는다.
-    if (isSpelling(entry) || (entry.correct && reviews.at(-1)?.day === day)) continue;
-    reviews.push({ day, grade: gradeIn(entry) });
-  }
-  // 처음 보자마자 맞힌 단어는 새로 외운 것이 아니라 이미 알던 것이다. 며칠 뒤가 아니라 한 주쯤 뒤에 확인한다.
-  const first = inOrder[0].entry;
-  if (isChoice(first) && first.correct && first.response_ms <= KNOWN_MS) reviews[0].grade = 4;
   const quiz = tries.filter(({ isQuiz }) => isQuiz);
   const { entry: last } = inOrder.at(-1)!;
   return {
     word_id,
     word: last.word,
     tries,
-    schedule: scheduleOf(reviews, word_id),
+    schedule: scheduleOf(reviewsOf(logs.values()), word_id, weights),
     lastAnsweredAt: last.answered_at,
     attempts: quiz.length,
     wrongs: quiz.filter(({ correct }) => !correct).length,
@@ -104,7 +127,7 @@ function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>): WordSt
   };
 }
 
-const USED = ["answered_at", "word", "q_type", "scope", "correct", "grade", "response_ms"] as const;
+const USED = ["answered_at", "word", "q_type", "scope", "attempt", "correct", "grade", "response_ms"] as const;
 
 function sameLogs(a: ReadonlyMap<string, LogEntry>, b: ReadonlyMap<string, LogEntry>): boolean {
   if (a.size !== b.size) return false;
@@ -120,11 +143,13 @@ function sameLogs(a: ReadonlyMap<string, LogEntry>, b: ReadonlyMap<string, LogEn
  * 끼어들어도 따로 맞출 것 없이 한꺼번에 계산한 것과 같다.
  * 단어 하나를 끝낼 때마다 멈춰서, 부르는 쪽이 화면에 차례를 넘길 수 있다.
  */
-export function* updateHistory(before: History, entries: readonly LogEntry[]): Generator<void, History> {
+export function* updateHistory(
+  before: History, entries: readonly LogEntry[], weights: Weights = DEFAULT_WEIGHTS,
+): Generator<void, History> {
   const byWord = new Map<string, Map<string, LogEntry>>();
   for (const entry of entries) {
-    // 실전 문제와, 한 시험에서 다시 푼 답은 반영하지 않는다. 겹친 log_id는 한 번만 센다.
-    if (!isAboutWord(entry) || entry.attempt !== 1 || parseAnsweredAt(entry.answered_at) === null) continue;
+    // 겹친 log_id는 한 번만 센다.
+    if (!isAboutWord(entry) || parseAnsweredAt(entry.answered_at) === null) continue;
     const logs = byWord.get(entry.word_id);
     if (logs) logs.set(entry.log_id, entry);
     else byWord.set(entry.word_id, new Map([[entry.log_id, entry]]));
@@ -132,10 +157,12 @@ export function* updateHistory(before: History, entries: readonly LogEntry[]): G
   yield;
   const after = new Map<string, WordStudy>();
   for (const [word_id, logs] of byWord) {
+    // 다시 푼 답만 있고 첫 답을 잃었으면 셀 수 없다.
+    if (![...logs.values()].some(({ attempt }) => attempt === 1)) continue;
     const known = before.get(word_id);
-    if (known && sameLogs(known.logs, logs)) after.set(word_id, known);
+    if (known && known.schedule.weights === weights && sameLogs(known.logs, logs)) after.set(word_id, known);
     else {
-      after.set(word_id, studyWord(word_id, logs));
+      after.set(word_id, studyWord(word_id, logs, weights));
       yield;
     }
   }
@@ -143,8 +170,10 @@ export function* updateHistory(before: History, entries: readonly LogEntry[]): G
 }
 
 /** 멈추지 않고 끝까지 계산한다. */
-export function historyOf(entries: readonly LogEntry[], before: History = NO_HISTORY): History {
-  const steps = updateHistory(before, entries);
+export function historyOf(
+  entries: readonly LogEntry[], before: History = NO_HISTORY, weights: Weights = DEFAULT_WEIGHTS,
+): History {
+  const steps = updateHistory(before, entries, weights);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;

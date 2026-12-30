@@ -149,10 +149,14 @@ test("시험은 실제 문제 수와 비율대로, 풀어 본 적 없는 문제�
 
 test("파트의 무게를 맞춰 점수의 범위를 낸다", () => {
   const all = (rate: number) => ([1, 2, 3, 4] as const).map((part) => ({ part, total: REAL[part], right: REAL[part] * rate }));
-  expect([scoreOf(all(1)), scoreOf(all(0)), scoreOf([])]).toEqual([[475, 495], [5, 35], [5, 35]]);
-  expect(scoreOf([{ part: 2, right: 19, total: 25 }])).toEqual([345, 420]);
+  expect([scoreOf(all(1)), scoreOf(all(0)), scoreOf(all(0.8))]).toEqual([[475, 495], [5, 35], [345, 420]]);
+  // 적게 풀수록 운이 섞이므로 범위가 넓다.
+  const [low, high] = scoreOf([{ part: 2, right: 20, total: 25 }])!;
+  expect([low < 345, high > 420]).toEqual([true, true]);
   // 문제 수를 줄여도 파트의 무게는 실제와 같다: (6*0 + 25*1 + 39*1 + 30*1) / 100
-  expect(scoreOf([{ part: 1, right: 0, total: 2 }, { part: 2, right: 8, total: 8 }, { part: 3, right: 9, total: 9 }, { part: 4, right: 6, total: 6 }])).toEqual([435, 495]);
+  expect(scoreOf([{ part: 1, right: 0, total: 2 }, { part: 2, right: 8, total: 8 }, { part: 3, right: 9, total: 9 }, { part: 4, right: 6, total: 6 }])).toEqual([405, 495]);
+  // Part 1만으로, 또는 몇 문제만으로는 LC 전체를 말하지 않는다.
+  expect([scoreOf([]), scoreOf([{ part: 1, right: 24, total: 24 }]), scoreOf([{ part: 3, right: 9, total: 9 }])]).toEqual([null, null, null]);
 });
 
 test("시험의 번호만으로 지난 점수를 다시 내고, 끝내지 않은 시험과 연습은 뺀다", () => {

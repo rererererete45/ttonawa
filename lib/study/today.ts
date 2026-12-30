@@ -122,7 +122,7 @@ export function findReturning({
     if (isDue) overdue += 1;
     else if (!wanted) continue;
     const tally = recentTally(study, today);
-    const score = scoreOf(recallToday(study, today), tally, topic ?? { attempts: 0, wrongs: 0 });
+    const score = scoreOf(recallToday(study, today), tally, topic?.weakness ?? stats.average);
     const reason: Reason = wanted
       ? { kind: "practice" }
       : reasonOf(score, {
@@ -205,7 +205,7 @@ export function planToday({
     const wanted = isWanted(undefined, missed.get(word.word_id));
     // 책 선택은 새 단어에만 쓴다. 실전 문제에서 틀린 단어는 고르지 않은 책에서도 낸다.
     if (!wanted && !placeIn(word)) return [];
-    // 기록이 없는 주제와 평균 이하인 주제는 구분하지 않는다. 배우던 Day를 두고 건너뛰지 않게 한다.
+    // 기록이 적거나 약하지 않은 주제는 구분하지 않는다. 배우던 Day를 두고 건너뛰지 않게 한다.
     const topic = returning.topicOfWord(word);
     return [{ word, wanted, weakness: topic?.isWeak ? topic.weakness : 0 }];
   });

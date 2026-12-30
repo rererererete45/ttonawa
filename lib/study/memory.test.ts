@@ -10,10 +10,10 @@ import { scheduleOf, type Schedule } from "./schedule";
 const log = (day: string, word_id: string, changes: Partial<LogEntry> = {}) =>
   sampleLog({ answered_at: `${day}T09:00:00.000+09:00`, word_id, ...changes });
 const words = (...ids: string[]) => ids.map((word_id) => ({ word_id, archived: false }) as Word);
-const stable = (stability: number) => ({ stability }) as Schedule;
+const waiting = (wait: number) => ({ wait }) as Schedule;
 
 test("외운 정도는 1주와 3주에서 나뉜다", () => {
-  expect([0, 6.9, 7, 20.9, 21, 300].map((days) => levelOf(stable(days)))).toEqual([
+  expect([1, 6, 7, 20, 21, 180].map((days) => levelOf(waiting(days)))).toEqual([
     "short", "short", "middle", "middle", "long", "long",
   ]);
 });
@@ -21,7 +21,7 @@ test("외운 정도는 1주와 3주에서 나뉜다", () => {
 test("완전히 외운 단어는 오래 기억할 뿐 아니라 서로 다른 세 날에 틀리지 않고 떠올린 것이다", () => {
   const only = (...days: [string, Partial<LogEntry>?][]) =>
     [...historyOf(days.map(([day, changes]) => log(day, "A-01-001", changes))).values()][0];
-  // 처음부터 알던 단어는 두 번만 맞혀도 기억이 3주를 넘지만, 아직 굳히는 중이다.
+  // 처음부터 알던 단어는 두 번만 맞혀도 3주를 넘게 두지만, 아직 굳히는 중이다.
   const twice = only(["2026-11-01", { grade: 4 }], ["2026-11-10"]);
   expect([levelOf(twice.schedule), daysRight(twice), masteryOf(twice)]).toEqual(["long", 2, "middle"]);
   expect(masteryOf(only(["2026-11-01", { grade: 4 }], ["2026-11-10"], ["2026-12-20"]))).toBe("long");
@@ -68,10 +68,12 @@ describe("단어장 전체", () => {
   });
 });
 
-test("잊어 가는 곡선은 100%에서 시작해 내려가고, 안정도만큼 지나면 90%가 된다", () => {
-  const schedule = scheduleOf([{ day: "2026-12-01", grade: 3 }, { day: "2026-12-05", grade: 3 }]);
+test("잊어 가는 곡선은 100%에서 시작해 내려간다", () => {
+  const at = (day: string) => ({ time: Date.parse(`${day}T09:00:00+09:00`), grade: 3 });
+  const schedule = scheduleOf([at("2026-12-01"), at("2026-12-05")]);
   const curve = curveOf(schedule, 60);
-  expect(curve[0]).toEqual({ away: 0, recall: 1 });
+  expect(curve[0].away).toBe(0);
+  expect(curve[0].recall).toBeCloseTo(1, 4);
   expect(curve.at(-1)!.away).toBe(60);
   expect(new Set(curve.map(({ away }) => away)).size).toBe(curve.length);
   for (const [index, { recall }] of curve.entries()) {
@@ -79,9 +81,6 @@ test("잊어 가는 곡선은 100%에서 시작해 내려가고, 안정도만큼
   }
   // 가파른 앞쪽을 더 촘촘히 잰다.
   expect(curveOf(schedule, 4, 4).map(({ away }) => away)).toEqual([0, 0.25, 1, 2.25, 4]);
-  const due = curveOf(schedule, Math.round(schedule.stability), 1).at(-1)!;
-  // 안정도는 기억할 확률이 90%로 떨어질 때까지의 날 수다. 날로 반올림한 만큼만 다르다.
-  expect(Math.abs(due.recall - 0.9)).toBeLessThan(0.01);
 });
 
 test("요일", () => {

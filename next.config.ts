@@ -45,6 +45,8 @@ const nextConfig: NextConfig = {
     staleTimes: { static: 60 * 60 },
   },
   poweredByHeader: false,
+  // 기억의 모양을 맞추는 도구는 기계어로 된 파일이라 묶지 않고 그대로 부른다 (lib/store/memory.ts).
+  serverExternalPackages: ["@open-spaced-repetition/binding"],
   env: { APP_VERSION, APP_BUILD },
   headers: () => Promise.resolve([{ source: "/:path*", headers: HEADERS }]),
 };
