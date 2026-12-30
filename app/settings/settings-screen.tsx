@@ -4,6 +4,7 @@ import {
   useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ComponentType, type FormEvent, type MouseEvent,
   type PointerEvent,
 } from "react";
+import { NoSheet } from "@/app/ja/no-sheet";
 import { useLanguage } from "@/app/language";
 import { OfflineStatus } from "@/app/offline";
 import { Effects, ExtraTypes } from "@/app/quiz/effects";
@@ -206,6 +207,7 @@ function SettingsForm({
 /** 30일 커리큘럼을 며칠에 나눠 볼지. 고르면 바로 저장한다. */
 function PaceFields({ settings: { japanesePace }, words, offline, busy, onEdit, onSave }: FieldsProps) {
   const total = words.filter(({ archived }) => !archived).length;
+  if (total === 0) return <NoSheet />;
   return (
     <form className="settings-form">
       <fieldset className="choice" disabled={busy || offline} aria-describedby="pace-hint">

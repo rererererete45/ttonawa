@@ -687,7 +687,7 @@ details[open]:not(.fold) > summary::after {
 .app-nav .languages a[aria-current] {
   background: var(--pick);
   box-shadow: 0 1px 4px rgb(22 24 29 / 0.14);
-  color: var(--accent);
+  color: var(--text);
   font-weight: 700;
 }
 

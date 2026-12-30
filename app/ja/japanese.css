@@ -140,7 +140,7 @@
 
 .day-info .button {
   flex: none;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding-inline: 1rem;
 }
 
@@ -275,6 +275,10 @@
 
 .ja-words b {
   font-size: 1.375rem;
+}
+
+.ja-words rt {
+  font-size: 0.55em;
 }
 
 .ja-words small {

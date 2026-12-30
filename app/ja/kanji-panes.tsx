@@ -29,6 +29,7 @@ function openedIn(pathname: string): string | null {
 export function KanjiPanes({ children }: { children: ReactNode }) {
   const opened = openedIn(usePathname());
   const list = useRef<HTMLElement>(null);
+  const detail = useRef<HTMLElement>(null);
   const wasOpened = useRef(opened);
   // 상세를 닫아 초점이 사라졌으면 보던 한자로 돌려준다.
   useEffect(() => {
@@ -36,6 +37,8 @@ export function KanjiPanes({ children }: { children: ReactNode }) {
     if (before && !opened && document.activeElement === document.body) {
       list.current?.querySelector<HTMLElement>(`[data-kanji="${CSS.escape(before)}"]`)?.focus({ preventScroll: true });
     }
+    // 다른 한자로 넘기면 상세를 처음부터 보인다.
+    detail.current?.scrollTo(0, 0);
     wasOpened.current = opened;
   }, [opened]);
   useEffect(() => {
@@ -46,7 +49,7 @@ export function KanjiPanes({ children }: { children: ReactNode }) {
       <section ref={list} className="list-pane" aria-label="한자 목록">
         <KanjiList opened={opened} />
       </section>
-      <section className="detail-pane" aria-label="한자 상세">
+      <section ref={detail} className="detail-pane" aria-label="한자 상세">
         {opened === null ? (
           // 넓은 화면의 오른쪽에만 보인다.
           <p className="status">목록에서 한자를 고르면 여기에 보여요.</p>
@@ -71,6 +74,12 @@ function KanjiList({ opened }: { opened: string | null }) {
   const wanted = useDeferredValue(query);
   // 오늘 화면의 지도에서 왔으면 그날을, 한자를 바로 열었으면 그 한자를 배우는 날을 편다.
   const [picked, setPicked] = useState<number | null>(null);
+  // 상세에서 앞뒤 한자로 넘기면 목록도 그 한자의 날로 따라간다.
+  const [shownKanji, setShownKanji] = useState(opened);
+  if (shownKanji !== opened) {
+    setShownKanji(opened);
+    setPicked((opened && byKanji.get(opened)?.day) || picked);
+  }
   const day = picked ?? dayInUrl() ?? (opened ? byKanji.get(opened)?.day : undefined) ?? curriculum?.now[0] ?? 1;
   const byHead = useMemo(() => wordsByHead(data?.words ?? []), [data]);
   const found = useMemo(() => searchKanji(kanji, byHead, wanted), [kanji, byHead, wanted]);
@@ -78,6 +87,9 @@ function KanjiList({ opened }: { opened: string | null }) {
   const shown = searching ? found.slice(0, FOUND_MOST) : kanji.filter((each) => each.day === day);
   const info = curriculum?.days.find((each) => each.day === day);
   const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (opened) scroller.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [opened, day]);
   const go = (next: number) => {
     setPicked(next);
     scroller.current?.scrollTo(0, 0);

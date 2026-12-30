@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useJapanese } from "@/app/ja/japanese-context";
+import { NoSheet } from "@/app/ja/no-sheet";
 import { useCourse, useLanguage } from "@/app/language";
 import { RecordStatus, useRecords } from "@/app/records";
 import { useProof, useStudy } from "@/app/study";
@@ -36,6 +38,8 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   const proof = useProof();
   const course = useCourse();
   const language = useLanguage();
+  // 영어에서는 언제나 null이다.
+  const { ready } = useJapanese();
   /** 시작할 때의 단어로 끝까지 푼다. 그사이 목록이 새로 와도 문제가 바뀌지 않는다. */
   const [session, setSession] = useState<Session | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -108,7 +112,8 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
       <LoadStatus />
       <RecordStatus onlyLeft />
       {/* 답을 남길 준비가 된 뒤에 시작할 수 있게 한다. */}
-      {data && recorder && (
+      {ready === false && <NoSheet />}
+      {data && recorder && ready !== false && (
         <QuizSetup
           words={data.words}
           topics={topics}
