@@ -49,6 +49,7 @@ export function QuizResult({
   const fresh = first.filter(({ word_id }) => session.coach.stageOf(word_id) === "new");
   const learned = fresh.filter(({ correct }) => !correct).length;
   const doubted = first.filter(({ word_id }) => proof.doubts.has(word_id)).length;
+  const tired = first.filter(({ word_id }) => proof.later.has(word_id)).length;
   const memorized = first.filter(({ word_id }) => proof.memorized.has(word_id)).length;
   return (
     <main className="result">
@@ -57,10 +58,11 @@ export function QuizResult({
           <FinishLine sessionId={sessionId} perfect={session.total >= 5 && clean === session.total} />
         </h1>
         <Score clean={clean} missed={session.total - clean - learned} learned={learned} />
-        {memorized + doubted > 0 && (
+        {memorized + doubted + tired > 0 && (
           <p>
             {first.length}개 중 <b>{memorized}개</b>를 외웠어요.
             {doubted > 0 && ` ${doubted}개는 외웠는지 ${reasons ? "다음 묶음에서" : "오늘의 추천에서"} 다시 물어요.`}
+            {tired > 0 && ` ${tired}개는 많이 틀려서 내일 다시 나와요.`}
           </p>
         )}
         {session.round > 1 && (

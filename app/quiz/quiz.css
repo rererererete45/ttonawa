@@ -524,9 +524,13 @@
   align-content: center;
   justify-items: center;
   gap: 0.25rem;
+  padding: 1rem;
   border-radius: var(--corner-card);
   background: var(--tint);
   color: var(--accent);
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
 }
 
 .recall b {
@@ -611,7 +615,9 @@
 /* 한 번에 맞힌 비율과 수 */
 .score {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 1.5rem;
   padding: 1.25rem;
   border-radius: var(--corner-card);
@@ -649,8 +655,9 @@
   font-weight: 700;
 }
 
+/* 글씨를 크게 해서 옆에 놓을 자리가 모자라면 아래로 내린다. */
 .score dl {
-  flex: 1;
+  flex: 1 1 7.5rem;
 }
 
 .score dl div {
@@ -773,7 +780,11 @@
   }
 
   .reverse > div {
-    padding-bottom: 1.5rem;
+    padding-bottom: 2rem;
+  }
+
+  .reverse .flag {
+    bottom: 0.625rem;
   }
 
   .reverse dl {

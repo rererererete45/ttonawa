@@ -150,6 +150,9 @@ function Front({
   );
 }
 
+/** 동그라미 그림에서 선의 안쪽이 차지하는 비율 */
+const INSIDE = 0.84;
+
 /** 채점할 때 색연필로 치는 동그라미. 끝이 처음과 어긋나게 겹쳐 손으로 그린 것처럼 보인다. */
 function Circle({ still }: { still: boolean }) {
   const circle = useRef<SVGSVGElement>(null);
@@ -157,15 +160,26 @@ function Circle({ still }: { still: boolean }) {
   useLayoutEffect(() => {
     const { style, parentElement } = circle.current!;
     const face = parentElement!;
-    const text = document.createRange();
-    text.selectNodeContents(face.querySelector("h1")!);
-    const { width, height } = text.getBoundingClientRect();
-    // 그림이 있으면 글이 카드의 가운데에 있지 않다. 카드가 기울거나 줄어든 채로 떠나도 맞게 카드 안의 자리로 잰다.
     const heading = face.querySelector("h1")!;
-    style.top = `${heading.offsetTop + heading.offsetHeight / 2}px`;
-    // 짧은 단어에서도 위의 묻는 말을 지나지 않게 한다.
-    style.width = `max(12.5rem, calc(${width * 1.28}px + 3rem))`;
-    style.height = `calc(${height * 1.25}px + 6rem)`;
+    const sizeOf = (element: Element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      return text.getBoundingClientRect();
+    };
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const { width, height } = sizeOf(heading);
+    // 그림이 있으면 글이 카드의 가운데에 있지 않다. 카드가 기울거나 줄어든 채로 떠나도 맞게 카드 안의 자리로 잰다.
+    const middle = heading.offsetTop + heading.offsetHeight / 2;
+    let [wide, tall] = [Math.max(12.5 * rem, width * 1.28 + 3 * rem), height * 1.25 + 6 * rem];
+    // 위의 묻는 말과 아래의 답도 안에 든다. 타원은 위아래로 갈수록 좁아서, 글이 놓인 높이에서의 너비로 따진다.
+    for (const line of face.querySelectorAll<HTMLElement>(":scope > .kind, :scope > .pos, :scope > .gloss")) {
+      const far = Math.max(middle - line.offsetTop, line.offsetTop + line.offsetHeight - middle);
+      const half = sizeOf(line).width / 2 + 0.5 * rem;
+      const most = (face.clientWidth * INSIDE) / 2;
+      tall = Math.max(tall, (2 * far) / INSIDE / Math.sqrt(1 - Math.min(half / most, 0.85) ** 2));
+      wide = Math.max(wide, (2 * half) / INSIDE / Math.sqrt(1 - ((2 * far) / (tall * INSIDE)) ** 2));
+    }
+    Object.assign(style, { top: `${middle}px`, width: `${wide}px`, height: `${tall}px` });
   }, []);
   return (
     <svg ref={circle} className="graded" data-still={still} viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true">
@@ -237,7 +251,8 @@ function Back({
               <dd lang="en">{userAnswer}</dd>
             </div>
           )}
-          {reason && !isNew && (
+          {/* 정답이 없었다는 말이 먼저다. 줄이 늘어 카드가 커지지 않게 까닭은 뺀다. */}
+          {reason && !isNew && !isTrap && (
             <div>
               <dt>나온 까닭</dt>
               <dd>{reason}</dd>

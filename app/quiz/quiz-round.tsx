@@ -197,6 +197,7 @@ export function QuizRound({
             <Options
               question={question}
               phase={phase}
+              hidden={hidden}
               picked={phase === "ask" ? null : (last?.user_answer ?? null)}
               onChoose={(index) => press((current) => choose(current, index, watch.read()))}
             />
@@ -255,15 +256,22 @@ function GoOn({ onNext }: { onNext: () => void }) {
 }
 
 function Options({
-  question: { word, type, options }, phase, picked, onChoose,
+  question: { word, type, options }, phase, hidden, picked, onChoose,
 }: {
   question: Question;
   phase: Session["phase"];
+  /** 떠올리기 전이라 가려 두었는가 */
+  hidden: boolean;
   picked: string | null;
   onChoose: (index: number) => void;
 }) {
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    // 누른 단추가 사라지면 초점을 잃는다. 화면을 읽어 주는 기능이 보기부터 이어 읽게 한다.
+    if (!hidden && document.activeElement === document.body) list.current?.focus({ preventScroll: true });
+  }, [hidden]);
   return (
-    <ol className="options">
+    <ol ref={list} tabIndex={-1} className="options">
       {options.map((option, index) => {
         const text = type === "ko2en" ? option.word : option.meaning;
         const isAnswer = option.word_id === word.word_id;
