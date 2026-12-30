@@ -152,7 +152,7 @@
   flex: 0 1 0;
   /* gap을 쓰면 0개인 칸도 틈을 차지한다. */
   box-shadow: inset -2px 0 0 var(--stage);
-  transition: flex-grow 360ms cubic-bezier(0.3, 0.8, 0.3, 1);
+  transition: flex-grow var(--glide);
 }
 
 .track-bar [data-kind="clean"] {
@@ -184,8 +184,8 @@
 }
 
 .round .card {
-  transition: transform 460ms cubic-bezier(0.35, 0.1, 0.2, 1);
-  animation: card-up 260ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  transition: transform var(--glide);
+  animation: card-up var(--spring);
 }
 
 /* 뒤에 있던 카드가 앞으로 올라온다. */
@@ -292,7 +292,7 @@
   color: var(--right);
   font-size: 0.875rem;
   white-space: nowrap;
-  animation: run-down 320ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: run-down var(--bounce);
 }
 
 @keyframes run-down {
@@ -478,7 +478,7 @@
   border-radius: 50%;
   background: var(--mark);
   color: var(--surface);
-  animation: mark 220ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: mark var(--bounce);
 }
 
 .mark svg {
@@ -511,8 +511,16 @@
   position: relative;
 }
 
+/* 떠올렸다고 누르면 보기가 살짝 떠오르며 나타난다. 나타나는 동안에도 고를 수 있다. */
+.choices .options {
+  transition: opacity var(--fade), translate var(--glide);
+}
+
 .choices[data-hidden="true"] .options {
   visibility: hidden;
+  opacity: 0;
+  translate: 0 0.625rem;
+  transition: none;
 }
 
 .recall {

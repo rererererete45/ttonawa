@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Fold } from "@/app/fold";
+import { MoveLink } from "@/app/move-link";
 import { JapaneseStats } from "@/app/ja/japanese-stats";
 import { useLanguage } from "@/app/language";
 import { usePractice, type PracticeState } from "@/app/practice";
@@ -353,13 +353,13 @@ function Missed({ history, words }: { history: History; words: readonly Word[] }
           {missed.map(({ word, study: { attempts, wrongs } }) => (
             <li key={word.word_id}>
               {word.ja ? (
-                <Link href={`/ja/words/${encodeURIComponent(word.ja.kanji)}`} prefetch={false} lang="ja">
+                <MoveLink href={`/ja/words/${encodeURIComponent(word.ja.kanji)}`} prefetch={false} lang="ja">
                   {word.word} <small>{word.ja.reading}</small>
-                </Link>
+                </MoveLink>
               ) : (
-                <Link href={`/words/${word.word_id}`} prefetch={false} lang="en">
+                <MoveLink href={`/words/${word.word_id}`} prefetch={false} lang="en">
                   {word.word}
-                </Link>
+                </MoveLink>
               )}
               <span>{word.meaning}</span>
               <em>

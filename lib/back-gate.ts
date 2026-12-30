@@ -5,6 +5,7 @@
 // 앱을 나가는 데(lib/exit-gate.ts) 쓴다.
 import { deviceOf } from "@/lib/logs/entry";
 import { ExitGate, type NavigationLike } from "./exit-gate";
+import { isReplayed, travelBack } from "./motion";
 
 /** 받아서 처리했으면 참. 그러면 Next와 lib/exit-gate.ts는 모른다. */
 type Guard = (event: PopStateEvent) => boolean;
@@ -19,8 +20,9 @@ let exit: ExitGate | null = null;
 export function openBackGate(isMenu: (pathname: string) => boolean): void {
   exit = createExitGate(isMenu);
   window.addEventListener("popstate", (event) => {
+    if (isReplayed(event)) return;
     if (guard?.(event)) exit?.follow();
-    else if (exit?.back()) event.stopImmediatePropagation();
+    else if (exit?.back() || travelBack(event)) event.stopImmediatePropagation();
   }, true);
   if (!exit) return;
   // 밀어서 뒤로 가는 손짓은 touchcancel로 끝나 여기에 오지 않는다.

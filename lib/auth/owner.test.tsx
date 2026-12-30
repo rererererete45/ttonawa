@@ -15,6 +15,11 @@ const OWNER = "owner@example.com";
 
 const jar = vi.hoisted(() => ({ name: "", value: undefined as string | undefined }));
 
+// 화면만 그려 본다. 앱의 길 찾기는 켜지지 않았다.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => undefined }),
+}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     getAll: () => (jar.value ? [{ name: jar.name, value: jar.value }] : []),

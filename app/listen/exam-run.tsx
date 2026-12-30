@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
+import { moveTo } from "@/app/motion";
 import { useRecords } from "@/app/records";
 import { clock } from "@/lib/clock";
 import { ANSWER_SECONDS, examSession, READ_SECONDS, type Form } from "@/lib/listening/exam";
@@ -99,8 +100,13 @@ export function ExamRun({
     const next = tasks[at + 1];
     if (!next) return onDone(solved.current, run.session_id);
     const isNewPart = next.part !== part;
-    setLead(next.part <= 2 ? (isNewPart ? LEAD_SECONDS : GAP_SECONDS) : isNewPart ? READ_SECONDS : secondsLeft);
-    setAt(at + 1);
+    const go = () => {
+      setLead(next.part <= 2 ? (isNewPart ? LEAD_SECONDS : GAP_SECONDS) : isNewPart ? READ_SECONDS : secondsLeft);
+      setAt(at + 1);
+    };
+    // 카드 한 장짜리 문제는 카드가 바뀌는 움직임이 따로 있다.
+    if (next.part <= 2) go();
+    else moveTo("push", go);
   };
   const done = countOf(tasks.slice(0, at));
   const last = done + task.questions.length;
@@ -162,8 +168,12 @@ function Turn({
   }, [stage, player, until, hear]);
 
   const finish = useRef(() => undefined as void);
+  const isSent = useRef(false);
   useEffect(() => {
     finish.current = () => {
+      // 다음 화면으로 넘어가는 사이에 한 번 더 눌러도 답은 한 번만 적는다.
+      if (isSent.current) return;
+      isSent.current = true;
       player?.stop();
       onFinish(picks, pickedAt.current || watch.read(), Math.max(0, (until - performance.now()) / 1000));
     };

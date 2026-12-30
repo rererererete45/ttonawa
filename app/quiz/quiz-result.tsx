@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { Fold } from "@/app/fold";
 import { useLanguage } from "@/app/language";
+import { MoveLink } from "@/app/move-link";
 import { FinishLine } from "@/app/ttotto/finish";
 import { RecordStatus } from "@/app/records";
 import { startLabel } from "@/app/plan-summary";
@@ -95,9 +95,9 @@ export function QuizResult({
             </button>
           )}
           {reasons ? (
-            <Link className={again > 0 || more ? "button" : "button primary"} href={language === "ja" ? "/ja" : "/"}>
+            <MoveLink className={again > 0 || more ? "button" : "button primary"} href={language === "ja" ? "/ja" : "/"} move="dismiss">
               오늘 화면 보기
-            </Link>
+            </MoveLink>
           ) : (
             <button type="button" className={again > 0 ? undefined : "primary"} onClick={onNew}>
               범위 다시 고르기

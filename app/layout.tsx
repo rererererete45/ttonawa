@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/index.css";
 import "./globals.css";
+import "./motion.css";
 import { ExitNote } from "./exit-note";
 import { ServiceWorkerProvider } from "./service-worker";
 

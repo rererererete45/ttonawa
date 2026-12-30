@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Fold } from "@/app/fold";
 import { keep, readKept } from "@/app/kept";
+import { moveTo } from "@/app/motion";
 import { usePractice } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { ShallowLink } from "@/app/words/shallow-link";
@@ -85,10 +86,10 @@ export function PartPractice({ form, pools: all, listening }: { form: Form; pool
   );
   const exams = useMemo(() => examsOf(entries).filter((each) => each.form === form), [entries, form]);
 
-  const close = () => {
+  const close = () => moveTo("dismiss", () => {
     setRun(null);
     setSeed(newSeed());
-  };
+  });
   if (run?.kind === "drill") {
     return (
       <PartRun
@@ -109,15 +110,18 @@ export function PartPractice({ form, pools: all, listening }: { form: Form; pool
     return (
       <PartResult
         form={form} solved={run.solved} session={run.session} clipOf={clipOf} onClose={close}
-        onAgain={() => {
+        onAgain={() => moveTo("dismiss", () => {
           if (form !== "lc") setMode("drill");
-          close();
-        }}
+          setRun(null);
+          setSeed(newSeed());
+        })}
         onKind={(at, kind) => {
           const next = newSeed();
           const { tasks } = planDrill({ ...pools[at], heard, today, count: MORE, kinds: [kind], random: createRandom(next) });
-          setSeed(next);
-          setRun(tasks.length > 0 ? { kind: "drill", tasks } : null);
+          moveTo(tasks.length > 0 ? "present" : "dismiss", () => {
+            setSeed(next);
+            setRun(tasks.length > 0 ? { kind: "drill", tasks } : null);
+          });
         }}
       />
     );
@@ -149,7 +153,7 @@ export function PartPractice({ form, pools: all, listening }: { form: Form; pool
         className="setup"
         onSubmit={(event) => {
           event.preventDefault();
-          if (size > 0) setRun({ kind: mode, tasks });
+          if (size > 0) moveTo("present", () => setRun({ kind: mode, tasks }));
         }}
       >
         {form !== "lc" && (

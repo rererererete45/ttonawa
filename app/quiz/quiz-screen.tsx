@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useJapanese } from "@/app/ja/japanese-context";
 import { NoSheet } from "@/app/ja/no-sheet";
 import { useCourse, useLanguage } from "@/app/language";
+import { moveTo } from "@/app/motion";
 import { RecordStatus, useRecords } from "@/app/records";
 import { useProof, useStudy } from "@/app/study";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import { clock } from "@/lib/clock";
 import { deviceOf, toLogEntry, type Run } from "@/lib/logs/entry";
+import { isMoving } from "@/lib/motion";
 import { holdLock, QUIZ_LOCK, QUIZ_SCREEN_LOCK } from "@/lib/offline/pages";
 import { createRandom } from "@/lib/quiz/random";
 import { retryMissed, startSession, type Answer, type Session } from "@/lib/quiz/session";
@@ -73,12 +75,17 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   const startPlan = useCallback(
     ({ picks }: Plan) => {
       if (!words) return;
-      setRun(newRun("today"));
-      setReasons(new Map(picks.map(({ word, reason }) => [word.word_id, reasonText(reason)])));
-      // 급한 단어부터 내서, 중간에 그만둬도 먼저 볼 것을 본다.
-      setSession(startSession(words, picks.map(({ word }) => word), newSeed(), {
-        order: "given", course, coach: createCoach(history, words, proof), extras: extrasOn(),
-      }));
+      const start = () => {
+        setRun(newRun("today"));
+        setReasons(new Map(picks.map(({ word, reason }) => [word.word_id, reasonText(reason)])));
+        // 급한 단어부터 내서, 중간에 그만둬도 먼저 볼 것을 본다.
+        setSession(startSession(words, picks.map(({ word }) => word), newSeed(), {
+          order: "given", course, coach: createCoach(history, words, proof), extras: extrasOn(),
+        }));
+      };
+      // 오늘 화면에서 왔으면 이미 올라오는 중이다. 그 움직임에 문제가 담기게 바로 바꾼다.
+      if (isMoving()) start();
+      else moveTo("present", start);
     },
     [words, history, proof, course],
   );
@@ -90,7 +97,7 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
         reasons={reasons}
         onChange={setSession}
         onAnswer={onAnswer}
-        onQuit={() => setSession(null)}
+        onQuit={() => moveTo("dismiss", () => setSession(null))}
       />
     );
   }
@@ -100,8 +107,8 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
         session={session}
         sessionId={run!.session_id}
         reasons={reasons}
-        onRetry={() => setSession(retryMissed(session))}
-        onNew={() => setSession(null)}
+        onRetry={() => moveTo("present", () => setSession(retryMissed(session)))}
+        onNew={() => moveTo("dismiss", () => setSession(null))}
         onStartPlan={startPlan}
       />
     );
@@ -122,13 +129,15 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
           onStartPlan={startPlan}
           onStart={(setup, chosen: readonly Word[]) => {
             saveSetup(language, setup);
-            setRun(newRun(scope));
-            setReasons(null);
             const random = createRandom(newSeed());
             const picked = chooseFrom(chosen, setup.count, history, kstDay(clock.now()), random);
-            setSession(startSession(data.words, picked, newSeed(), {
-              course, coach: createCoach(history, data.words, proof), extras: extrasOn(),
-            }));
+            moveTo("present", () => {
+              setRun(newRun(scope));
+              setReasons(null);
+              setSession(startSession(data.words, picked, newSeed(), {
+                course, coach: createCoach(history, data.words, proof), extras: extrasOn(),
+              }));
+            });
           }}
         />
       )}

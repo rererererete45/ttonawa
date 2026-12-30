@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Fold } from "@/app/fold";
+import { moveTo } from "@/app/motion";
 import { usePractice } from "@/app/practice";
 import { AddTerm } from "@/app/quiz/practice/explanation";
 import { useRecords } from "@/app/records";
@@ -96,8 +97,10 @@ export function ArticleScreen({
 
   const start = (asked: readonly Line[]) => {
     player?.stop();
-    setRun({ session_id: crypto.randomUUID(), scope: "range", device: deviceOf(navigator.userAgent) });
-    setRound(startDictation(asked));
+    moveTo("present", () => {
+      setRun({ session_id: crypto.randomUUID(), scope: "range", device: deviceOf(navigator.userAgent) });
+      setRound(startDictation(asked));
+    });
   };
   const onAnswer = useCallback(
     (answer: DictationAnswer) => recorder?.record(toDictationEntry(answer, run!, clock.now(), crypto.randomUUID())),
@@ -105,25 +108,26 @@ export function ArticleScreen({
   );
   const quit = () => {
     player?.stop();
-    setRound(null);
+    moveTo("dismiss", () => setRound(null));
   };
 
+  const closeQuiz = () => moveTo("dismiss", () => setQuizzing(false));
   if (quizzing && (part === 1 || part === 2)) {
     return (
       <HeardScreen
         items={itemsOf(article, createRandom(crypto.getRandomValues(new Uint32Array(1))[0]))} clipOf={clipOf}
-        onClose={() => setQuizzing(false)}
+        onClose={closeQuiz}
       />
     );
   }
   if (quizzing && player && (part === 3 || part === 4)) {
     return (
       <TalkSet
-        article={article} part={part} player={player} onClose={() => setQuizzing(false)}
-        onScript={() => {
+        article={article} part={part} player={player} onClose={closeQuiz}
+        onScript={() => moveTo("dismiss", () => {
           setQuizzing(false);
           setView("script");
-        }}
+        })}
       />
     );
   }
@@ -216,7 +220,7 @@ export function ArticleScreen({
       )}
       {isQuiz ? (
         <footer>
-          <button type="button" className="primary start" disabled={!player || !recorder} onClick={() => setQuizzing(true)}>
+          <button type="button" className="primary start" disabled={!player || !recorder} onClick={() => moveTo("present", () => setQuizzing(true))}>
             {player || problem ? (tried.length === ids.length ? "처음부터 다시 풀기" : `${ids.length}문제 풀기`) : "음원을 받는 중이에요…"}
           </button>
         </footer>
