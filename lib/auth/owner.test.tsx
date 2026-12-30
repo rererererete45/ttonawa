@@ -38,8 +38,9 @@ const sessionFor = (email: string | undefined, secret = SECRET, maxAge?: number)
 
 async function expectDenied() {
   expect(await getOwner()).toBeNull();
-  for (const denied of [HomePage(), OwnerLayout({ children: null })]) {
-    await expect(denied).rejects.toMatchObject({
+  // 하나씩 부른다. 함께 부르면 나중 것이 기다리기 전에 막혀, 처리하지 않은 오류로 센다.
+  for (const open of [HomePage, () => OwnerLayout({ children: null })]) {
+    await expect(open()).rejects.toMatchObject({
       digest: expect.stringContaining("NEXT_REDIRECT;replace;/signin;"),
     });
   }
