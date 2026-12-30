@@ -112,6 +112,13 @@ describe("POST", () => {
     expect(values()).toHaveLength(3);
   });
 
+  test("시트에 더한 교재의 단어와 문제도 기록한다", async () => {
+    const word = { ...sampleLog(), word_id: "가짜_보카-31-001" };
+    const question = { ...sampleLog(), word_id: "가짜_실전-01-131", q_type: "part7" as const, grade: null };
+    const result = await push([word, question]);
+    expect(result).toMatchObject({ saved: [word.log_id, question.log_id], rejected: [] });
+  });
+
   test.each<[string, object | null]>([
     ["객체가 아님", null],
     ["UUID가 아님", { log_id: "=1" }],
