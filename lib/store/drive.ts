@@ -1,4 +1,5 @@
 import "server-only";
+import type { AudioPlace } from "@/lib/listening/rules";
 import { StoreError } from "./errors";
 import { getSheetTarget } from "./config";
 import { TokenSource, type ServiceAccount } from "./sheets/auth";
@@ -19,15 +20,15 @@ export class DriveFiles {
     this.tokens = new TokenSource(account, this.options.now, SCOPE);
   }
 
-  /** 파일의 내용과 크기. 내용은 받는 대로 나온다. 크기를 알려 주지 않으면 null */
-  async open(file: string): Promise<{ body: ReadableStream<Uint8Array>; bytes: number | null }> {
+  /** 파일이나 그 한 부분의 내용과 크기. 내용은 받는 대로 나온다. 크기를 알려 주지 않으면 null */
+  async open({ file, bytes: part }: AudioPlace): Promise<{ body: ReadableStream<Uint8Array>; bytes: number | null }> {
     const failed = () => new StoreError("unavailable", "Google 드라이브가 응답하지 않아요. 잠시 뒤 다시 시도해 주세요.");
     const budget = new Budget(this.options, failed);
     const token = await budget.retry(() => this.tokens.get(budget));
     let response: Response;
     try {
       response = await this.options.fetch(`${FILES_URL}/${encodeURIComponent(file)}?alt=media`, {
-        headers: { authorization: `Bearer ${token}` },
+        headers: { authorization: `Bearer ${token}`, ...(part && { range: `bytes=${part.join("-")}` }) },
         // 내용을 다 보낼 때까지 걸린다.
         signal: AbortSignal.timeout(this.options.requestTimeoutMs * 4),
       });
@@ -42,7 +43,9 @@ export class DriveFiles {
       );
     }
     const bytes = Number(response.headers.get("content-length")) || null;
-    if (response.status !== 200 || !response.body) throw failed();
+    // 시트에 적힌 자리가 파일보다 뒤면 416이 온다. 한 부분을 달랬는데 200이면 전체가 온 것이라 시각이 어긋난다.
+    if (response.status === 416) throw new StoreError("corrupt_data", "시트에 적힌 음원의 자리가 파일과 맞지 않아요.");
+    if (response.status !== (part ? 206 : 200) || !response.body) throw failed();
     if (bytes !== null && bytes > MAX_BYTES) throw new StoreError("corrupt_data", "음원이 20MB보다 커서 보낼 수 없어요.");
     return { body: response.body, bytes };
   }

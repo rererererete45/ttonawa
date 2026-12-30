@@ -15,8 +15,11 @@ export interface Line {
   /** 음원에서의 시작과 끝(초) */
   start: number;
   end: number;
-  /** 띄어쓰기로 나눈 낱말마다의 시작과 끝. 소리가 없는 줄표 같은 것은 null */
-  times: readonly (readonly [number, number] | null)[];
+  /**
+   * 띄어쓰기로 나눈 낱말마다의 시작과 끝을 시트에 적힌 글 그대로 둔다. 읽을 때는 timesOf를 쓴다.
+   * 낱말 10만 개의 시각을 미리 나눠 두면 기기에서 꺼내는 시간이 네 배가 넘는다.
+   */
+  times: string;
   role: Role;
 }
 
@@ -63,10 +66,15 @@ export interface ListeningResponse {
   ready: boolean;
 }
 
-/** 토익을 넣기 전의 앱이 기기에 둔 글에는 새로 더한 값이 없다. 인터넷이 없어도 전에 듣던 편을 틀 수 있게 채운다. */
+/** 예전 앱이 기기에 둔 글을 지금의 모양으로 고친다. 토익을 넣기 전의 글에는 새로 더한 값이 없다. 인터넷이 없어도 전에 듣던 편을 틀 수 있게 채운다. */
 export const filled = <T extends ListeningResponse>(kept: T): T => ({
   ...kept,
-  articles: kept.articles.map((article) => ({ ...{ unit: "", track: article.id, questions: [] }, ...article })),
+  articles: kept.articles.map((article) => ({
+    ...{ unit: "", track: article.id, questions: [] },
+    ...article,
+    // 전에는 시각을 나눠서 두었다.
+    lines: article.lines.map((line) => (typeof line.times === "string" ? line : { ...line, times: writeTimes(line.times as Times) })),
+  })),
 });
 
 export interface LineKey {
@@ -121,10 +129,12 @@ export const plainOf = (en: string): string => en.replace(/\[\[|\]\]/g, "");
 const letters = (text: string): string => text.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
 export const isSame = (typed: string, answer: string): boolean => letters(typed) !== "" && letters(typed) === letters(answer);
 
+/** 낱말마다의 시작과 끝. 소리가 없는 줄표 같은 것은 null */
+export type Times = readonly (readonly [number, number] | null)[];
 /** 시트의 한 칸에 적는 낱말의 시각. 예: `11.36:11.6 - 11.6:11.8` */
-export const writeTimes = (times: Line["times"]): string =>
+export const writeTimes = (times: Times): string =>
   times.map((each) => (each ? each.join(":") : "-")).join(" ");
-export function readTimes(cell: string): Line["times"] | null {
+export function readTimes(cell: string): Times | null {
   const times = cell.trim().split(/\s+/).map((each) => {
     if (each === "-") return null;
     const [start, end] = each.split(":").map(Number);
@@ -132,4 +142,23 @@ export function readTimes(cell: string): Line["times"] | null {
   });
   return times.every((each) => each === null || (each[0] >= 0 && each[1] >= each[0])) ? times : null;
 }
+const known = new WeakMap<Line, Times>();
+/** 한 줄의 시각. 화면을 그릴 때마다 부르므로 한 번 나눈 것은 기억한다. */
+export function timesOf(line: Line): Times {
+  const times = known.get(line) ?? readTimes(line.times) ?? [];
+  known.set(line, times);
+  return times;
+}
 export const readLineTerms = readTerms;
+
+/** 음원의 한 부분만 쓰면 `파일 번호#첫 바이트-끝 바이트`로 적는다. 45분짜리 모의고사를 한 편 때문에 다 받지 않는다. */
+export interface AudioPlace {
+  file: string;
+  bytes: readonly [number, number] | null;
+}
+export function parseAudio(cell: string): AudioPlace | null {
+  const [, file, from, to] = /^([\w-]{10,})(?:#(\d+)-(\d+))?$/.exec(cell.trim()) ?? [];
+  if (!file) return null;
+  if (from === undefined) return { file, bytes: null };
+  return Number(to) > Number(from) ? { file, bytes: [Number(from), Number(to)] } : null;
+}

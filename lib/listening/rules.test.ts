@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { rangeOf, wordAt } from "./player";
 import {
-  articleIdOf, blanksOf, filled, isArticleId, isSame, lastToHear, parseLineId, piecesOf, plainOf, readTimes, secondsOf,
-  toeicPartOf, writeTimes, type Article,
+  articleIdOf, blanksOf, filled, isArticleId, isSame, lastToHear, parseAudio, parseLineId, piecesOf, plainOf, readTimes, secondsOf,
+  timesOf, toeicPartOf, writeTimes, type Article, type ListeningResponse,
 } from "./rules";
 import { sampleArticle, sampleLine } from "./fixture";
 
@@ -44,7 +44,7 @@ test("낱말의 시각을 한 칸에 적고 그대로 읽는다", () => {
 });
 
 test("말하는 낱말에만 불을 켜고, 쉬는 동안에는 끈다", () => {
-  const line = { ...sampleLine(1, "One two - three"), times: [[10, 10.4], [10.5, 10.9], null, [12, 12.4]] as const };
+  const line = { ...sampleLine(1, "One two - three"), times: "10:10.4 10.5:10.9 - 12:12.4" };
   expect([9.9, 10, 10.45, 10.6, 11.1, 11.5, 12.1, 13].map((now) => wordAt(line, now))).toEqual([-1, 0, 0, 1, 1, -1, 3, -1]);
 });
 
@@ -72,4 +72,25 @@ test("예전 앱이 기기에 둔 글에는 음원의 번호와 문제를 채운
   expect(filled(kept)).toMatchObject({ etag: "x", articles: [{ unit: "", track: before.id, questions: [] }] });
   const now = { ...sampleArticle("One two."), unit: "교재 / 1강", track: "11-01" };
   expect(filled({ ...kept, articles: [now] }).articles).toEqual([now]);
+});
+
+test("전에 나눠서 둔 시각도 그대로 읽는다", () => {
+  const article = sampleArticle("One two");
+  const times = [[10, 10.4], null];
+  const old = { articles: [{ ...article, lines: [{ ...article.lines[0], times }] }], skipped: [], ready: true } as unknown as ListeningResponse;
+  const [line] = filled(old).articles[0].lines;
+  expect(line.times).toBe("10:10.4 -");
+  expect(timesOf(line)).toEqual(times);
+  expect(timesOf({ ...line, times: "x" })).toEqual([]);
+});
+
+test.each([
+  ["made-up_file_0001", { file: "made-up_file_0001", bytes: null }],
+  [" made-up_file_0001#417-2999 ", { file: "made-up_file_0001", bytes: [417, 2999] }],
+  ["made-up_file_0001#2999-417", null],
+  ["made-up_file_0001#12", null],
+  ["../x", null],
+  ["", null],
+])("음원의 자리 %j", (cell, expected) => {
+  expect(parseAudio(cell)).toEqual(expected);
 });

@@ -1,5 +1,5 @@
 // 테스트용 글. 문장과 시각은 모두 지어낸 것이다.
-import { plainOf, type Article, type Line } from "./rules";
+import { plainOf, writeTimes, type Article, type Line } from "./rules";
 
 /** 낱말마다 0.5초씩 말하는 줄 */
 export function sampleLine(no: number, en: string, start = no * 10, ko = "지어낸 뜻"): Line {
@@ -7,7 +7,7 @@ export function sampleLine(no: number, en: string, start = no * 10, ko = "지어
   return {
     line_id: `L9-01-${String(no).padStart(3, "0")}`, en, ko, start, end: start + words.length / 2,
     role: "",
-    times: words.map((_, index) => [start + index / 2, start + index / 2 + 0.4]),
+    times: writeTimes(words.map((_, index) => [start + index / 2, start + index / 2 + 0.4])),
   };
 }
 
