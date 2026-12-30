@@ -14,6 +14,8 @@ const intersects = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean => {
 interface Entry {
   word: Word;
   senses: ReadonlySet<string>;
+  /** 뜻에 쓰인 말의 앞 두 글자. 철자가 비슷한 단어끼리 뜻까지 비슷한지 거를 때 쓴다. */
+  stems: ReadonlySet<string>;
   pos: ReadonlySet<string>;
   spelling: string;
 }
@@ -46,8 +48,10 @@ export function createPool(words: readonly Word[], chosen: readonly Word[] = [])
   const entries = words.map((each): Entry => {
     const word = seen.get(each.word_id) ?? each;
     const places = placesOf(word);
+    const text = places.map(({ meaning }) => meaning.replace(/\([^)]*\)/g, " ")).join(" ");
     return {
       word,
+      stems: new Set(text.match(/[가-힣]{2,}/g)?.map((each) => each.slice(0, 2))),
       // 다른 책의 뜻과도 겹치지 않아야 보기의 정답이 하나다.
       senses: new Set(places.flatMap(({ meaning }) => [...sensesOf(meaning)])),
       pos: new Set(places.flatMap(({ pos }) => posParts(pos))),
@@ -62,32 +66,71 @@ export function createPool(words: readonly Word[], chosen: readonly Word[] = [])
   };
 }
 
+/** 글자를 넣고 빼고 바꿔 한 낱말을 다른 낱말로 만드는 데 드는 수 */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, at) => at);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+const ALIKE_LEAST = 5;
+const ALIKE_RATE = 0.4;
+
+/** 철자가 비슷해 헷갈리기 쉬운가. respective와 respectful, affect와 effect */
+export function looksAlike(a: string, b: string): boolean {
+  if (a === b || Math.min(a.length, b.length) < ALIKE_LEAST) return false;
+  const most = Math.floor(Math.max(a.length, b.length) * ALIKE_RATE);
+  if (Math.abs(a.length - b.length) > most) return false;
+  // 앞이나 뒤가 같은 것만 눈에 비슷해 보인다.
+  if (a.slice(0, 3) !== b.slice(0, 3) && a.slice(-4) !== b.slice(-4)) return false;
+  return distance(a, b) <= most;
+}
+
+/** 헷갈렸던 단어를 보기에 다시 넣는 수 */
+const CONFUSED_MOST = 2;
+
 /**
- * 정답을 섞은 보기 4개. 가까운 단어부터 찾고, 모자랄 때만 다음 묶음으로 넘어간다.
- * 정답과도, 보기끼리도 뜻이나 철자가 겹치지 않는다. 보관한 단어는 쓰지 않는다.
+ * 정답을 섞은 보기 4개. 전에 이 단어와 헷갈려 골랐던 단어, 철자가 비슷한 단어 하나, 가까운 단어 순서로 채우고,
+ * 모자랄 때만 다음 묶음으로 넘어간다. 정답과도, 보기끼리도 뜻이나 철자가 겹치지 않는다. 보관한 단어는 쓰지 않는다.
  */
-export function makeOptions(pool: Pool, answer: Word, random: Random): Word[] {
+export function makeOptions(pool: Pool, answer: Word, random: Random, confused: readonly string[] = []): Word[] {
   const target = pool.entries.get(answer.word_id)!;
   const book = pool.byBook.get(answer.book) ?? [];
   const samePos = (entry: Entry) => intersects(entry.pos, target.pos);
   const others = () => [...pool.entries.values()].filter(({ word }) => word.book !== answer.book);
-  const groups: (() => readonly Entry[])[] = [
-    () => (pool.byDay.get(dayKey(answer)) ?? []).filter(samePos),
-    () => book.filter(samePos),
-    () => book,
-    () => others().filter(samePos),
-    others,
+  const groups: { most: number; list: () => readonly Entry[] }[] = [
+    { most: CONFUSED_MOST, list: () => confused.flatMap((id) => pool.entries.get(id) ?? []) },
+    {
+      most: 1,
+      // originally와 initially처럼 뜻도 비슷하면 답이 둘로 보일 수 있다.
+      list: () => book.filter((entry) =>
+        samePos(entry) && looksAlike(entry.spelling, target.spelling) && !intersects(entry.stems, target.stems)),
+    },
+    { most: OPTION_COUNT, list: () => (pool.byDay.get(dayKey(answer)) ?? []).filter(samePos) },
+    { most: OPTION_COUNT, list: () => book.filter(samePos) },
+    { most: OPTION_COUNT, list: () => book },
+    { most: OPTION_COUNT, list: () => others().filter(samePos) },
+    { most: OPTION_COUNT, list: others },
   ];
 
   const chosen = [target];
-  for (const group of groups) {
-    for (const entry of shuffle(group(), random)) {
-      if (chosen.length === OPTION_COUNT) break;
+  for (const { most, list } of groups) {
+    let added = 0;
+    for (const entry of shuffle(list(), random)) {
+      if (chosen.length === OPTION_COUNT || added === most) break;
       if (entry.word.archived) continue;
       const clashes = chosen.some(
         (each) => each.spelling === entry.spelling || intersects(each.senses, entry.senses),
       );
-      if (!clashes) chosen.push(entry);
+      if (clashes) continue;
+      chosen.push(entry);
+      added += 1;
     }
     if (chosen.length === OPTION_COUNT) break;
   }

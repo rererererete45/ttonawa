@@ -479,6 +479,32 @@ summary {
   cursor: pointer;
 }
 
+/* 글 속에서 여닫는 줄. 제목 바로 뒤의 꺾쇠가 돌아간다. */
+details:not(.fold) > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+}
+
+details:not(.fold) > summary::-webkit-details-marker {
+  display: none;
+}
+
+details:not(.fold) > summary::after {
+  content: "";
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border: solid currentcolor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 160ms ease-out;
+}
+
+details[open]:not(.fold) > summary::after {
+  transform: translateY(-0.125rem) rotate(45deg);
+}
+
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -807,6 +833,15 @@ summary {
   min-height: 3.5rem;
 }
 
+/* 단추가 셋이면 주로 누르는 것이 한 줄을 차지한다. */
+.desk .actions:has(> :nth-child(3)) {
+  flex-wrap: wrap;
+}
+
+.desk .actions:has(> :nth-child(3)) > :first-child {
+  flex-basis: 100%;
+}
+
 /* 고르는 단추 묶음. 하나만 고르면 한 띠로 잇고, 여러 개를 고르면(.many) 떼어 놓고 표시를 붙인다. */
 .picks {
   display: grid;
@@ -1132,6 +1167,37 @@ main.page {
   .lines a:hover {
     background: var(--soft);
   }
+}
+
+.facts div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3rem;
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  font-weight: 600;
+}
+
+/* 발음을 듣는 단추 */
+.speak {
+  justify-self: center;
+  width: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.speak svg {
+  width: 1.375rem;
+  height: 1.375rem;
 }
 
 /* 누르면 다른 화면으로 가는 줄 */

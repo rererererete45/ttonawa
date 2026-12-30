@@ -1,5 +1,6 @@
 // 이 기기에만 두는 시험 설정
 import { keep, readKept } from "@/app/kept";
+import type { Extras } from "@/lib/quiz/session";
 
 const SETUP = "ttonawa.quiz.setup";
 const VIBRATION = "ttonawa.quiz.vibration";
@@ -17,6 +18,15 @@ export const setVibration = (on: boolean) => keep(VIBRATION, on ? "on" : "off");
 /** 회사나 도서관에서 갑자기 울리지 않게 켠 기기에서만 소리를 낸다. */
 export const soundOn = () => readKept(SOUND) === "on";
 export const setSound = (on: boolean) => keep(SOUND, on ? "on" : "off");
+
+const HEAR = "ttonawa.quiz.hear";
+const TYPE = "ttonawa.quiz.type";
+/** 섞어 낼 문제. 둘 다 켠 기기에서만 낸다. 소리는 회사에서 갑자기 나지 않게, 쓰기는 토익이 철자를 묻지 않아서다. */
+export const extrasOn = (): Extras => ({ hear: readKept(HEAR) === "on", type: readKept(TYPE) === "on" });
+export const setExtrasOn = ({ hear, type }: Extras) => {
+  keep(HEAR, hear ? "on" : "off");
+  keep(TYPE, type ? "on" : "off");
+};
 
 /** 오답일 때 짧게 진동한다 (명세서 10.1). */
 export function vibrateWrong() {

@@ -6,10 +6,12 @@ import { runNow } from "@/lib/quiz/review";
 import type { Answer, Question, QuestionType, Session } from "@/lib/quiz/session";
 import { otherMeanings } from "@/lib/words/places";
 import { BOOK_NAMES } from "@/lib/words/view";
+import { SpeakButton } from "./speak-button";
 
 const LABELS: Record<QuestionType, string> = {
   en2ko: "알맞은 뜻 고르기",
   ko2en: "알맞은 단어 고르기",
+  hear: "듣고 알맞은 뜻 고르기",
   type: "영어로 쓰기",
 };
 /** quiz.css의 card-off와 card-back보다 조금 길다. */
@@ -76,7 +78,7 @@ export function Deck({ session, reason }: { session: Session; reason: string | n
           {left.answer.correct ? (
             <Front question={left.question} right still />
           ) : (
-            <Back question={left.question} userAnswer={left.answer.user_answer} reason={null} again={null} />
+            <Back question={left.question} userAnswer={left.answer.user_answer} reason={null} again={null} still />
           )}
         </div>
       )}
@@ -90,7 +92,7 @@ export function Deck({ session, reason }: { session: Session; reason: string | n
 }
 
 function Front({
-  question: { word, type, again }, hidden = false, right = false, still = false,
+  question: { word, type, again, isNew }, hidden = false, right = false, still = false,
 }: {
   question: Question;
   hidden?: boolean;
@@ -103,16 +105,26 @@ function Front({
     // 쓰기는 입력 칸이 초점을 받는다.
     if (!still && type !== "type") heading.current?.focus();
   }, [still, type]);
-  const english = type === "en2ko";
+  const english = type === "en2ko" || type === "hear";
   const text = english ? word.word : word.meaning;
+  // 듣는 문제는 답하기 전에 글을 보여 주지 않는다.
+  const heard = type === "hear" && !right;
   return (
     <div className="face front" inert={hidden}>
       {again && <strong className="flag">또 나왔어요</strong>}
+      {isNew && <strong className="flag" data-new="true">처음 보는 단어</strong>}
       <p className="kind">{LABELS[type]}</p>
-      <h1 ref={heading} tabIndex={-1} lang={english ? "en" : undefined} style={headwordStyle(text)}>
-        {text}
-      </h1>
-      <p className="pos">{word.pos}</p>
+      {heard ? (
+        <>
+          <h1 ref={heading} tabIndex={-1} className="hidden">소리를 듣고 뜻을 고르세요</h1>
+          <SpeakButton text={word.word} className="speak-again" />
+        </>
+      ) : (
+        <h1 ref={heading} tabIndex={-1} lang={english ? "en" : undefined} style={headwordStyle(text)}>
+          {text}
+        </h1>
+      )}
+      {!heard && <p className="pos">{word.pos}</p>}
       {right && <Circle still={still} />}
     </div>
   );
@@ -141,26 +153,32 @@ function Circle({ still }: { still: boolean }) {
 }
 
 function Back({
-  id, question: { word, type, options }, userAnswer, reason, again,
+  id, question: { word, type, options, isNew }, userAnswer, reason, again, still = false,
 }: {
   id?: string;
   question: Question;
   userAnswer: string;
   reason: string | null;
   again: string | null;
+  /** 묶음 속으로 들어가는 카드 */
+  still?: boolean;
 }) {
   const picked = options.find(
-    (option) => (type === "en2ko" ? option.meaning : option.word) === userAnswer,
+    (option) => (type === "ko2en" ? option.word : option.meaning) === userAnswer,
   );
   return (
     <div className="face reverse">
       {again && <strong className="flag">{again}</strong>}
       <div id={id}>
-        <p className="kind">정답</p>
+        {/* 처음 본 단어를 모르는 것은 틀린 것이 아니라 배우는 것이다. */}
+        <p className="kind" data-new={isNew}>{isNew ? "새 단어" : "정답"}</p>
         <p className="headword" lang="en" style={headwordStyle(word.word)}>
           {word.word}
         </p>
-        <p className="gloss">{word.meaning}</p>
+        <p className="gloss">
+          {word.meaning} <small>{word.pos}</small>
+        </p>
+        {!still && <SpeakButton text={word.word} />}
         {otherMeanings(word).map(({ book, meaning }) => (
           <p key={meaning} className="also">
             {BOOK_NAMES[book]}: {meaning}
@@ -181,7 +199,7 @@ function Back({
               <dd lang="en">{userAnswer}</dd>
             </div>
           )}
-          {reason && (
+          {reason && !isNew && (
             <div>
               <dt>나온 까닭</dt>
               <dd>{reason}</dd>

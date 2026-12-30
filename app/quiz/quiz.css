@@ -69,7 +69,43 @@
 .round header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 1rem;
+  gap: 0 0.5rem;
+}
+
+.round header:has(> .sound) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 0.125rem;
+}
+
+.round header .sound {
+  width: 2.75rem;
+  padding: 0;
+}
+
+.round header .sound svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.round header .sound[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+/* 듣는 문제에서는 소리가 곧 문제다. */
+.speak-again {
+  justify-self: center;
+  width: 7rem;
+  height: 7rem;
+  margin-block: 0.75rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.speak-again svg {
+  width: 3rem;
+  height: 3rem;
 }
 
 .round header button {
@@ -183,6 +219,16 @@
   font-weight: 700;
 }
 
+.reverse .kind[data-new="true"] {
+  color: var(--accent);
+}
+
+.reverse .gloss small {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
 .reverse > div {
   display: grid;
   gap: 0.375rem;
@@ -222,6 +268,11 @@
   background: var(--flag);
   color: var(--on-flag);
   font-size: 0.875rem;
+}
+
+.flag[data-new="true"] {
+  background: var(--tint);
+  color: var(--accent);
 }
 
 /* 이어서 맞힌 수. 다음 카드로 넘어가도 남게 카드가 아니라 묶음에 붙인다. */
@@ -587,6 +638,10 @@
   background: var(--wrong-bar);
 }
 
+.score [data-kind="learned"] dt::before {
+  background: var(--again-bar);
+}
+
 .score dd {
   font-size: 1.25rem;
   font-weight: 700;
@@ -611,22 +666,6 @@
 .flow [data-correct="false"] {
   align-self: end;
   background: var(--wrong-bar);
-}
-
-.facts div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 3rem;
-}
-
-.facts dt {
-  color: var(--text-muted);
-}
-
-.facts dd {
-  font-weight: 600;
 }
 
 /* 휴대폰에서는 시험 중에 아래쪽 탭을 숨긴다 (명세서 10.1). */

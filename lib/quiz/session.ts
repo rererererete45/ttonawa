@@ -1,9 +1,29 @@
 // 시험 한 번의 진행 (명세서 5.1). 모두 순수 함수라서 같은 씨앗과 같은 답이면 결과가 같다.
 import type { Word } from "@/lib/words/rules";
+import { KNOWN_MS } from "@/lib/study/config";
 import { createPool, isTypeable, judgeTyped, makeOptions, type Pool } from "./pool";
 import { createRandom, pick, shuffle, type Random } from "./random";
 
-export type QuestionType = "en2ko" | "ko2en" | "type";
+/** hear는 소리만 듣고 뜻을 고르는 문제다. */
+export type QuestionType = "en2ko" | "ko2en" | "hear" | "type";
+
+/** 처음 보는 단어 / 배우는 중(기억이 1주를 못 버팀) / 익힌 단어 */
+export type Stage = "new" | "learning" | "known";
+
+/** 단어마다 알맞은 문제를 내는 데 쓰는 것. 모두 시작할 때의 값을 끝까지 쓴다. */
+export interface Coach {
+  stageOf: (id: string) => Stage;
+  /** 전에 이 단어 대신 골랐던 단어들. 최근 것부터 */
+  confusedWith: (id: string) => readonly string[];
+}
+export const NO_COACH: Coach = { stageOf: () => "learning", confusedWith: () => [] };
+
+/** 섞어 낼 문제. 소리는 이어폰이 있을 때만, 쓰기는 원할 때만 켠다. 푸는 중에도 바꿀 수 있다. */
+export interface Extras {
+  hear: boolean;
+  type: boolean;
+}
+export const NO_EXTRAS: Extras = { hear: false, type: false };
 
 /** 답 하나. 열 이름은 명세서 8장의 logs와 같다. */
 export interface Answer {
@@ -23,6 +43,8 @@ interface Item {
   word: Word;
   /** 틀려서 다시 나올 단어면, 틀렸을 때까지 낸 문제 수 */
   missedAt: number | null;
+  /** 몇 번 더 맞혀야 끝나는가 */
+  needs: number;
 }
 
 export interface Question {
@@ -34,10 +56,16 @@ export interface Question {
   options: readonly Word[];
   /** 다시 나온 문제인가 */
   again: boolean;
+  /** 처음 보는 단어인가 */
+  isNew: boolean;
+  /** 이번에 맞히면 몇 번을 더 맞혀야 하는가 */
+  needs: number;
 }
 
 export interface Session {
   pool: Pool;
+  coach: Coach;
+  extras: Extras;
   seed: number;
   /** 처음 고른 단어 수 */
   total: number;
@@ -54,23 +82,48 @@ export interface Session {
   answers: readonly Answer[];
 }
 
-/** 첫 시도에 쓰기를 섞을지 정하는 비율. 기존 암기장과 같다. */
-const TYPE_CHANCE = 0.25;
 /** 틀린 단어와 다시 나올 때 사이에 끼는 문제 수 */
 const MIN_GAP = 2;
 const MAX_GAP = 4;
-const SLOW_MS = { en2ko: 8_000, ko2en: 8_000, type: 15_000 } as const;
+/** 틀린 단어는 이만큼 맞혀야 끝난다. 한 번은 방금 본 답을 옮긴 것일 수 있다. */
+const NEEDS = 2;
+/** 이만큼 틀린 단어는 한 번만 맞혀도 끝낸다. 한자리에서 더 붙들기보다 내일 다시 보는 편이 낫다. */
+const TIRED = 3;
+/** 다시 맞힌 단어를 한 번 더 확인할 때까지 끼는 문제 수. 남은 문제가 CHECK_LEAST보다 적으면 확인하지 않는다. */
+const CHECK_GAP = { from: 6, to: 9 } as const;
+const CHECK_LEAST = 3;
 
-/** FSRS 등급 (명세서 6.1) */
-export function gradeOf(type: QuestionType, correct: boolean, responseMs: number): 1 | 2 | 3 {
+/** 맞혔어도 이보다 오래 걸렸으면 겨우 떠올린 것이다. 시험에서는 읽는 속도로 떠올라야 한다. */
+export const SLOW_MS = { en2ko: 6_000, ko2en: 7_000, hear: 7_000, type: 15_000 } as const;
+
+/** FSRS 등급 (명세서 6.1). 처음 보자마자 맞힌 단어는 이미 알던 것이라 4다. */
+export function gradeOf(type: QuestionType, correct: boolean, responseMs: number, isNew = false): 1 | 2 | 3 | 4 {
   if (!correct) return 1;
+  if (isNew && type !== "type" && responseMs <= KNOWN_MS) return 4;
   return responseMs > SLOW_MS[type] ? 2 : 3;
 }
 
-function pickType(word: Word, last: QuestionType | undefined, random: Random): QuestionType {
-  const types: QuestionType[] = ["en2ko", "ko2en"];
-  if (isTypeable(word) && (last || random.next() < TYPE_CHANCE)) types.push("type", "type");
-  return pick(types.filter((type) => type !== last), random);
+/**
+ * 기억의 단계마다 섞는 비율. 처음에는 뜻을 아는지부터 보고, 익을수록 떠올리기 어려운 쪽으로 옮긴다.
+ * 쓰기는 익힌 단어에만 낸다. 뜻도 모르는 단어의 철자부터 외우지 않게 한다.
+ */
+const MIX: Record<Stage, Record<QuestionType, number>> = {
+  new: { en2ko: 1, ko2en: 0, hear: 0, type: 0 },
+  learning: { en2ko: 1, ko2en: 1, hear: 1, type: 0 },
+  known: { en2ko: 1, ko2en: 2, hear: 2, type: 1 },
+};
+
+function pickType(
+  word: Word, last: QuestionType | undefined, stage: Stage, extras: Extras, random: Random,
+): QuestionType {
+  // 다시 나온 단어는 아는 단계와 관계없이 고르기로, 앞에서와 다른 모양으로 낸다.
+  const mix = MIX[last ? "learning" : stage];
+  const types = (Object.keys(mix) as QuestionType[]).flatMap((type) => {
+    if (type === last || (type === "hear" && !extras.hear)) return [];
+    if (type === "type" && (!extras.type || !isTypeable(word))) return [];
+    return Array.from({ length: mix[type] }, () => type);
+  });
+  return pick(types, random);
 }
 
 /** 줄의 맨 앞 단어로 문제를 만든다. 줄이 비었으면 끝난다. */
@@ -78,38 +131,41 @@ function ask(session: Session): Session {
   const [item, ...queue] = session.queue;
   if (!item) return { ...session, question: null, phase: "done", notice: null };
   const random = createRandom(session.seed);
-  const { word } = item;
+  const { word, needs } = item;
   const last = session.answers.findLast(({ word_id }) => word_id === word.word_id)?.q_type;
-  const type = pickType(word, last, random);
-  const options = type === "type" ? [] : makeOptions(session.pool, word, random);
+  const stage = session.coach.stageOf(word.word_id);
+  const type = pickType(word, last, stage, session.extras, random);
+  const options = type === "type" ? [] : makeOptions(session.pool, word, random, session.coach.confusedWith(word.word_id));
   const number = session.answers.length + 1;
   return {
     ...session,
     seed: random.seed(),
     queue,
-    question: { number, word, type, options, again: last !== undefined },
+    question: { number, word, type, options, again: last !== undefined, isNew: stage === "new" && !last, needs },
     phase: "ask",
     notice: null,
   };
 }
 
 /**
- * chosen에서 count개를 골라 시작한다. 0이면 모두 낸다. order가 given이면 넘긴 순서대로 낸다.
+ * chosen을 넘긴 순서대로 낸다. mixed면 섞는다.
  * words는 보기를 고르고 뜻이 같은 단어를 찾는 데 쓰는 전체 단어장이다.
  */
 export function startSession(
   words: readonly Word[],
   chosen: readonly Word[],
-  count: number,
   seed: number,
-  order: "mixed" | "given" = "mixed",
+  { order = "mixed", coach = NO_COACH, extras = NO_EXTRAS }: {
+    order?: "mixed" | "given"; coach?: Coach; extras?: Extras;
+  } = {},
 ): Session {
   const random = createRandom(seed);
   const usable = chosen.filter(({ archived }) => !archived);
-  const mixed = order === "mixed" ? shuffle(usable, random) : usable;
-  const queue = (count > 0 ? mixed.slice(0, count) : mixed).map((word) => ({ word, missedAt: null }));
+  const queue = (order === "mixed" ? shuffle(usable, random) : usable).map((word) => ({ word, missedAt: null, needs: 1 }));
   return ask({
     pool: createPool(words, chosen),
+    coach,
+    extras,
     seed: random.seed(),
     total: queue.length,
     round: 1,
@@ -120,6 +176,13 @@ export function startSession(
     notice: null,
     answers: [],
   });
+}
+
+/** 푸는 중에 소리를 켜거나 끈다. 듣는 문제가 나와 있을 때 끄면 그 문제는 글로 바꿔 낸다. */
+export function setExtras(session: Session, extras: Extras): Session {
+  const { question, phase } = session;
+  const muted = question?.type === "hear" && phase === "ask" && !extras.hear;
+  return { ...session, extras, question: muted ? { ...question, type: "en2ko" } : question };
 }
 
 /**
@@ -138,8 +201,16 @@ function putBack(queue: readonly Item[], item: Item, asked: number, random: Rand
   return [...queue.slice(0, at), item, ...queue.slice(at)];
 }
 
+/** 다시 맞힌 단어를 한참 뒤에 한 번 더 낸다. 곧 다시 나와야 할 단어를 밀지 않게 그 뒤에 넣는다. */
+function checkLater(queue: readonly Item[], item: Item, random: Random): Item[] {
+  const gaps = Array.from({ length: CHECK_GAP.to - CHECK_GAP.from + 1 }, (_, index) => CHECK_GAP.from + index);
+  const waiting = queue.findLastIndex(({ missedAt }) => missedAt !== null) + 1;
+  const at = Math.min(queue.length, Math.max(waiting, pick(gaps, random)));
+  return [...queue.slice(0, at), item, ...queue.slice(at)];
+}
+
 function record(session: Session, correct: boolean, userAnswer: string, responseMs: number): Session {
-  const { word, type } = session.question!;
+  const { word, type, isNew, needs } = session.question!;
   const attempt = attemptsOf(session, word.word_id) + 1;
   // 등급은 기록에 적힌 시간으로 매긴다. 기록만 보고 다시 계산해도 같아야 한다.
   const response_ms = Math.round(responseMs);
@@ -152,12 +223,17 @@ function record(session: Session, correct: boolean, userAnswer: string, response
       correct,
       user_answer: userAnswer,
       response_ms,
-      grade: attempt === 1 ? gradeOf(type, correct, response_ms) : null,
+      grade: attempt === 1 ? gradeOf(type, correct, response_ms, isNew) : null,
     },
   ];
-  if (correct) return { ...session, answers, phase: "right", notice: null };
   const random = createRandom(session.seed);
-  const item = { word, missedAt: answers.length };
+  if (correct) {
+    if (needs <= 1 || session.queue.length < CHECK_LEAST) return { ...session, answers, phase: "right", notice: null };
+    const queue = checkLater(session.queue, { word, missedAt: null, needs: needs - 1 }, random);
+    return { ...session, seed: random.seed(), answers, queue, phase: "right", notice: null };
+  }
+  const misses = answers.filter(({ word_id, correct: right }) => word_id === word.word_id && !right).length;
+  const item = { word, missedAt: answers.length, needs: misses >= TIRED ? 1 : NEEDS };
   const queue = putBack(session.queue, item, answers.length, random);
   return { ...session, seed: random.seed(), answers, queue, phase: "wrong", notice: null };
 }
@@ -167,7 +243,7 @@ export function choose(session: Session, index: number, responseMs: number): Ses
   const { question, phase } = session;
   const option = question?.options[index];
   if (phase !== "ask" || !question || !option) return session;
-  const text = question.type === "en2ko" ? option.meaning : option.word;
+  const text = question.type === "ko2en" ? option.word : option.meaning;
   return record(session, option.word_id === question.word.word_id, text, responseMs);
 }
 
@@ -204,7 +280,7 @@ export function retryMissed(session: Session): Session {
     seed: random.seed(),
     round: session.round + 1,
     roundStart: session.answers.length,
-    queue: shuffle(missed, random).map(({ word }) => ({ word, missedAt: null })),
+    queue: shuffle(missed, random).map(({ word }) => ({ word, missedAt: null, needs: 1 })),
   });
 }
 

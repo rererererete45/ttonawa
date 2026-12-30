@@ -58,8 +58,11 @@ export function missedInPractice(
   for (const question of questions) {
     const study = history.get(question.question_id);
     // 틀린 뒤 두 번 맞힌 문제는 뜻을 안 것으로 본다.
-    const wrong = study?.retry && study.tries.findLast(({ correct }) => !correct);
-    const asked = wrong && askedWord(question);
+    const wrong = study?.retry ? study.tries.findLast(({ correct }) => !correct) : undefined;
+    // 까닭을 골랐으면 그것을 따른다. 문법 문제라도 단어를 몰랐으면 답이 된 단어를 배우고, 잘못 본 것이면 배울 단어가 없다.
+    const asked = wrong && (wrong.cause === "word"
+      ? askedWord(question) ?? question.options[question.answer]
+      : wrong.cause ? null : askedWord(question));
     const word = asked && find(asked);
     if (word) missed.set(word.word_id, Math.max(wrong.time, missed.get(word.word_id) ?? 0));
   }

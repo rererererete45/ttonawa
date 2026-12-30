@@ -21,9 +21,10 @@ export function progressOf({ answers, roundStart, queue, question, phase }: Sess
   // 답하기 전의 카드도 아직 남은 카드다.
   if (question && phase === "ask") waiting.add(question.word.word_id);
   const count = (ids: Iterable<string>, test: (id: string) => boolean) => [...ids].filter(test).length;
+  // 다시 맞혔어도 한 번 더 확인할 카드는 아직 끝난 것이 아니다.
   return {
     clean: count(solved, (id) => !missed.has(id)),
-    recovered: count(solved, (id) => missed.has(id)),
+    recovered: count(solved, (id) => missed.has(id) && !waiting.has(id)),
     returning: count(waiting, (id) => missed.has(id)),
     fresh: count(waiting, (id) => !missed.has(id)),
   };
@@ -45,7 +46,7 @@ export interface Review {
   byType: readonly { type: QuestionType; right: number; total: number }[];
 }
 
-const TYPES: readonly QuestionType[] = ["en2ko", "ko2en", "type"];
+const TYPES: readonly QuestionType[] = ["en2ko", "ko2en", "hear", "type"];
 
 export function reviewOf({ answers }: Session): Review {
   const first = answers.filter(({ attempt }) => attempt === 1);

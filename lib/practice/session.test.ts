@@ -3,9 +3,13 @@ import { readEntries } from "@/lib/logs/input";
 import { wrongNote } from "@/lib/logs/wrong-note";
 import { formatWordId, type Word } from "@/lib/words/rules";
 import { guessLog, practiceLog, sampleQuestion } from "./fixture";
-import { practiceHistoryOf } from "./history";
+import { CAUSES, practiceHistoryOf } from "./history";
+import { LESSONS } from "./lessons";
+import { KINDS } from "./rules";
 import { askedWord, createWordFinder, missedInPractice } from "./link";
-import { answer, goOn, indexOf, isKnown, markGuessed, startPractice, toGuessEntry, toPracticeEntry } from "./session";
+import {
+  answer, goOn, indexOf, isKnown, markCause, markGuessed, startPractice, toCauseEntry, toGuessEntry, toPracticeEntry,
+} from "./session";
 
 const first = sampleQuestion();
 const second = sampleQuestion({ question_id: "T-02-010", kind: "part7", answer: 2, text: 'A zorp plan.\n[Q] The word "zorp" is closest in meaning to' });
@@ -57,6 +61,29 @@ test("찍었다는 기록은 앞의 줄과 같은 시험의 두 번째 줄이고
   expect(wrongNote([answered, guess])).toEqual([]);
 });
 
+test("틀리거나 찍은 문제에만 까닭을 고르고, 다른 것을 누르면 바뀐다", () => {
+  const asked = start();
+  const right = answer(asked, 0, 1);
+  for (const each of [asked, right]) expect(markCause(each, "word")).toBe(each);
+  const wrong = markCause(answer(asked, 1, 1), "word");
+  expect(wrong).toMatchObject({ phase: "answered", answers: [{ cause: "word", correct: false }] });
+  expect(markCause(wrong, "word")).toBe(wrong);
+  expect(markCause(wrong, "slip").answers[0].cause).toBe("slip");
+  expect(markCause(markGuessed(right), "grammar").answers[0]).toMatchObject({ guessed: true, cause: "grammar" });
+  const now = Date.parse("2026-12-28T00:00:00Z");
+  const entry = toCauseEntry("word", wrong.answers[0], first, run, now, "44444444-4444-4444-8444-444444444444");
+  expect(entry).toMatchObject({ attempt: 2, correct: false, user_answer: CAUSES.word, grade: null });
+  expect(readEntries([entry])).toEqual({ entries: [entry], rejected: [] });
+});
+
+test("유형마다 푸는 순서가 있다", () => {
+  for (const kind of KINDS) {
+    const { steps, trap } = LESSONS[kind];
+    expect(steps.length).toBeGreaterThanOrEqual(3);
+    for (const text of [...steps, trap]) expect(text).toMatch(/요\.$/);
+  }
+});
+
 test("기록 한 줄로 바꾸고, 서버의 검사를 지난다", () => {
   const id = "22222222-2222-4222-8222-222222222222";
   const now = Date.parse("2026-12-28T00:00:00Z");
@@ -104,4 +131,20 @@ test("뜻을 몰라 틀린 단어만, 다시 두 번 맞힐 때까지 알려 준
   expect(missed(guessLog(first, "2026-12-01"), right)).toEqual(new Map([["A-01-001", Date.parse(right.answered_at)]]));
   expect(missed(wrong, practiceLog(first, "2026-12-04")).size).toBe(1);
   expect(missed(wrong, practiceLog(first, "2026-12-04"), practiceLog(first, "2026-12-14")).size).toBe(0);
+});
+
+test("까닭을 고르면 배울 단어도 그것을 따른다", () => {
+  const grammar = sampleQuestion({ question_id: "P-01-102", kind: "pos", options: ["zorp", "zorped", "zorping", "zorps"] });
+  const find = createWordFinder([makeWord(1, "blim"), makeWord(2, "zorp")]);
+  const missed = (question: typeof first, user_answer?: string) => {
+    const wrong = practiceLog(question, "2026-12-01", false);
+    const cause = { ...wrong, log_id: "cause", attempt: 2, user_answer, answered_at: "2026-12-01T12:01:00.000+09:00" };
+    const logs = user_answer ? [wrong, cause as typeof wrong] : [wrong];
+    return [...missedInPractice([question], practiceHistoryOf(logs), find).keys()];
+  };
+  expect(missed(grammar)).toEqual([]);
+  expect(missed(grammar, CAUSES.word)).toEqual(["A-01-002"]);
+  expect(missed(first)).toEqual(["A-01-001"]);
+  // 뜻은 알았는데 잘못 봤거나 문법을 몰랐으면 단어를 다시 배울 까닭이 없다.
+  expect([CAUSES.slip, CAUSES.grammar].map((cause) => missed(first, cause))).toEqual([[], []]);
 });

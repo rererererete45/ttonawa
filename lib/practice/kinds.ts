@@ -1,9 +1,9 @@
 // 유형마다 얼마나 약한지 센다 (명세서 6.5).
 import {
-  ALL_WINDOW, KIND_LEAST, KIND_MARGIN, KIND_PRIOR, KIND_WINDOW, SLOW_MS,
+  ALL_WINDOW, GOAL_SECONDS, KIND_LEAST, KIND_MARGIN, KIND_PRIOR, KIND_WINDOW, SLOW_TIMES,
 } from "./config";
 import type { PracticeHistory, PracticeTry } from "./history";
-import { KINDS, partOf, type Kind, type Question } from "./rules";
+import { KINDS, type Kind, type Question } from "./rules";
 
 export interface KindStat {
   kind: Kind;
@@ -24,7 +24,7 @@ export interface KindStats {
 
 /** 틀렸거나 찍었으면 1, 맞혔지만 오래 걸렸으면 0.5 */
 export const missOf = (kind: Kind, { correct, ms }: Pick<PracticeTry, "correct" | "ms">): number =>
-  correct ? (ms > SLOW_MS[partOf(kind)] ? 0.5 : 0) : 1;
+  correct ? (ms > GOAL_SECONDS[kind] * 1000 * SLOW_TIMES ? 0.5 : 0) : 1;
 
 const sum = (values: readonly number[]) => values.reduce((total, each) => total + each, 0);
 

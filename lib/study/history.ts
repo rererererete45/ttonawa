@@ -2,6 +2,7 @@
 import { isAboutWord, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import { wrongNote, type WrongNoteItem } from "@/lib/logs/wrong-note";
 import { kstDay } from "@/lib/time";
+import { KNOWN_MS } from "./config";
 import { scheduleOf, type Schedule } from "./schedule";
 
 /** 첫 시도 하나 */
@@ -11,7 +12,10 @@ export interface Try {
   day: string;
   correct: boolean;
   scope: LogEntry["scope"];
-  /** 시험 문제인가. 카드와 가져온 기록은 시도와 오답 수에 넣지 않는다 (명세서 6.2). */
+  /**
+   * 뜻을 아는지 잰 시험 문제인가. 카드와 가져온 기록은 시도와 오답 수에 넣지 않는다 (명세서 6.2).
+   * 뜻은 고를 줄 아는데 철자만 틀린 쓰기도 넣지 않는다.
+   */
   isQuiz: boolean;
   /** 기존 암기장에서 가져왔는가. 그날 공부한 것이 아니다. */
   isImport: boolean;
@@ -43,26 +47,36 @@ export const NO_HISTORY: History = new Map();
 const gradeIn = ({ grade, correct }: LogEntry): number =>
   grade !== null && [1, 2, 3, 4].includes(grade) ? grade : correct ? 3 : 1;
 
+const isChoice = ({ q_type }: LogEntry) => q_type !== "type" && q_type !== "card" && q_type !== "import";
+
 function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>): WordStudy {
   const inOrder = [...logs.values()]
     .map((entry) => ({ entry, time: parseAnsweredAt(entry.answered_at)! }))
     // 시각이 같아도 기기마다 같은 결과가 나오게 log_id로 순서를 정한다.
     .sort((a, b) => a.time - b.time || (a.entry.log_id < b.entry.log_id ? -1 : 1));
-  const tries = inOrder.map(({ entry: { q_type, correct, scope }, time }): Try => ({
+  // 토익은 철자를 묻지 않는다. 뜻을 골라 본 적이 있는 단어면, 못 쓴 것은 잊은 것으로 세지 않는다.
+  const hasChoice = inOrder.some(({ entry }) => isChoice(entry));
+  const isSpelling = ({ q_type, correct }: LogEntry) => q_type === "type" && !correct && hasChoice;
+  const tries = inOrder.map(({ entry, time }): Try => ({
     time,
     day: kstDay(time),
-    correct,
-    scope,
-    isQuiz: q_type !== "card" && q_type !== "import",
-    isImport: q_type === "import",
+    correct: entry.correct,
+    scope: entry.scope,
+    isQuiz: entry.q_type !== "card" && entry.q_type !== "import" && !isSpelling(entry),
+    isImport: entry.q_type === "import",
   }));
+  const reviews = inOrder.flatMap(({ entry }, index) =>
+    isSpelling(entry) ? [] : [{ day: tries[index].day, grade: gradeIn(entry) }]);
+  // 처음 보자마자 맞힌 단어는 새로 외운 것이 아니라 이미 알던 것이다. 며칠 뒤가 아니라 한 주쯤 뒤에 확인한다.
+  const first = inOrder[0].entry;
+  if (isChoice(first) && first.correct && first.response_ms <= KNOWN_MS) reviews[0].grade = 4;
   const quiz = tries.filter(({ isQuiz }) => isQuiz);
   const { entry: last } = inOrder.at(-1)!;
   return {
     word_id,
     word: last.word,
     tries,
-    schedule: scheduleOf(inOrder.map(({ entry }, index) => ({ day: tries[index].day, grade: gradeIn(entry) }))),
+    schedule: scheduleOf(reviews, word_id),
     lastAnsweredAt: last.answered_at,
     attempts: quiz.length,
     wrongs: quiz.filter(({ correct }) => !correct).length,
@@ -71,7 +85,7 @@ function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>): WordSt
   };
 }
 
-const USED = ["answered_at", "word", "q_type", "scope", "correct", "grade"] as const;
+const USED = ["answered_at", "word", "q_type", "scope", "correct", "grade", "response_ms"] as const;
 
 function sameLogs(a: ReadonlyMap<string, LogEntry>, b: ReadonlyMap<string, LogEntry>): boolean {
   if (a.size !== b.size) return false;

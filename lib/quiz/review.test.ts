@@ -23,7 +23,7 @@ function reply(session: Session, right: boolean, ms = 1000): Session {
 
 /** rights의 차례대로 답한다. 마지막 답을 채점한 화면에서 멈춘다. */
 function play(rights: readonly boolean[], count = 8, times: readonly number[] = []): Session {
-  let session = startSession(words, words, count, 7);
+  let session = startSession(words, words.slice(0, count), 7);
   for (const [index, right] of rights.entries()) {
     session = reply(goOn(session), right, times[index]);
   }
@@ -32,7 +32,7 @@ function play(rights: readonly boolean[], count = 8, times: readonly number[] = 
 
 describe("진행 띠", () => {
   test("맞힌 카드, 틀려서 다시 나올 카드, 안 푼 카드로 나눈다", () => {
-    expect(progressOf(startSession(words, words, 5, 1))).toEqual({ clean: 0, recovered: 0, returning: 0, fresh: 5 });
+    expect(progressOf(startSession(words, words.slice(0, 5), 1))).toEqual({ clean: 0, recovered: 0, returning: 0, fresh: 5 });
     expect(progressOf(play([true, false], 5))).toEqual({ clean: 1, recovered: 0, returning: 1, fresh: 3 });
     // 다음 문제로 넘어가도 답하기 전까지는 남은 수가 그대로다.
     expect(progressOf(goOn(play([true, false], 5)))).toEqual({ clean: 1, recovered: 0, returning: 1, fresh: 3 });
@@ -40,7 +40,7 @@ describe("진행 띠", () => {
 
   test("어떻게 풀어도 합이 그대로이고, 끝나면 남은 카드가 없다", () => {
     const random = createRandom(11);
-    let session = startSession(words, words, 10, 2);
+    let session = startSession(words, words.slice(0, 10), 2);
     const missed = new Set<string>();
     while (session.phase !== "done") {
       const right = random.next() < 0.6;
@@ -64,7 +64,7 @@ describe("진행 띠", () => {
 });
 
 test("이어서 맞힌 수는 틀리면 0부터 다시 센다", () => {
-  expect(runNow(startSession(words, words, 5, 1))).toBe(0);
+  expect(runNow(startSession(words, words.slice(0, 5), 1))).toBe(0);
   expect(runNow(play([true, true, true]))).toBe(3);
   expect(runNow(play([true, true, false]))).toBe(0);
   expect(runNow(play([true, false, true, true]))).toBe(2);
@@ -72,7 +72,7 @@ test("이어서 맞힌 수는 틀리면 0부터 다시 센다", () => {
 
 describe("시험 돌아보기", () => {
   test("첫 시도만 순서대로 늘어놓고, 유형별로 나눈 합은 첫 시도의 수다", () => {
-    let session = startSession(words, words, 8, 5);
+    let session = startSession(words, words.slice(0, 8), 5);
     for (let index = 0; session.phase !== "done"; index += 1) session = goOn(reply(session, index % 3 !== 0));
     const { first, byType } = reviewOf(session);
     const tried = session.answers.filter(({ attempt }) => attempt === 1);
@@ -90,6 +90,6 @@ describe("시험 돌아보기", () => {
   });
 
   test("아무것도 풀지 않았으면 비어 있다", () => {
-    expect(reviewOf(startSession(words, words, 5, 1))).toEqual({ first: [], longestRun: 0, typicalMs: 0, byType: [] });
+    expect(reviewOf(startSession(words, words.slice(0, 5), 1))).toEqual({ first: [], longestRun: 0, typicalMs: 0, byType: [] });
   });
 });

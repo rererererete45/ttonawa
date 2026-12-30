@@ -58,6 +58,20 @@ describe("오늘의 실전 문제", () => {
     expect(plan(wrong, { today: addDays(TODAY, -1) }).waiting).toBe(0);
   });
 
+  test("다시 풀 문제가 많이 밀리면 80%까지 늘리고, 새 문제의 수는 줄이지 않는다", () => {
+    const wrong = (count: number) => solve(book.slice(0, count), addDays(TODAY, -3), () => false);
+    const amounts = (count: number) => {
+      const found = plan(wrong(count));
+      return [found.picks.filter(({ why }) => why.kind === "again").length, found.left];
+    };
+    expect(amounts(8)).toEqual([4, 14]);
+    expect(amounts(9)).toEqual([8, 18]);
+    // 오늘 푼 것까지 세므로, 풀수록 몫이 줄었다 늘었다 하지 않는다.
+    const logs = wrong(9);
+    const half = [...logs, ...plan(logs).picks.slice(0, 9).map(({ question }) => practiceLog(question, TODAY))];
+    expect(plan(half)).toMatchObject({ done: 9, left: 9 });
+  });
+
   test("한 번도 다시 맞히지 못한 문제가 먼저다", () => {
     const [a, b] = inDay(book, 1);
     const logs = [
@@ -71,7 +85,7 @@ describe("오늘의 실전 문제", () => {
 
   test("새 문제를 다 풀면 그 자리도 다시 풀 문제로 채운다", () => {
     const logs = solve(book, addDays(TODAY, -5), ({ no }) => no > 1);
-    expect(plan(logs)).toMatchObject({ unsolved: 0, waiting: 30, left: 14, day: null });
+    expect(plan(logs)).toMatchObject({ unsolved: 0, waiting: 30, left: 18, day: null });
   });
 
   test("약한 유형은 뒤의 Day에서 앞당기되, 하루 몫의 20%와 남은 날에 나눈 만큼을 넘지 않는다", () => {

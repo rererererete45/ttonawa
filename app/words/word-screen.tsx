@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { headwordStyle } from "@/app/headword";
+import { SpeakButton } from "@/app/quiz/speak-button";
 import { useRecords } from "@/app/records";
 import { useStudy, useToday } from "@/app/study";
 import { daysBetween, dayLabel } from "@/lib/time";
@@ -101,6 +102,7 @@ function WordDetail({
           </p>
         ))}
         <p className="pos">{word.pos}</p>
+        <SpeakButton text={word.word} />
       </div>
       {notice?.id === word.word_id && (
         <p className="notice" role="status">
@@ -142,7 +144,9 @@ function MyRecord({ id, archived }: { id: string; archived: boolean }) {
       <h3 id="my-record">내 기록</h3>
       <ForgettingCurve schedule={schedule} today={today} />
       <dl>
-        <Info name="시험">{attempts > 0 ? `${attempts}번 중 ${wrongs}번 틀렸어요` : "아직 시험에 나오지 않았어요"}</Info>
+        <Info name="시험">{attempts === 0
+          ? "아직 시험에 나오지 않았어요"
+          : wrongs === 0 ? `${attempts}번 모두 맞혔어요` : `${attempts}번 중 ${wrongs}번 틀렸어요`}</Info>
         <Info name="마지막으로 푼 날">{dayLabel(schedule.day)}</Info>
         <Info name="다음 복습일">{archived ? "보관해서 내지 않아요" : `${dayLabel(schedule.due)}, ${when}`}</Info>
         <Info name="오답노트">{note ? "들어 있어요" : "없어요"}</Info>

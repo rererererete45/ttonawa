@@ -7,7 +7,7 @@ import { parseWordId } from "@/lib/words/rules";
 export const PRACTICE_TYPES = ["part5", "part6", "part7"] as const;
 /** 토익 듣기의 답. word_id 칸에는 들은 줄의 번호를, word 칸에는 정답을 적는다. */
 export const LISTENING_TYPES = ["part1", "part2", "part3", "part4"] as const;
-export const Q_TYPES = ["en2ko", "ko2en", "type", "blank", "card", "import", ...PRACTICE_TYPES, "dictation", ...LISTENING_TYPES] as const;
+export const Q_TYPES = ["en2ko", "ko2en", "hear", "type", "blank", "card", "import", ...PRACTICE_TYPES, "dictation", ...LISTENING_TYPES] as const;
 export const SCOPES = ["today", "range", "wrong", "words"] as const;
 export const DEVICES = ["android", "windows", "mac", "other"] as const;
 

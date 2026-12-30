@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useWords } from "@/app/words/words-context";
+import { GOAL_SECONDS } from "@/lib/practice/config";
+import { CAUSES, type Cause } from "@/lib/practice/history";
+import { LESSONS } from "@/lib/practice/lessons";
 import type { WordFinder } from "@/lib/practice/link";
-import { LETTERS, sourceOf, type Question } from "@/lib/practice/rules";
-import type { PracticeAnswer } from "@/lib/practice/session";
+import { KIND_NAMES, LETTERS, sourceOf, type Kind, type Question } from "@/lib/practice/rules";
+import { isKnown, type PracticeAnswer } from "@/lib/practice/session";
 import { toNewWord } from "@/lib/practice/terms";
 import { createWord, findCreated } from "@/lib/words/client";
 import { InputError } from "@/lib/words/input";
@@ -12,13 +15,18 @@ import type { NewWord } from "@/lib/words/rules";
 
 /** 답한 뒤에 보여 주는 해설지. 맞혔어도 까닭이 맞았는지 볼 수 있게 늘 보인다. */
 export function Explanation({
-  question, result, find,
+  question, result, find, isFirstMiss, onCause,
 }: {
   question: Question;
   result: PracticeAnswer;
   find: WordFinder;
+  /** 이번 시험에서 이 유형을 처음 틀렸는가 */
+  isFirstMiss: boolean;
+  onCause: (cause: Cause) => void;
 }) {
-  const { ko, note, terms, options, answer, question_id } = question;
+  const { ko, note, terms, options, answer, question_id, kind } = question;
+  const seconds = Math.max(1, Math.round(result.ms / 1000));
+  const goal = GOAL_SECONDS[kind];
   const line = useReveal();
   // 해설이 없는 교재는 단어장에 있는 보기의 뜻을 대신 보여 준다.
   const found = note ? [] : options.flatMap((option, at) => {
@@ -34,10 +42,19 @@ export function Explanation({
       <div>
         <p ref={line} className="outcome" role="status" data-correct={result.correct}>
           <b>{result.correct ? "정답이에요" : `정답은 (${LETTERS[answer]})예요`}</b>
-          <span>
-            {Math.max(1, Math.round(result.ms / 1000))}초 걸림
+          <span data-slow={seconds > goal}>
+            {seconds}초 걸림, 목표 {goal}초
           </span>
         </p>
+        {!isKnown(result) && (
+          <div className="causes" role="group" aria-label={result.correct ? "찍은 까닭" : "틀린 까닭"}>
+            {(Object.keys(CAUSES) as Cause[]).map((cause) => (
+              <button key={cause} type="button" aria-pressed={result.cause === cause} onClick={() => onCause(cause)}>
+                {CAUSES[cause]}
+              </button>
+            ))}
+          </div>
+        )}
         {ko && (
           <>
             <h2>해석</h2>
@@ -50,6 +67,7 @@ export function Explanation({
             <p>{note}</p>
           </>
         )}
+        <Steps kind={kind} startsOpen={!isKnown(result) && isFirstMiss} />
         {meanings.length > 0 && (
           <>
             <h2>단어장에 있는 보기</h2>
@@ -81,6 +99,24 @@ export function Explanation({
         <p className="source">{sourceOf(question_id)}</p>
       </div>
     </section>
+  );
+}
+
+/** 유형마다 푸는 순서. 틀렸을 때만 펼쳐 둔다. */
+export function Steps({ kind, startsOpen }: { kind: Kind; startsOpen: boolean }) {
+  const { steps, trap } = LESSONS[kind];
+  return (
+    <details className="steps" open={startsOpen}>
+      <summary>{KIND_NAMES[kind]} 문제를 푸는 순서</summary>
+      <ol>
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <p>
+        <b>함정</b> {trap}
+      </p>
+    </details>
   );
 }
 

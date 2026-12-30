@@ -5,11 +5,12 @@ import { useEffect, useRef } from "react";
 import { usePracticePlan } from "@/app/practice-plan";
 import { RecordStatus } from "@/app/records";
 import { useToday } from "@/app/study";
-import { RETRY_DAYS } from "@/lib/practice/config";
+import { GOAL_SECONDS, RETRY_DAYS } from "@/lib/practice/config";
 import { KIND_NAMES, KINDS, LETTERS } from "@/lib/practice/rules";
 import { isKnown, type PracticeSession } from "@/lib/practice/session";
 import { addDays, dayLabel } from "@/lib/time";
 import { Score } from "../score";
+import { Steps } from "./explanation";
 import { QuestionText } from "./question-text";
 
 export function PracticeResult({
@@ -29,10 +30,13 @@ export function PracticeResult({
   const missed = solved.filter(({ answer }) => !isKnown(answer));
   const guessed = missed.filter(({ answer }) => answer.guessed).length;
   const times = answers.map(({ ms }) => ms).sort((a, b) => a - b);
+  const inTime = solved.filter(({ question, answer }) => isKnown(answer) && answer.ms <= GOAL_SECONDS[question.kind] * 1000).length;
   const kinds = KINDS.flatMap((kind) => {
     const mine = solved.filter(({ question }) => question.kind === kind);
     return mine.length > 0 ? [{ kind, total: mine.length, right: mine.filter(({ answer }) => isKnown(answer)).length }] : [];
   });
+  /** 가장 많이 틀린 유형. 하나씩만 틀렸으면 고르지 않는다. */
+  const [weakest] = kinds.filter(({ total, right }) => total - right > 1).sort((a, b) => (b.total - b.right) - (a.total - a.right));
   return (
     <main className="result practice-result">
       <section className="desk">
@@ -69,10 +73,24 @@ export function PracticeResult({
               </div>
             ))}
             <div>
+              <dt>목표 시간 안에 맞힘</dt>
+              <dd>
+                {solved.length}개 중 {inTime}개
+              </dd>
+            </div>
+            <div>
               <dt>한 문제에 보통</dt>
               <dd>{Math.max(1, Math.round(times[Math.floor(times.length / 2)] / 1000))}초</dd>
             </div>
           </dl>
+          {weakest && (
+            <div className="panel weakest">
+              <p>
+                이번에는 <b>{KIND_NAMES[weakest.kind]}</b> 문제를 가장 많이 틀렸어요. 다음에 풀기 전에 순서를 한 번 더 읽어 보세요.
+              </p>
+              <Steps kind={weakest.kind} startsOpen />
+            </div>
+          )}
         </section>
         {missed.length > 0 && (
           <section aria-labelledby="missed-title">

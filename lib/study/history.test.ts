@@ -6,7 +6,7 @@ import type { LogEntry } from "@/lib/logs/rules";
 import { createRandom, pick, shuffle } from "@/lib/quiz/random";
 import { toKstIso } from "@/lib/time";
 import { historyOf, type History } from "./history";
-import { recallOn, scheduleOf } from "./schedule";
+import { recallOn, scheduleOf, spread } from "./schedule";
 import { toStateRows } from "./states";
 
 const log = (at: string, changes: Partial<LogEntry> = {}) =>
@@ -82,12 +82,13 @@ describe("한국 시간의 하루", () => {
     const early = only(historyOf([log("28T00:10")]));
     const late = only(historyOf([log("28T23:50")]));
     expect(early.schedule).toEqual(late.schedule);
-    expect(early.schedule).toMatchObject({ day: "2026-12-28", due: "2026-12-31" });
+    expect(early.schedule).toMatchObject({ day: "2026-12-28" });
+    expect(early.schedule.due > "2026-12-29").toBe(true);
   });
 
   test("밤 11시 50분과 다음 날 0시 10분은 하루 차이고, 새벽과 밤은 같은 날이다", () => {
     const across = only(historyOf([log("27T23:50"), log("28T00:10")]));
-    expect(across.schedule).toEqual(scheduleOf([{ day: "2026-12-27", grade: 3 }, { day: "2026-12-28", grade: 3 }]));
+    expect(across.schedule).toEqual(scheduleOf([{ day: "2026-12-27", grade: 3 }, { day: "2026-12-28", grade: 3 }], across.word_id));
     expect(across.schedule.stability).toBeGreaterThan(2.31);
     const same = only(historyOf([log("28T00:10"), log("28T23:50")]));
     // 같은 날 또 맞힌 것으로는 간격이 늘지 않는다.
@@ -133,13 +134,46 @@ describe("무엇을 세는가", () => {
   });
 
   test("grade 칸을 쓰고, 칸이 비었을 때만 정답 여부로 대신한다", () => {
-    const due = (changes: Partial<LogEntry>) => only(historyOf([log("20T10:00", changes)])).schedule.due;
-    expect([1, 2, 3, 4].map((grade) => due({ grade }))).toEqual(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-28"]);
-    expect(due({ grade: null })).toBe("2026-12-23");
-    expect(due({ grade: null, correct: false })).toBe("2026-12-21");
+    const stability = (changes: Partial<LogEntry>) => only(historyOf([log("20T10:00", changes)])).schedule.stability;
+    const [again, hard, good, easy] = [1, 2, 3, 4].map((grade) => stability({ grade }));
+    expect([again, hard, good, easy].map((each) => Math.round(each * 10) / 10)).toEqual([0.2, 1.3, 2.3, 8.3]);
+    expect(stability({ grade: null })).toBe(good);
+    expect(stability({ grade: null, correct: false })).toBe(again);
+  });
+
+  test("처음 보자마자 맞힌 단어는 이미 알던 단어로 보고 한 주쯤 뒤에 확인한다", () => {
+    const stability = (...logs: LogEntry[]) => only(historyOf(logs)).schedule.stability;
+    const known = stability(log("20T10:00", { grade: 4 }));
+    // 이 규칙이 생기기 전의 기록에는 3으로 적혀 있다. 걸린 시간을 보고 똑같이 다룬다.
+    expect(stability(log("20T10:00", { response_ms: 3000 }))).toBe(known);
+    expect(stability(log("20T10:00", { response_ms: 3001 }))).toBeLessThan(known);
+    expect(stability(log("20T10:00", { response_ms: 900, q_type: "type" }))).toBeLessThan(known);
+    // 처음이 아니면 빨리 맞혀도 보통으로 센다.
+    const [first, again] = [log("20T10:00", { correct: false, grade: 1 }), log("21T10:00", { response_ms: 900 })];
+    expect(stability(first, again)).toBe(stability(first, { ...again, response_ms: 5000 }));
+  });
+
+  test("뜻을 골라 본 단어면 철자를 못 쓴 것은 잊은 것으로 세지 않는다", () => {
+    const [choice, spelling] = [log("20T10:00"), log("22T10:00", { q_type: "type", correct: false, grade: 1 })];
+    const study = only(historyOf([choice, spelling]));
+    expect(study.schedule).toEqual(only(historyOf([choice])).schedule);
+    expect(study).toMatchObject({ attempts: 1, wrongs: 0, note: null });
+    // 그날 공부한 것으로는 센다.
+    expect(study.tries.map(({ day }) => day)).toEqual(["2026-12-20", "2026-12-22"]);
+    // 쓰기로만 본 단어는 뜻을 아는지 알 수 없어 그대로 센다.
+    expect(only(historyOf([spelling]))).toMatchObject({ attempts: 1, wrongs: 1, note: { misses: 1 } });
   });
 
   test("다시 푼 답만 있거나 시각이 잘못된 단어는 기록이 없는 것으로 본다", () => {
     expect(historyOf([log("20T10:00", { attempt: 2 }), sampleLog({ answered_at: "어제" })]).size).toBe(0);
   });
+});
+
+test("복습일은 단어마다 흩어지고, 같은 단어면 언제나 같다", () => {
+  expect([1, 2].map((days) => spread(days, "A-01-001 1"))).toEqual([1, 2]);
+  const days = Array.from({ length: 200 }, (_, no) => spread(8, `A-01-${no} 1`));
+  expect(new Set(days)).toEqual(new Set([7, 8, 9, 10]));
+  // 한날에 절반 넘게 몰리지 않는다.
+  for (const day of [7, 8, 9, 10]) expect(days.filter((each) => each === day).length).toBeLessThan(100);
+  expect(spread(8, "A-01-001 1")).toBe(spread(8, "A-01-001 1"));
 });

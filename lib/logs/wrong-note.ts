@@ -14,6 +14,7 @@ export interface WrongNoteItem {
 
 /**
  * 첫 시도에서 틀리면 들어가고, 그 뒤 서로 다른 날에 두 번 연속 첫 시도로 맞히면 빠진다.
+ * 뜻을 골라 본 적이 있는 단어면 철자를 못 쓴 것은 세지 않는다. 토익은 철자를 묻지 않는다.
  * 올라온 순서가 아니라 푼 시각 순서로 보고, 겹친 log_id는 한 번만 센다.
  * 최근에 틀린 단어가 앞에 온다.
  */
@@ -30,9 +31,11 @@ export function wrongNote(entries: readonly LogEntry[]): WrongNoteItem[] {
     (a, b) => a.time - b.time || (a.entry.log_id < b.entry.log_id ? -1 : 1),
   );
 
+  const chosen = new Set(inOrder.filter(({ entry }) => entry.q_type !== "type").map(({ entry }) => entry.word_id));
   const note = new Map<string, WrongNoteItem>();
   const misses = new Map<string, number>();
-  for (const { entry: { word_id, correct }, time } of inOrder) {
+  for (const { entry: { word_id, correct, q_type }, time } of inOrder) {
+    if (!correct && q_type === "type" && chosen.has(word_id)) continue;
     if (!correct) {
       const count = (misses.get(word_id) ?? 0) + 1;
       misses.set(word_id, count);

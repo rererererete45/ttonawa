@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { foldWords } from "@/lib/words/places";
 import type { Word } from "@/lib/words/rules";
 import { sensesOf } from "@/lib/words/compare";
-import { createPool, isTypeable, judgeTyped, makeOptions } from "./pool";
+import { createPool, isTypeable, judgeTyped, looksAlike, makeOptions } from "./pool";
 import { createRandom, shuffle } from "./random";
 import {
-  choose, countFirstTry, giveUp, goOn, gradeOf, missedWords, retryMissed, startSession, submitTyped,
-  type Session,
+  choose, countFirstTry, giveUp, goOn, gradeOf, missedWords, NO_COACH, NO_EXTRAS, retryMissed, setExtras,
+  startSession, submitTyped, type Coach, type QuestionType, type Session, type Stage,
 } from "./session";
 import { DEFAULT_SETUP, parseSetup, wordsInRange } from "./setup";
 import { createStopwatch } from "./stopwatch";
@@ -122,6 +122,39 @@ describe("쓰기 채점", () => {
   });
 });
 
+describe("헷갈리기 쉬운 보기", () => {
+  const target = word("A-01-100", "respective", "각각의", "형용사");
+  const twin = word("A-09-100", "respectful", "공손한", "형용사");
+  const words = [target, twin, ...fakes(8, "A", 1, "형용사")];
+  const optionsOf = (all: Word[], confused: string[] = []) =>
+    Array.from({ length: 30 }, (_, seed) =>
+      makeOptions(createPool(all), target, createRandom(seed), confused).map(({ word_id }) => word_id));
+
+  test("철자가 비슷한 단어를 다른 Day에서도 하나 넣는다", () => {
+    for (const options of optionsOf(words)) {
+      expect(new Set(options).size).toBe(4);
+      expect(options).toContain(twin.word_id);
+    }
+  });
+
+  test("뜻에 같은 말이 들어 있으면 답이 둘로 보일 수 있어 넣지 않는다", () => {
+    const near = { ...twin, meaning: "각각에 맞는" };
+    expect(optionsOf([target, near, ...fakes(8, "A", 1, "형용사")]).flat()).not.toContain(near.word_id);
+  });
+
+  test("전에 헷갈려 고른 단어는 둘까지 꼭 넣는다", () => {
+    const far = [word("B-07-001", "faraway", "먼 뜻 하나", "동사"), word("B-08-001", "farther", "먼 뜻 둘", "동사"), word("B-09-001", "farmost", "먼 뜻 셋", "동사")];
+    for (const options of optionsOf([...words, ...far], far.map(({ word_id }) => word_id))) {
+      expect(options.filter((id) => id.startsWith("B"))).toHaveLength(2);
+    }
+  });
+
+  test.each([
+    ["respective", "respectful", true], ["affect", "effect", true], ["compliance", "complaint", true],
+    ["resume", "resume", false], ["order", "invoice", false], ["cat", "car", false], ["agreement", "agree", false],
+  ])("%s와 %s: %s", (a, b, expected) => expect(looksAlike(a, b)).toBe(expected));
+});
+
 /** 지금 문제에 맞거나 틀리게 답한다. */
 function reply(session: Session, right: boolean, ms = 1000): Session {
   const { word: answer, type, options } = session.question!;
@@ -134,7 +167,7 @@ describe("진행", () => {
 
   test("씨앗이 같으면 시험이 똑같고, 다르면 다르다", () => {
     const play = (seed: number) => {
-      let session = startSession(words, words, 10, seed);
+      let session = startSession(words, words.slice(0, 10), seed);
       for (let turn = 0; session.phase !== "done"; turn += 1) session = goOn(reply(session, turn % 3 !== 0));
       return JSON.stringify(session.answers);
     };
@@ -142,21 +175,22 @@ describe("진행", () => {
     expect(play(7)).not.toBe(play(8));
   });
 
-  test("틀린 단어는 2~4문제 뒤에 직전과 다른 유형으로, 맞힐 때까지 나온다", () => {
-    const gaps = new Set<number>();
+  test("틀린 단어는 2~4문제 뒤에 직전과 다른 유형으로 나오고, 맞힌 뒤에도 한참 뒤에 한 번 더 확인한다", () => {
+    const [gaps, checks] = [new Set<number>(), new Set<number>()];
     for (let seed = 0; seed < 300; seed += 1) {
       const random = createRandom(seed + 1000);
-      let session = startSession(words, words, [1, 2, 3, 5, 12, 0][seed % 6], seed);
+      const count = [1, 2, 3, 5, 12, words.length][seed % 6];
+      let session = startSession(words, words.slice(0, count), seed);
       const asked: string[] = [];
       const lastType = new Map<string, string>();
       const waiting = new Map<string, { at: number; behind: number }>();
+      const checking = new Map<string, number>();
       while (session.phase !== "done") {
-        const { word: now, type, again, number } = session.question!;
+        const { word: now, type, again, number, needs } = session.question!;
         asked.push(now.word_id);
         expect(number).toBe(asked.length);
         expect(again).toBe(lastType.has(now.word_id));
         expect(type).not.toBe(lastType.get(now.word_id));
-        if (type === "type") expect(isTypeable(now)).toBe(true);
         lastType.set(now.word_id, type);
         const missed = waiting.get(now.word_id);
         if (missed) {
@@ -167,38 +201,83 @@ describe("진행", () => {
           if (missed.behind >= 4) gaps.add(gap);
           waiting.delete(now.word_id);
         }
+        const checked = checking.get(now.word_id);
+        if (checked !== undefined) {
+          // 바로 다시 나오면 방금 본 답을 옮기는 것이 된다.
+          expect(asked.length - checked - 1).toBeGreaterThanOrEqual(3);
+          checks.add(asked.length - checked - 1);
+          checking.delete(now.word_id);
+        }
         const right = random.next() < 0.5;
         const behind = session.queue.length;
         session = reply(session, right);
         if (!right) waiting.set(now.word_id, { at: asked.length, behind });
+        else if (needs > 1 && behind >= 3) checking.set(now.word_id, asked.length);
         session = goOn(session);
       }
-      expect(waiting.size).toBe(0);
+      expect([waiting.size, checking.size]).toEqual([0, 0]);
       const solved = session.answers.filter(({ correct }) => correct).map(({ word_id }) => word_id);
-      expect(solved).toHaveLength(session.total);
       expect(new Set(solved).size).toBe(session.total);
+      // 마지막 답은 모두 맞힌 것이다.
+      const last = new Map(session.answers.map(({ word_id, correct }) => [word_id, correct]));
+      expect([...last.values()].every(Boolean)).toBe(true);
     }
     expect([...gaps].sort()).toEqual([2, 3, 4]);
+    for (const gap of [6, 7, 8, 9]) expect(checks).toContain(gap);
+  });
+
+  test("세 번 틀린 단어는 한 번만 맞혀도 끝낸다", () => {
+    let session = startSession(words, words.slice(0, 20), 4);
+    const { word_id } = session.question!.word;
+    const needs: number[] = [];
+    while (session.phase !== "done") {
+      const mine = session.question!.word.word_id === word_id;
+      if (mine) needs.push(session.question!.needs);
+      session = goOn(reply(session, !mine || needs.length > 3));
+    }
+    expect(needs).toEqual([1, 2, 2, 1]);
+  });
+
+  test("처음 보는 단어는 뜻부터 묻고, 쓰기는 켰을 때 익힌 단어에만 낸다", () => {
+    const typesOf = (stage: Stage, extras = { hear: true, type: true }) => {
+      const coach: Coach = { ...NO_COACH, stageOf: () => stage };
+      return new Set(Array.from({ length: 80 }, (_, seed) => startSession(words, [words[0]], seed, { coach, extras }).question!.type));
+    };
+    expect([...typesOf("new")]).toEqual(["en2ko"]);
+    expect([...typesOf("learning")].sort()).toEqual(["en2ko", "hear", "ko2en"]);
+    expect([...typesOf("known")].sort()).toEqual(["en2ko", "hear", "ko2en", "type"]);
+    expect([...typesOf("known", NO_EXTRAS)].sort()).toEqual(["en2ko", "ko2en"]);
+  });
+
+  test("듣는 문제는 뜻으로 답을 고르고, 푸는 중에 소리를 끄면 글로 바뀐다", () => {
+    const session = firstOf("hear", words[0], words);
+    const right = session.question!.options.findIndex(({ word_id }) => word_id === words[0].word_id);
+    expect(choose(session, right, 1000).answers[0]).toMatchObject({ q_type: "hear", correct: true, user_answer: words[0].meaning });
+    const muted = setExtras(session, NO_EXTRAS);
+    expect(muted.question).toEqual({ ...session.question!, type: "en2ko" });
+    // 이미 답한 문제의 기록은 바꾸지 않는다.
+    expect(setExtras(choose(session, right, 1000), NO_EXTRAS).question!.type).toBe("hear");
   });
 
   test("이미 답했으면 다시 눌러도 바뀌지 않는다", () => {
-    const start = startSession(words, words, 5, 3);
+    const start = startSession(words, words.slice(0, 5), 3);
     expect(goOn(start)).toBe(start);
     const answered = reply(start, false);
     expect(reply(answered, true)).toBe(answered);
     expect(giveUp(answered, 1)).toBe(answered);
   });
 
-  /** 쓰기 문제가 처음에 나오는 시험 */
-  function typeFirst(target: Word, all: Word[]): Session {
+  /** 원하는 유형의 문제가 처음에 나오는 시험 */
+  function firstOf(type: QuestionType, target: Word, all: Word[]): Session {
+    const coach: Coach = { ...NO_COACH, stageOf: () => "known" };
     for (let seed = 0; ; seed += 1) {
-      const session = startSession(all, [target], 0, seed);
-      if (session.question?.type === "type") return session;
+      const session = startSession(all, [target], seed, { coach, extras: { hear: true, type: true } });
+      if (session.question?.type === type) return session;
     }
   }
 
   test("뜻이 같은 다른 단어와 한글은 기록하지 않고 다시 받고, 모르겠으면 오답으로 넘어간다", () => {
-    const start = typeFirst(applicant, [applicant, candidate, ...fakes(8, "B")]);
+    const start = firstOf("type", applicant, [applicant, candidate, ...fakes(8, "B")]);
     const other = submitTyped(start, "candidate", 1000);
     expect(other).toMatchObject({ phase: "ask", answers: [], notice: { reason: "other_word", typed: "candidate" } });
     expect(submitTyped(other, "ㅁㅁ", 1000)).toMatchObject({ answers: [], notice: { reason: "not_english" } });
@@ -212,8 +291,7 @@ describe("진행", () => {
   });
 
   test("고르기에서도 모르겠으면 고른 답 없이 오답으로 남고, 그 단어가 다시 나온다", () => {
-    let session = startSession(words, words, 10, 3);
-    while (session.question!.type === "type") session = goOn(reply(session, true));
+    let session = startSession(words, words.slice(0, 10), 3);
     const { word_id } = session.question!.word;
     session = giveUp(session, 800);
     expect(session.phase).toBe("wrong");
@@ -222,7 +300,7 @@ describe("진행", () => {
   });
 
   test("틀린 것만 다시는 같은 시험의 다음 시도로 센다", () => {
-    let session = startSession(words, words, 6, 5);
+    let session = startSession(words, words.slice(0, 6), 5);
     const missed: string[] = [];
     while (session.phase !== "done") {
       const first = !session.question!.again;
@@ -240,7 +318,10 @@ describe("진행", () => {
     while (session.phase !== "done") session = goOn(reply(session, true));
     const later = session.answers.slice(before);
     expect(later.map(({ word_id }) => word_id).sort()).toEqual([...missed].sort());
-    for (const { attempt, grade } of later) expect([attempt, grade]).toEqual([3, null]);
+    for (const { attempt, grade } of later) {
+      expect(attempt).toBeGreaterThan(2);
+      expect(grade).toBeNull();
+    }
     expect(countFirstTry(session)).toBe(4);
     // 이번 차례에 틀린 단어가 없으면 더 풀 것이 없다.
     expect(retryMissed(session)).toBe(session);
@@ -248,15 +329,18 @@ describe("진행", () => {
 
   test("보관한 단어는 내지 않고, 낼 단어가 없으면 바로 끝난다", () => {
     const hidden = { ...applicant, archived: true };
-    expect(startSession(words, [hidden], 0, 1)).toMatchObject({ phase: "done", total: 0 });
+    expect(startSession(words, [hidden], 1)).toMatchObject({ phase: "done", total: 0 });
   });
 });
 
 test.each([
-  ["en2ko", true, 8000, 3], ["en2ko", true, 8001, 2], ["type", true, 15000, 3],
-  ["type", true, 15001, 2], ["ko2en", false, 100, 1],
-] as const)("등급 %s %s %dms → %d", (type, correct, ms, grade) => {
-  expect(gradeOf(type, correct, ms)).toBe(grade);
+  ["en2ko", true, 6000, false, 3], ["en2ko", true, 6001, false, 2], ["type", true, 15000, false, 3],
+  ["type", true, 15001, false, 2], ["ko2en", true, 7001, false, 2], ["ko2en", false, 100, false, 1],
+  // 처음 보자마자 맞히면 이미 알던 단어다. 쓰기는 고르기보다 오래 걸려 이 규칙을 쓰지 않는다.
+  ["en2ko", true, 3000, true, 4], ["en2ko", true, 3001, true, 3], ["en2ko", false, 100, true, 1],
+  ["en2ko", true, 1000, false, 3], ["type", true, 1000, true, 3],
+] as const)("등급 %s %s %dms 처음 %s → %d", (type, correct, ms, isNew, grade) => {
+  expect(gradeOf(type, correct, ms, isNew)).toBe(grade);
 });
 
 test("가려진 시간은 답한 시간에서 뺀다", () => {
@@ -334,7 +418,7 @@ describe("여러 책에 있는 단어", () => {
   });
 
   test("틀린 것만 다시 풀 때도 처음 본 책의 뜻으로 낸다", () => {
-    let session = startSession(words, [extension], 0, 1);
+    let session = startSession(words, [extension], 1);
     session = goOn(giveUp(session, 100));
     while (session.phase !== "done") session = goOn(reply(session, true));
     expect(session.answers.every(({ word_id }) => word_id === "A-01-020")).toBe(true);

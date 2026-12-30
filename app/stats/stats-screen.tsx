@@ -10,7 +10,7 @@ import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import { partStats } from "@/lib/listening/heard";
 import type { LogEntry } from "@/lib/logs/rules";
-import type { PracticeHistory } from "@/lib/practice/history";
+import { CAUSES, causesOf, type Cause, type PracticeHistory } from "@/lib/practice/history";
 import { kindStats } from "@/lib/practice/kinds";
 import { KIND_NAMES, type Question } from "@/lib/practice/rules";
 import { RECENT_DAYS } from "@/lib/study/config";
@@ -195,6 +195,7 @@ function PracticeKinds({ questions, history }: { questions: readonly Question[];
   const { list } = useMemo(() => kindStats(questions, history), [questions, history]);
   const tried = list.filter(({ solved }) => solved > 0).sort((a, b) => b.weakness - a.weakness);
   const solved = tried.reduce((sum, each) => sum + each.solved, 0);
+  const causes = useMemo(() => causesOf(history), [history]);
   return (
     <Fold id="stats.practice" title="실전 문제" note={`${number.format(solved)}문제 풀었어요`}>
       <p className="hint">
@@ -215,9 +216,29 @@ function PracticeKinds({ questions, history }: { questions: readonly Question[];
           </li>
         ))}
       </ul>
+      {causes.length > 0 && (
+        <>
+          <dl className="facts">
+            {causes.map(({ cause, count }) => (
+              <div key={cause}>
+                <dt>{CAUSES[cause]}</dt>
+                <dd>{count}번</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="hint">{ADVICE[causes[0].cause]}</p>
+        </>
+      )}
     </Fold>
   );
 }
+
+/** 가장 많은 까닭에 맞는 공부 방법 */
+const ADVICE: Record<Cause, string> = {
+  word: "단어를 몰라 틀린 문제가 가장 많아요. 그 단어는 오늘의 단어에 맨 먼저 나와요.",
+  grammar: "문법을 몰라 틀린 문제가 가장 많아요. 해설 아래의 푸는 순서를 소리 내어 따라 하며 다시 풀어 보세요.",
+  slip: "알면서 잘못 본 문제가 가장 많아요. 답을 고르기 전에 빈칸 뒤를 한 번 더 읽어 보세요.",
+};
 
 const PART_NAMES = { 1: "사진 묘사", 2: "질의응답", 3: "대화", 4: "담화" } as const;
 

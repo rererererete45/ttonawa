@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { addDays } from "@/lib/time";
 import { guessLog, makeQuestions, practiceLog, sampleQuestion } from "./fixture";
-import { practiceHistoryOf, solvedOn } from "./history";
+import { CAUSES, causesOf, practiceHistoryOf, solvedOn, type Cause } from "./history";
 import { kindStats, missOf } from "./kinds";
 
 const question = sampleQuestion();
@@ -52,7 +52,7 @@ describe("찍었어요", () => {
     const { tries, retry: again } = history.get(question.question_id)!;
     // 푼 시각과 걸린 시간은 답한 줄의 것이다.
     expect(tries).toEqual([
-      { time: Date.parse(right.answered_at), day: "2026-12-01", correct: false, guessed: true, ms: 12_000 },
+      { time: Date.parse(right.answered_at), day: "2026-12-01", correct: false, guessed: true, cause: null, ms: 12_000 },
     ]);
     expect(again).toEqual({ missedOn: "2026-12-01", rights: 0, due: "2026-12-04" });
     for (const logs of [[guess, right], [guess, right, guess, right]]) {
@@ -99,8 +99,9 @@ describe("찍었어요", () => {
 
 describe("유형의 약점", () => {
   test("맞혔어도 오래 걸리면 반만 맞힌 것으로 센다", () => {
-    expect([missOf("pos", { correct: true, ms: 40_000 }), missOf("pos", { correct: true, ms: 40_001 })]).toEqual([0, 0.5]);
-    expect([missOf("part7", { correct: true, ms: 50_000 }), missOf("pos", { correct: false, ms: 1 })]).toEqual([0, 1]);
+    // 목표 시간(품사 15초, 어휘 30초)의 1.5배까지는 맞힌 것으로 센다.
+    expect([missOf("pos", { correct: true, ms: 22_500 }), missOf("pos", { correct: true, ms: 22_501 })]).toEqual([0, 0.5]);
+    expect([missOf("vocab", { correct: true, ms: 45_000 }), missOf("pos", { correct: false, ms: 1 })]).toEqual([0, 1]);
   });
 
   test("많이 틀린 유형만 약하고, 몇 문제만 푼 유형은 약하다고 하지 않는다", () => {
@@ -126,5 +127,30 @@ describe("유형의 약점", () => {
       kindStats(questions, practiceHistoryOf(logs)).list.find(({ kind }) => kind === "pos")!;
     expect(weak([...wrong, ...rights]).isWeak).toBe(true);
     expect(weak([...wrong, ...rights, ...again]).weakness).toBe(weak([...wrong, ...rights]).weakness);
+  });
+});
+
+describe("틀린 까닭 (명세서 5.7)", () => {
+  const [question] = makeQuestions(1, ["pos"]);
+  const wrong = practiceLog(question, "2026-12-01", false);
+  const because = (cause: Cause, minutes: number) => ({
+    ...wrong, log_id: crypto.randomUUID(), attempt: 2, user_answer: CAUSES[cause],
+    answered_at: `2026-12-01T21:${minutes}:00.000+09:00`,
+  });
+
+  test("답한 줄과 합쳐 한 번 푼 것으로 세고, 바꿔 골랐으면 마지막 것을 쓴다", () => {
+    const logs = [because("grammar", 30), wrong, because("word", 31)];
+    const { tries, retry } = practiceHistoryOf(logs).get(question.question_id)!;
+    expect(tries).toMatchObject([{ correct: false, guessed: false, cause: "word" }]);
+    expect(retry).toMatchObject({ rights: 0, due: "2026-12-04" });
+    expect(causesOf(practiceHistoryOf(logs))).toEqual([{ cause: "word", count: 1 }]);
+    expect(causesOf(practiceHistoryOf([wrong]))).toEqual([]);
+  });
+
+  test("찍은 문제에 까닭을 남겨도 찍은 것으로 센다", () => {
+    const right = { ...wrong, correct: true };
+    const guess = { ...because("slip", 29), user_answer: "찍었어요" };
+    expect(practiceHistoryOf([right, guess, because("slip", 30)]).get(question.question_id)!.tries)
+      .toMatchObject([{ correct: false, guessed: true, cause: "slip" }]);
   });
 });

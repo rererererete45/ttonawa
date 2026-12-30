@@ -122,6 +122,9 @@ export function nextHeard(round: HeardRound): HeardRound {
   return { ...round, queue, phase: queue.length > 0 ? "ask" : "done" };
 }
 
+/** 하루에 풀 듣기 문제 수. 문제 480개를 30일에 한 번씩 푸는 속도다. 받아쓰기한 문장도 함께 센다. */
+export const HEARD_GOAL = 16;
+
 /** 다시 풀 때가 된 문제인가. 간격은 실전 문제와 같다(RETRY_DAYS). */
 export const isDue = (heard: PracticeHistory, line_id: string, today: string): boolean => {
   const due = heard.get(line_id)?.retry?.due;

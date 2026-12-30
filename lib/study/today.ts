@@ -3,7 +3,7 @@ import type { Settings } from "@/lib/settings/rules";
 import { placesOf, seenAt } from "@/lib/words/places";
 import type { Word } from "@/lib/words/rules";
 import { topicOf, type Topics } from "@/lib/words/view";
-import { MAX_OVERDUE, REVIEW_PERCENT } from "./config";
+import { REVIEW_TIMES, SET_SIZE } from "./config";
 import type { History, WordStudy } from "./history";
 import {
   createTopicKey, reasonOf, recallToday, recentTally, scoreOf, topicStats, type Reason,
@@ -15,18 +15,20 @@ export interface Pick {
 }
 
 export interface Plan {
-  /** 하루 단어 수 */
+  /** 오늘 볼 단어 수. 이미 본 것과 남은 것을 더한 것이다. */
   goal: number;
-  /** 오늘 추천으로 이미 푼 단어 수 */
+  /** 오늘 이미 본 단어 수. 어느 범위에서 풀었든 센다. */
   done: number;
   /** 오늘 몫에서 남은 수. 0이면 마쳤다. */
   left: number;
-  /** 지금 시작하면 낼 단어. 복습을 급한 순으로 먼저, 그다음 새 단어. 몫을 마쳤으면 더 풀 묶음이다. */
+  /** 오늘 몫에서 남은 단어 모두. 몫을 마쳤으면 더 풀 묶음이다. */
+  waiting: readonly Pick[];
+  /** 지금 시작하면 낼 단어. waiting의 앞에서 한 묶음이다. */
   picks: readonly Pick[];
   /** 복습일이 됐는데 오늘 아직 답하지 않은 단어 수 */
   overdue: number;
-  /** 밀린 복습이 많아 새 단어를 멈췄다. */
-  reviewsOnly: boolean;
+  /** 밀린 복습이 많아 새 단어를 줄였거나(half) 멈췄다(none). */
+  fresh: "all" | "half" | "none";
 }
 
 const NONE_MISSED: ReadonlyMap<string, number> = new Map();
@@ -34,15 +36,23 @@ const NONE_MISSED: ReadonlyMap<string, number> = new Map();
 const answeredOn = ({ tries }: WordStudy, day: string) =>
   tries.some((each) => each.day === day && !each.isImport);
 
-/** 오늘 추천으로 푼 단어를 복습과 새 단어로 나눠 센다. 처음 푼 기록이 오늘의 추천이면 새 단어였다. */
+/** 오늘 본 단어를 복습과 새 단어로 나눠 센다. 추천이 아니라 Day 범위로 본 것도 오늘 공부한 것이다. */
 export function doneToday(history: History, today: string): { reviews: number; fresh: number } {
   let [reviews, fresh] = [0, 0];
-  for (const { tries } of history.values()) {
-    const index = tries.findIndex(({ day, scope }) => day === today && scope === "today");
-    if (index === 0) fresh += 1;
-    else if (index > 0) reviews += 1;
+  for (const study of history.values()) {
+    if (!answeredOn(study, today)) continue;
+    if (study.tries.some(({ day }) => day < today)) reviews += 1;
+    else fresh += 1;
   }
   return { reviews, fresh };
+}
+
+/** 두 묶음을 고르게 섞는다. 저마다의 순서는 지켜서, 중간에 그만둬도 급한 것은 이미 봤다. */
+function interleave<T>(...groups: readonly (readonly T[])[]): T[] {
+  return groups
+    .flatMap((group) => group.map((item, index) => ({ item, at: (index + 0.5) / group.length })))
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item);
 }
 
 const inBookOrder = (a: Word, b: Word): number =>
@@ -84,9 +94,11 @@ export function planToday({
       continue;
     }
     if (answeredOn(study, today)) continue;
+    // 오답노트에 있어도 복습일까지 기다린다. 틀린 단어의 복습일은 바로 다음 날이고, 그보다 자주 보면
+    // 정작 잊을 때가 된 단어가 밀린다.
     const isDue = study.schedule.due <= today;
     if (isDue) overdue += 1;
-    else if (!study.note && !wanted) continue;
+    else if (!wanted) continue;
     const tally = recentTally(study, today);
     const score = scoreOf(recallToday(study, today), tally, topic ?? { attempts: 0, wrongs: 0 });
     const reason: Reason = wanted
@@ -102,32 +114,32 @@ export function planToday({
   fresh.sort((a, b) =>
     Number(b.wanted) - Number(a.wanted) || b.weakness - a.weakness || inBookOrder(a.word, b.word));
 
-  const goal = settings.dailyWords;
   const solved = doneToday(history, today);
+  const mostReviews = settings.dailyWords * REVIEW_TIMES;
+  // 복습이 밀리면 새 단어부터 줄인다. 새 단어를 그대로 두면 밀린 것이 계속 불어난다.
+  const load = reviews.length + solved.reviews;
+  const pace = load <= mostReviews ? "all" : load <= mostReviews * 2 ? "half" : "none";
+  const mostFresh = pace === "all" ? settings.dailyWords : pace === "half" ? Math.ceil(settings.dailyWords / 2) : 0;
+  const reviewsLeft = Math.min(reviews.length, Math.max(0, mostReviews - solved.reviews));
+  const freshLeft = Math.min(fresh.length, Math.max(0, mostFresh - solved.fresh));
+  const left = reviewsLeft + freshLeft;
   const done = solved.reviews + solved.fresh;
-  const left = Math.max(0, goal - done);
-  // 몫을 마쳤으면 같은 규칙으로 처음부터 한 묶음을 더 만든다.
-  const before = left > 0 ? solved : { reviews: 0, fresh: 0 };
-  const size = left > 0 ? left : goal;
-  const reviewGoal = Math.floor((goal * REVIEW_PERCENT) / 100);
-  const reviewsOnly = overdue > MAX_OVERDUE;
-  const freshCount = reviewsOnly ? 0 : fresh.length;
 
-  let takeReviews = Math.min(Math.max(0, reviewGoal - before.reviews), size, reviews.length);
-  let takeFresh = Math.min(Math.max(0, goal - reviewGoal - before.fresh), size, freshCount);
-  // 한쪽이 모자라면 다른 쪽으로 채운다.
-  takeReviews = Math.min(reviews.length, Math.max(takeReviews, size - takeFresh));
-  takeFresh = Math.min(freshCount, size - takeReviews);
-
-  return {
-    goal, done, left, overdue, reviewsOnly,
-    picks: [
-      ...reviews.slice(0, takeReviews).map(({ word, reason }) => ({ word, reason })),
-      ...fresh.slice(0, takeFresh).map(({ word, wanted }): Pick => ({
-        word, reason: { kind: wanted ? "practice" : "new" },
-      })),
-    ],
-  };
+  // 몫을 마쳤으면 한 묶음을 더 만든다. 밀린 복습이 있으면 그것부터다.
+  const extra = Math.min(reviews.length, settings.dailyWords);
+  const [takeReviews, takeFresh] = left > 0
+    ? [reviewsLeft, freshLeft]
+    : [extra, Math.min(fresh.length, settings.dailyWords - extra)];
+  const taken: Pick[][] = [
+    reviews.slice(0, takeReviews).map(({ word, reason }) => ({ word, reason })),
+    fresh.slice(0, takeFresh).map(({ word, wanted }) => ({ word, reason: { kind: wanted ? "practice" : "new" } })),
+  ];
+  // 실전 문제에서 몰랐던 단어는 문장이 기억에 남아 있을 때 맨 먼저 본다.
+  const waiting = [
+    ...taken.flat().filter(({ reason }) => reason.kind === "practice"),
+    ...interleave(...taken.map((group) => group.filter(({ reason }) => reason.kind !== "practice"))),
+  ];
+  return { goal: done + left, done, left, overdue, fresh: pace, waiting, picks: waiting.slice(0, SET_SIZE) };
 }
 
 const SUMMARY: Record<Reason["kind"], string> = {
