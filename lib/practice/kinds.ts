@@ -28,30 +28,48 @@ export const missOf = (kind: Kind, { correct, ms }: Pick<PracticeTry, "correct" 
 
 const sum = (values: readonly number[]) => values.reduce((total, each) => total + each, 0);
 
-/** 다시 푼 답은 답을 기억해서 맞힐 수 있어, 처음 푼 답만 센다. 보관한 문제는 뺀다. */
-export function kindStats(questions: readonly Question[], history: PracticeHistory): KindStats {
-  const firsts = questions
-    .flatMap(({ question_id, kind, archived }) => {
-      const first = archived ? undefined : history.get(question_id)?.tries[0];
-      return first ? [{ kind, id: question_id, time: first.time, miss: missOf(kind, first), correct: first.correct }] : [];
-    })
-    .sort((a, b) => b.time - a.time || (a.id < b.id ? -1 : 1));
+/** 처음 푼 답 하나 */
+export interface FirstTry<Name extends string> {
+  kind: Name;
+  id: string;
+  time: number;
+  /** 0~1. 틀렸으면 1 */
+  miss: number;
+  correct: boolean;
+}
+export type Weakness<Name extends string> = Omit<KindStat, "kind" | "total"> & { kind: Name };
+
+/** 처음 푼 답들로 유형마다의 약점을 낸다. 듣기의 유형도 같은 규칙으로 센다. */
+export function weaknessOf<Name extends string>(
+  kinds: readonly Name[], tries: readonly FirstTry<Name>[],
+): { average: number; list: Weakness<Name>[] } {
+  const firsts = [...tries].sort((a, b) => b.time - a.time || (a.id < b.id ? -1 : 1));
   const recent = firsts.slice(0, ALL_WINDOW).map(({ miss }) => miss);
   const average = (sum(recent) + 1) / (recent.length + 2);
   return {
     average,
-    list: KINDS.map((kind) => {
+    list: kinds.map((kind) => {
       const mine = firsts.filter((each) => each.kind === kind);
       const misses = mine.slice(0, KIND_WINDOW).map(({ miss }) => miss);
       const weakness = (sum(misses) + KIND_PRIOR * average) / (misses.length + KIND_PRIOR);
       return {
-        kind,
-        total: questions.filter((each) => each.kind === kind && !each.archived).length,
-        solved: mine.length,
-        wrongs: mine.filter(({ correct }) => !correct).length,
-        weakness,
+        kind, solved: mine.length, wrongs: mine.filter(({ correct }) => !correct).length, weakness,
         isWeak: misses.length >= KIND_LEAST && weakness >= average + KIND_MARGIN,
       };
     }),
+  };
+}
+
+/** 다시 푼 답은 답을 기억해서 맞힐 수 있어, 처음 푼 답만 센다. 보관한 문제는 뺀다. */
+export function kindStats(questions: readonly Question[], history: PracticeHistory): KindStats {
+  const { average, list } = weaknessOf(KINDS, questions.flatMap(({ question_id, kind, archived }) => {
+    const first = archived ? undefined : history.get(question_id)?.tries[0];
+    return first ? [{ kind, id: question_id, time: first.time, miss: missOf(kind, first), correct: first.correct }] : [];
+  }));
+  return {
+    average,
+    list: list.map((each) => ({
+      ...each, total: questions.filter(({ kind, archived }) => kind === each.kind && !archived).length,
+    })),
   };
 }
