@@ -11,7 +11,7 @@ import { runNow } from "@/lib/quiz/review";
 import { isHeard, NONE_TEXT, optionText, type Answer, type Question, type QuestionType, type Session } from "@/lib/quiz/session";
 import { otherMeanings } from "@/lib/words/places";
 import type { Word } from "@/lib/words/rules";
-import { BOOK_NAMES } from "@/lib/words/view";
+import { bookName } from "@/lib/words/view";
 import { SpeakButton } from "./speak-button";
 
 const LABELS: Record<QuestionType, string> = {
@@ -264,7 +264,7 @@ function Back({
         {word.ja && <Example word={word} />}
         {otherMeanings(word).map(({ book, meaning }) => (
           <p key={meaning} className="also">
-            {BOOK_NAMES[book]}: {meaning}
+            {bookName(book)}: {meaning}
           </p>
         ))}
         <dl>

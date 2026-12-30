@@ -4,8 +4,8 @@ import { addDays } from "@/lib/time";
 import { makeQuestions, practiceLog } from "./fixture";
 import { practiceHistoryOf } from "./history";
 import { planPractice, type PracticePlan, type Why } from "./plan";
-import type { Kind, Question } from "./rules";
-import { dayProgress, inDay, missedQuestions, ofKinds } from "./select";
+import { dayOf, type Kind, type Question } from "./rules";
+import { dayProgress, inDay, missedQuestions, ofKinds, setsIn } from "./select";
 
 const TODAY = "2026-12-28";
 const KINDS: Kind[] = ["vocab", "vocab", "vocab", "vocab", "vocab", "pos", "pos", "link", "verb", "pronoun"];
@@ -21,7 +21,7 @@ describe("오늘의 실전 문제", () => {
   test("처음에는 Day 1을 순서대로 낸다", () => {
     const first = plan([]);
     expect(first.picks.map(({ question }) => question.question_id)).toEqual(inDay(book, 1).map(({ question_id }) => question_id));
-    expect(first).toMatchObject({ goal: 10, done: 0, left: 10, day: 1, waiting: 0, unsolved: 300, weakKinds: [] });
+    expect(first).toMatchObject({ goal: 10, done: 0, left: 10, next: { day: 1 }, waiting: 0, unsolved: 300, weakKinds: [] });
     // 300문제를 10문제씩 풀면 오늘을 넣어 30일이다.
     expect(first.finishOn).toBe(addDays(TODAY, 29));
   });
@@ -36,15 +36,15 @@ describe("오늘의 실전 문제", () => {
         expect(new Set(picks.map(({ question }) => question.question_id)).size).toBe(left);
         logs = [...logs, ...picks.map(({ question }, index) => practiceLog(question, today, (index + day) % rate > 0))];
       }
-      expect(plan(logs, { today: addDays(TODAY, 30) })).toMatchObject({ unsolved: 0, day: null, finishOn: null });
+      expect(plan(logs, { today: addDays(TODAY, 30) })).toMatchObject({ unsolved: 0, next: null, finishOn: null });
     }
   });
 
   test("푼 만큼 몫이 줄고, 마치면 한 묶음을 더 낸다", () => {
     const logs = solve(inDay(book, 1).slice(0, 4), TODAY);
-    expect(plan(logs)).toMatchObject({ done: 4, left: 6, day: 1, unsolved: 296 });
+    expect(plan(logs)).toMatchObject({ done: 4, left: 6, next: { day: 1 }, unsolved: 296 });
     const finished = plan(solve(inDay(book, 1), TODAY));
-    expect(finished).toMatchObject({ done: 10, left: 0, day: 2 });
+    expect(finished).toMatchObject({ done: 10, left: 0, next: { day: 2 } });
     expect(finished.picks).toHaveLength(10);
   });
 
@@ -85,7 +85,7 @@ describe("오늘의 실전 문제", () => {
 
   test("새 문제를 다 풀면 그 자리도 다시 풀 문제로 채운다", () => {
     const logs = solve(book, addDays(TODAY, -5), ({ no }) => no > 1);
-    expect(plan(logs)).toMatchObject({ unsolved: 0, waiting: 30, left: 18, day: null });
+    expect(plan(logs)).toMatchObject({ unsolved: 0, waiting: 30, left: 18, next: null });
   });
 
   test("약한 유형은 뒤의 Day에서 앞당기되, 하루 몫의 20%와 남은 날에 나눈 만큼을 넘지 않는다", () => {
@@ -103,7 +103,7 @@ describe("오늘의 실전 문제", () => {
 
   test("보관한 문제는 내지 않는다", () => {
     const questions = book.map((question) => ({ ...question, archived: question.day === 1 }));
-    expect(plan(solve(inDay(book, 1), addDays(TODAY, -9), () => false), { questions })).toMatchObject({ day: 2, waiting: 0, unsolved: 290 });
+    expect(plan(solve(inDay(book, 1), addDays(TODAY, -9), () => false), { questions })).toMatchObject({ next: { day: 2 }, waiting: 0, unsolved: 290 });
   });
 });
 
@@ -121,6 +121,17 @@ describe("직접 고른 범위", () => {
       { day: 1, total: 10, solved: 10, rights: 8 }, { day: 2, total: 10, solved: 1, rights: 0 },
       { day: 3, total: 10, solved: 0, rights: 0 },
     ]);
+  });
+
+  test("시트에 더한 문제집은 처음부터 있던 문제를 다 푼 다음에 이어서 나온다", () => {
+    const added = book.slice(0, 12).map((question, at) => ({ ...question, question_id: `가짜-01-${String(at + 1).padStart(3, "0")}`, set: "가짜", day: 1, no: at + 1 }));
+    const all = [...added, ...book];
+    expect(setsIn(all)).toEqual(["", "가짜"]);
+    expect(dayProgress(all, history, "가짜")).toEqual([{ day: 1, total: 12, solved: 0, rights: 0 }]);
+    expect(inDay(all, 1)).toHaveLength(10);
+    const next = (logged: readonly LogEntry[]) => plan(logged, { questions: all }).next!;
+    expect(dayOf(next([]))).toBe("Day 1");
+    expect(dayOf(next(solve(book, "2026-12-01", () => true)))).toBe("가짜 Day 1");
   });
 
   test("유형을 고르면 안 푼 문제가 먼저, 푼 문제는 오래된 것부터다", () => {

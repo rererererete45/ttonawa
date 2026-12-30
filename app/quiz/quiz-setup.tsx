@@ -8,7 +8,7 @@ import { usePlan, useStudy } from "@/app/study";
 import { COUNTS, DEFAULT_SETUP, JAPANESE_SETUP, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
 import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
-import { BOOK_NAMES, BOOKS, booksIn, hasDayTopic, type Topics } from "@/lib/words/view";
+import { bookName, booksIn, daysOf, hasDayTopic, toggleBook, type Topics } from "@/lib/words/view";
 import { readSetupText } from "./device";
 import { useWrongWords, WrongNote } from "./wrong-note";
 
@@ -31,7 +31,7 @@ export function QuizSetup({
   const language = useLanguage();
   const isJapanese = language === "ja";
   const unit = isJapanese ? "일차" : "Day";
-  const days = [...topics].sort(([a], [b]) => a - b);
+  const days = isJapanese ? [...topics].sort(([a], [b]) => a - b) : daysOf(words, topics);
   const [setup, setSetup] = useState(() => {
     const kept = parseSetup(readSetupText(language), days.map(([day]) => day), isJapanese ? JAPANESE_SETUP : DEFAULT_SETUP);
     // 한자 화면에서 그날의 시험을 보러 왔다.
@@ -63,7 +63,7 @@ export function QuizSetup({
   const toggle = (book: Book) =>
     setSetup((before) => ({
       ...before,
-      books: BOOKS.filter((each) => before.books.includes(each) !== (each === book)),
+      books: toggleBook(before.books, book),
     }));
 
   const daySelect = (label: string, value: number, change: (day: number) => Partial<Setup>) => (
@@ -140,7 +140,7 @@ export function QuizSetup({
                       checked={setup.books.includes(book)}
                       onChange={() => toggle(book)}
                     />
-                    {BOOK_NAMES[book]}
+                    {bookName(book)}
                   </label>
                 ))}
               </div>

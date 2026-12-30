@@ -2,7 +2,7 @@
 import { addDays } from "@/lib/time";
 import { parseWordId, type Word } from "@/lib/words/rules";
 import { hasDayTopic, type Topics } from "@/lib/words/view";
-import { RECENT_DAYS, SMOOTHING, WEIGHTS } from "./config";
+import { RECENT_DAYS, SMOOTHING, TOPIC, WEIGHTS } from "./config";
 import type { History, WordStudy } from "./history";
 import { recallOn } from "./schedule";
 
@@ -12,7 +12,7 @@ export interface Tally {
   wrongs: number;
 }
 
-/** (오답 수 + 1) / (시도 수 + 2). 오답, 약점, 내 평균이 모두 이 식이다. */
+/** (오답 수 + 1) / (시도 수 + 2). 단어의 오답과 내 평균을 이 식으로 낸다. */
 export const missRate = ({ attempts, wrongs }: Tally): number =>
   (wrongs + SMOOTHING.wrongs) / (attempts + SMOOTHING.attempts);
 
@@ -25,12 +25,13 @@ export function recentTally({ tries }: WordStudy, today: string): Tally {
 
 /**
  * 주제를 가르는 열쇠. 교재의 단어는 Day로 묶는다 (명세서 3.2). 내 단어는 적어 둔 주제가
- * Day의 주제와 같으면 그 Day에, 아니면 주제끼리 묶는다. 비밀과외에만 있는 단어는 주제가 없는 단어로 묶는다.
+ * Day의 주제와 같으면 그 Day에, 아니면 주제끼리 묶는다. 시트에 더한 교재도 같다. 비밀과외에만 있는 단어는 주제가 없는
+ * 단어로 묶는다.
  */
 export function createTopicKey(words: readonly Word[], topics: Topics): (id: string) => string {
   const days = new Map([...topics].map(([day, topic]) => [topic, `${day}`]));
   const own = new Map(
-    words.filter(({ book }) => book === "D").map(({ word_id, topic }) => [word_id, topic.trim()]),
+    words.filter(({ book }) => !hasDayTopic(book)).map(({ word_id, topic }) => [word_id, topic.trim()]),
   );
   return (id) => {
     const key = parseWordId(id);
@@ -44,7 +45,7 @@ export interface TopicStat extends Tally {
   key: string;
   /** 약점. 클수록 약하다. */
   weakness: number;
-  /** 내 평균보다 약한가 */
+  /** 넉넉히 풀어 봤고 내 평균보다 뚜렷이 약한가 */
   isWeak: boolean;
 }
 
@@ -72,8 +73,8 @@ export function topicStats(history: History, topicKey: (id: string) => string, t
     average,
     byKey: new Map(
       [...tallies].map(([key, tally]) => {
-        const weakness = missRate(tally);
-        return [key, { key, ...tally, weakness, isWeak: weakness > average }];
+        const weakness = (tally.wrongs + TOPIC.prior * average) / (tally.attempts + TOPIC.prior);
+        return [key, { key, ...tally, weakness, isWeak: tally.attempts >= TOPIC.least && weakness >= average + TOPIC.margin }];
       }),
     ),
   };
@@ -86,11 +87,10 @@ export interface Score {
   priority: number;
 }
 
-/** recall은 지금의 기억 확률, word와 topic은 최근 30일의 시도와 오답 수 */
-export function scoreOf(recall: number, word: Tally, topic: Tally): Score {
+/** recall은 지금의 기억 확률, word는 최근 30일의 시도와 오답 수, weakness는 그 단어가 든 주제의 약점 */
+export function scoreOf(recall: number, word: Tally, weakness: number): Score {
   const forgetting = 1 - recall;
   const misses = missRate(word);
-  const weakness = missRate(topic);
   const priority =
     WEIGHTS.forgetting * forgetting + WEIGHTS.misses * misses + WEIGHTS.topic * weakness;
   return { forgetting, misses, topic: weakness, priority };

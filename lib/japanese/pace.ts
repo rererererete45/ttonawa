@@ -36,5 +36,5 @@ export const TOO_MANY = 200;
  * 새 단어 하나에 드는 시간(분). 복습까지 넣은 것이다. 커리큘럼을 처음부터 끝까지 흉내 낸 하루 평균을 새 단어 수로
  * 나눴다 (명세서 6.6). 쉬운 급수에는 아는 단어가 많고, 뒤로 갈수록 앞에서 배운 단어의 복습이 쌓인다.
  */
-const MINUTES: Record<Deck, number> = { N5: 0.45, N4: 0.67, N3: 0.88, N2: 1, N1: 1, kanji: 0.6 };
+const MINUTES: Record<Deck, number> = { N5: 0.45, N4: 0.7, N3: 0.93, N2: 1, N1: 1.1, kanji: 0.6 };
 export const minutesFor = (deck: Deck, daily: number): number => Math.max(5, Math.round((MINUTES[deck] * daily) / 5) * 5);

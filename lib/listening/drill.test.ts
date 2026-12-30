@@ -4,7 +4,7 @@ import { practiceHistoryOf } from "@/lib/practice/history";
 import { createRandom } from "@/lib/quiz/random";
 import { addDays } from "@/lib/time";
 import { planDrill, poolOf, shareOut, spread, takeTurns } from "./drill";
-import { composeExam, examsOf, examSession, minutesOf, partsOf, REAL, scoreOf, SIZES } from "./exam";
+import { composeExam, examsOf, examSession, minutesOf, mockTestsOf, partsOf, REAL, scoreOf, SIZES, withoutSealed } from "./exam";
 import { sampleLine } from "./fixture";
 import type { Article, Role, ToeicPart } from "./rules";
 import { countOf, idsOf, isForExam, levelOf, studyOf, tasksOf, type Task } from "./tasks";
@@ -149,10 +149,14 @@ test("시험은 실제 문제 수와 비율대로, 풀어 본 적 없는 문제�
 
 test("파트의 무게를 맞춰 점수의 범위를 낸다", () => {
   const all = (rate: number) => ([1, 2, 3, 4] as const).map((part) => ({ part, total: REAL[part], right: REAL[part] * rate }));
-  expect([scoreOf(all(1)), scoreOf(all(0)), scoreOf([])]).toEqual([[475, 495], [5, 35], [5, 35]]);
-  expect(scoreOf([{ part: 2, right: 19, total: 25 }])).toEqual([345, 420]);
+  expect([scoreOf(all(1)), scoreOf(all(0)), scoreOf(all(0.8))]).toEqual([[475, 495], [5, 35], [345, 420]]);
+  // 적게 풀수록 운이 섞이므로 범위가 넓다.
+  const [low, high] = scoreOf([{ part: 2, right: 20, total: 25 }])!;
+  expect([low < 345, high > 420]).toEqual([true, true]);
   // 문제 수를 줄여도 파트의 무게는 실제와 같다: (6*0 + 25*1 + 39*1 + 30*1) / 100
-  expect(scoreOf([{ part: 1, right: 0, total: 2 }, { part: 2, right: 8, total: 8 }, { part: 3, right: 9, total: 9 }, { part: 4, right: 6, total: 6 }])).toEqual([435, 495]);
+  expect(scoreOf([{ part: 1, right: 0, total: 2 }, { part: 2, right: 8, total: 8 }, { part: 3, right: 9, total: 9 }, { part: 4, right: 6, total: 6 }])).toEqual([405, 495]);
+  // Part 1만으로, 또는 몇 문제만으로는 LC 전체를 말하지 않는다.
+  expect([scoreOf([]), scoreOf([{ part: 1, right: 24, total: 24 }]), scoreOf([{ part: 3, right: 9, total: 9 }])]).toEqual([null, null, null]);
 });
 
 test("시험의 번호만으로 지난 점수를 다시 내고, 끝내지 않은 시험과 연습은 뺀다", () => {
@@ -176,4 +180,20 @@ test("밀린 문제가 한 파트에 몰려 있어도 파트마다 돌아가며 
 test("같은 것만 남으면 이어서라도 모두 놓는다", () => {
   const same = tasks.filter(({ part, questions }) => part === 2 && questions[0].kind === "or").slice(0, 3);
   expect(spread(same)).toHaveLength(3);
+});
+
+test("교재의 모의고사는 통째로 차례대로 풀고, 펴 보기 전에는 연습에 섞지 않는다", () => {
+  const unit = "지어낸 550+ / 실전 모의고사 1회";
+  const mock = tasksOf([speech(94), talk(93), replies(92), photos(91)].map((each) => ({ ...each, unit })));
+  const half = tasksOf([{ ...photos(95), unit: "지어낸 550+ / 모의고사 2회" }]);
+  const all = [...tasks, ...mock, ...half];
+  const [test, ...others] = mockTestsOf(all, new Map());
+  expect(others).toEqual([]);
+  expect(test).toMatchObject({ unit, name: "지어낸 550+ 1회", isOpened: false });
+  expect(test.tasks.map(({ part }) => part)).toEqual([...test.tasks.map(({ part }) => part)].sort());
+  expect(countOf(test.tasks)).toBe(countOf(mock));
+  expect(withoutSealed(all, [test])).toHaveLength(tasks.length + half.length);
+  const opened = mockTestsOf(all, historyOf([entry(idsOf(mock)[0], "2027-01-10", true, 1)]));
+  expect(opened[0].isOpened).toBe(true);
+  expect(withoutSealed(all, opened)).toBe(all);
 });

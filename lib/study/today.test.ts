@@ -56,11 +56,11 @@ const solve = ({ waiting }: Plan, count = waiting.length, today = TODAY) =>
 
 describe("우선순위 (명세서 6.2)", () => {
   test.each([
-    ["가", 0.7, [5, 3], [40, 14], [0.3, 0.571, 0.357, 0.393]],
-    ["나", 0.9, [4, 0], [30, 3], [0.1, 0.167, 0.125, 0.125]],
+    ["가", 0.7, [5, 3], 0.357, [0.3, 0.571, 0.357, 0.393]],
+    ["나", 0.9, [4, 0], 0.125, [0.1, 0.167, 0.125, 0.125]],
   ])("명세서의 계산 예시 %s", (_name, recall, word, topic, expected) => {
     const tally = ([attempts, wrongs]: number[]) => ({ attempts, wrongs });
-    const { forgetting, misses, topic: weakness, priority } = scoreOf(recall, tally(word), tally(topic));
+    const { forgetting, misses, topic: weakness, priority } = scoreOf(recall, tally(word), topic);
     expect([forgetting, misses, weakness, priority].map((value) => Number(value.toFixed(3)))).toEqual(expected);
   });
 
@@ -77,6 +77,22 @@ describe("우선순위 (명세서 6.2)", () => {
     expect(stats([answer(word, 30, false)]).byKey.size).toBe(0);
   });
 
+  test("한두 번 푼 주제는 약하다고 하지 않고, 내 평균 가까이에 둔다", () => {
+    const words = [1, 2, 3].flatMap((day) => makeBook("A", day, 20));
+    const key = createTopicKey(words, topicsByDay(words));
+    const at = (day: number, no: number) => words.find((word) => word.day === day && word.no === no)!;
+    const { byKey, average } = topicStats(historyOf([
+      ...Array.from({ length: 20 }, (_, index) => answer(at(1, index + 1), 1, index >= 2)),
+      ...Array.from({ length: 10 }, (_, index) => answer(at(2, index + 1), 1, index >= 6)),
+      answer(at(3, 1), 1),
+    ]), key, TODAY);
+    const [one, two, three] = ["1", "2", "3"].map((each) => byKey.get(each)!);
+    expect([one.isWeak, two.isWeak, three.isWeak]).toEqual([false, true, false]);
+    // 한 번 풀어 맞힌 주제는 평균보다 조금 낫다고만 본다.
+    expect(three.weakness).toBeLessThan(average);
+    expect(three.weakness).toBeGreaterThan(average * 0.8);
+  });
+
   test("세 책의 같은 Day와, 주제 이름이 같은 내 단어는 한 주제다", () => {
     const own = [makeWord("D", 0, 1, { topic: "규칙" }), makeWord("D", 0, 2, { topic: "여행" }), makeWord("D", 0, 3)];
     const words = [makeWord("A", 2, 1), makeWord("B", 2, 1, { topic: "규 칙" }), ...own];
@@ -90,7 +106,7 @@ describe("추천 이유 (명세서 6.4)", () => {
   const facts = (changes: Partial<Parameters<typeof reasonOf>[1]> = {}) => ({
     isDue: true, tally: { attempts: 5, wrongs: 3 }, topic: { name: "계약", isWeak: true }, ...changes,
   });
-  const because = (recall: number, changes: Parameters<typeof facts>[0] = {}, topic = { attempts: 40, wrongs: 14 }) => {
+  const because = (recall: number, changes: Parameters<typeof facts>[0] = {}, topic = 0.357) => {
     const all = facts(changes);
     return reasonText(reasonOf(scoreOf(recall, all.tally, topic), all));
   };
@@ -98,7 +114,7 @@ describe("추천 이유 (명세서 6.4)", () => {
   test("가장 크게 기여한 항목을 쓴다", () => {
     expect(because(0.7)).toBe("최근 5번 중 3번 틀렸어요");
     expect(because(0.3)).toBe("잊을 때가 됐어요");
-    expect(because(0.95, { tally: { attempts: 9, wrongs: 1 } }, { attempts: 40, wrongs: 38 })).toBe("'계약' 주제가 약해요");
+    expect(because(0.95, { tally: { attempts: 9, wrongs: 1 } }, 0.93)).toBe("'계약' 주제가 약해요");
     expect(reasonText({ kind: "new" })).toBe("처음 보는 단어예요");
   });
 
@@ -200,10 +216,10 @@ describe("새 단어의 순서 (주인의 결정)", () => {
     expect(freshIds(missed).slice(0, 6)).toEqual(inDay(1, 6, 12).map(({ word_id }) => word_id));
   });
 
-  test("내 평균보다 약한 주제를 약한 순으로 먼저 내고, 나머지는 책 순서다", () => {
+  test("내 평균보다 뚜렷이 약한 주제를 약한 순으로 먼저 내고, 나머지는 책 순서다", () => {
     const logs = [
       ...inDay(1, 0, 6).map((word) => answer(word, 0)),
-      ...inDay(2, 0, 6).map((word, index) => answer(word, 0, index < 2)),
+      ...inDay(2, 0, 6).map((word, index) => answer(word, 0, index < 1)),
       ...inDay(3, 0, 6).map((word) => answer(word, 0, false)),
     ];
     const all = ids(plan(words, logs, { dailyWords: 58 }));

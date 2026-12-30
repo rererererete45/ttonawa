@@ -6,7 +6,8 @@ test("문제 번호를 읽고 교재에서의 자리를 적는다", () => {
   expect(["P-01-101", "T-20-010", "V-07-003"].map(sourceOf)).toEqual([
     "750+ 1회 101번", "어휘 TEST 20 10번", "비밀과외 Day 7 3번",
   ]);
-  for (const id of ["A-01-001", "P-1-101", "P-00-101", "P-01-101 ", ""]) expect(parseQuestionId(id)).toBeNull();
+  expect(sourceOf("가짜_실전-02-131")).toBe("가짜 실전 Day 2 131번");
+  for (const id of ["A-01-001", "L1-02-003", "18-02-003", "P-1-101", "P-00-101", "P-01-101 ", "가-01-101", ""]) expect(parseQuestionId(id)).toBeNull();
 });
 
 describe("문제의 글을 나눈다", () => {
@@ -20,6 +21,13 @@ describe("문제의 글을 나눈다", () => {
     const ask = (word: string) => `Zorping is not a Zorp here.\n[Q] The word "${word}" is closest in meaning to`;
     expect(promptOf(ask("zorp"))).toEqual({ before: "Zorping is not a ", target: "Zorp", after: " here." });
     expect(promptOf(ask("blim"))).toBeNull();
+  });
+
+  test("독해는 지문과 묻는 말로 나눈다", () => {
+    expect(promptOf("The zorp opens.\n\nIt is new.\n[Q] What is the zorp?")).toEqual({
+      before: "The zorp opens.\n\nIt is new.", target: null, after: "", ask: "What is the zorp?",
+    });
+    expect(promptOf("[Q] What is the zorp?")).toBeNull();
   });
 });
 

@@ -10,7 +10,7 @@ import { ShallowLink } from "@/app/words/shallow-link";
 import { clock } from "@/lib/clock";
 import { planDrill, type DrillPlan, type PartPool } from "@/lib/listening/drill";
 import {
-  composeExam, examsOf, minutesOf, realSize, scoreOf, SIZES, type Exam, type Form,
+  composeExam, examsOf, minutesOf, realSize, SIZES, type Exam, type Form, type MockTest,
 } from "@/lib/listening/exam";
 import { HEARD_KIND_NAMES, HEARD_TIPS, type HeardKind } from "@/lib/listening/kinds";
 import type { Solved } from "@/lib/listening/solved";
@@ -54,7 +54,13 @@ const watchOnline = (listener: () => void) => {
 };
 
 /** 한 파트만 모아 풀거나 LC 전체를 시험처럼 푼다. 여러 교재의 문제를 섞어 낸다. */
-export function PartPractice({ form, pools: all, listening }: { form: Form; pools: Pools; listening: Listening }) {
+export function PartPractice({ form, pools: all, tests, listening }: {
+  form: Form;
+  pools: Pools;
+  /** 교재에 실린 모의고사. LC 전체를 볼 때만 고를 수 있다. */
+  tests: readonly MockTest[];
+  listening: Listening;
+}) {
   const { clipOf, hasSound } = listening;
   const { heard } = usePractice();
   const { recorder, records: { entries, hasRead } } = useRecords();
@@ -64,6 +70,7 @@ export function PartPractice({ form, pools: all, listening }: { form: Form; pool
   const [counts, setCounts] = useState(() => ({ drill: FIRST.drill[form], exam: FIRST.exam[form] }));
   const [kinds, setKinds] = useState<readonly HeardKind[]>([]);
   const [seed, setSeed] = useState(newSeed);
+  const [pickedTest, setPickedTest] = useState<string | null>(null);
   const today = kstDay(clock.now());
 
   // 인터넷이 없으면 음원이 기기에 있는 문제에서만 고른다.
@@ -84,6 +91,9 @@ export function PartPractice({ form, pools: all, listening }: { form: Form; pool
     }),
     [mode, pools, heard, today, form, counts.exam, seed],
   );
+  const usable = form !== "lc" ? [] : online
+    ? tests : tests.filter((each) => each.tasks.every(({ article, from, to }) => hasSound(article, from, to)));
+  const test = usable.find(({ unit }) => unit === pickedTest) ?? null;
   const exams = useMemo(() => examsOf(entries).filter((each) => each.form === form), [entries, form]);
 
   const close = () => moveTo("dismiss", () => {
@@ -128,7 +138,7 @@ export function PartPractice({ form, pools: all, listening }: { form: Form; pool
   }
 
   const { study } = all[part];
-  const tasks = mode === "exam" ? exam : plan.tasks;
+  const tasks = test?.tasks ?? (mode === "exam" ? exam : plan.tasks);
   const size = countOf(tasks);
   return (
     <main className="quiz part-practice">
@@ -171,23 +181,41 @@ export function PartPractice({ form, pools: all, listening }: { form: Form; pool
             ))}
           </div>
         )}
-        {mode === "drill" ? <DrillPanel plan={plan} part={part} weakKinds={study.weakKinds} picked={kinds.length > 0} online={online} /> : <ExamPanel form={form} last={exams[0] ?? null} />}
+        {mode === "drill" ? <DrillPanel plan={plan} part={part} weakKinds={study.weakKinds} picked={kinds.length > 0} online={online} /> : <ExamPanel form={form} last={exams[0] ?? null} test={test} />}
         {!online && size > 0 && <p className="range-count">인터넷이 없어서 음원을 받아 둔 문제에서 골랐어요.</p>}
-        <fieldset className="choice">
-          <legend>문제 수</legend>
-          <div className="picks">
-            {SIZES[form].map((each) => (
-              <label key={each}>
-                <input
-                  type="radio" name="count" className="hidden" checked={count === each}
-                  onChange={() => setCounts({ ...counts, [mode]: each })}
-                />
-                {each}
-                {mode === "exam" && each === realSize(form) && <small>실제</small>}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        {usable.length > 0 && (
+          <fieldset className="choice">
+            <legend>시험지</legend>
+            <div className="picks many">
+              {[null, ...usable].map((each) => (
+                <label key={each?.unit ?? ""}>
+                  <input
+                    type="radio" name="test" className="hidden" checked={test === each}
+                    onChange={() => setPickedTest(each?.unit ?? null)}
+                  />
+                  {each ? each.name : "섞은 문제"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {!test && (
+          <fieldset className="choice">
+            <legend>문제 수</legend>
+            <div className="picks">
+              {SIZES[form].map((each) => (
+                <label key={each}>
+                  <input
+                    type="radio" name="count" className="hidden" checked={count === each}
+                    onChange={() => setCounts({ ...counts, [mode]: each })}
+                  />
+                  {each}
+                  {mode === "exam" && each === realSize(form) && <small>실제</small>}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {mode === "drill" && <Kinds study={study} kinds={kinds} onChange={setKinds} />}
         {mode === "exam" && exams.length > 0 && (
           <Fold id="listen.scores" title="지난 시험" note={`${exams.length}번 봤어요`} startsOpen={false}>
@@ -255,20 +283,24 @@ function DrillPanel({
   );
 }
 
-function ExamPanel({ form, last }: { form: Form; last: Exam | null }) {
+function ExamPanel({ form, last, test }: { form: Form; last: Exam | null; test: MockTest | null }) {
   const seconds = form === "lc" ? "Part 1과 2는 5초, Part 3과 4는 한 세트에 36초" : form <= 2 ? "5초" : "한 세트에 36초";
   return (
     <div className="plan panel">
-      <h2>{last ? <>지난 점수 <strong>{scoreText(scoreOf(last.parts))}</strong></> : "실제 시험처럼 풀어요"}</h2>
+      <h2>{last ? <>지난번 <strong>{scoreText(last.parts) ?? `${last.total}문제 중 ${last.right}개`}</strong></> : "실제 시험처럼 풀어요"}</h2>
       <ul className="rules">
         <li>
           <span>한 번만 들려드려요. 답할 시간은 {seconds}예요.</span>
         </li>
         <li>
-          <span>채점은 끝난 뒤에 하고, LC 예상 점수를 알려드려요.</span>
+          <span>{form === 1 ? "채점은 끝난 뒤에 해요." : "채점은 끝난 뒤에 하고, 25문제 넘게 풀면 LC 예상 점수를 알려드려요."}</span>
         </li>
         <li>
-          <span>점수가 부풀지 않게 풀어 본 적 없는 문제부터 내요.</span>
+          <span>
+            {!test ? "점수가 부풀지 않게 풀어 본 적 없는 문제부터 내요."
+              : test.isOpened ? "풀어 본 시험지예요. 답이 기억나면 점수가 실력보다 높게 나와요."
+                : "교재의 모의고사를 처음부터 차례대로 풀어요."}
+          </span>
         </li>
       </ul>
     </div>

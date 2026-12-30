@@ -1,7 +1,7 @@
 // 시험 범위: 책, Day, 문제 수
 import { placesOf, seenAt } from "@/lib/words/places";
 import type { Book, Word } from "@/lib/words/rules";
-import { BOOKS } from "@/lib/words/view";
+import { isEnglishBook, sortBooks } from "@/lib/words/view";
 
 export interface Setup {
   books: readonly Book[];
@@ -27,7 +27,7 @@ export function parseSetup(text: string | null, days: readonly number[], standar
   // 일본어는 책을 고르지 않는다.
   const known = standard === JAPANESE_SETUP
     ? standard.books
-    : Array.isArray(books) ? BOOKS.filter((book) => books.includes(book)) : [];
+    : Array.isArray(books) ? sortBooks(books.filter(isEnglishBook)) : [];
   const isDay = (day: unknown): day is number => days.includes(day as number);
   return isDay(from) && isDay(to) && from <= to && COUNTS.includes(count as number)
     ? { books: known, from, to, count: count as number }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TAB_COLUMNS, TAB_NAMES } from "@/lib/store/schema";
 import { SheetsClient, type Cell } from "@/lib/store/sheets/client";
 import { failure, FakeGoogle, timeout } from "@/lib/store/sheets/fake-google";
-import type { NewWord, Word } from "@/lib/words/rules";
+import type { NewWord, Word, WordsResponse } from "@/lib/words/rules";
 import { PATCH } from "./[id]/route";
 import { GET, POST } from "./route";
 
@@ -321,5 +321,56 @@ describe("잘못된 입력은 시트에 쓰지 않는다", () => {
       body: JSON.stringify(NEW),
     });
     expect((await POST(bare)).status).toBe(403);
+  });
+});
+
+describe("시트에 더한 교재", () => {
+  const bodyOf = async () => (await (await get()).json()) as WordsResponse;
+
+  test("`words_이름` 탭을 만들면 그 이름의 책이 생기고, 머리글의 순서와 말은 자유롭다", async () => {
+    google.addTab("words_가짜 교재", ([
+      ["단어", "뜻", "day", "번호", "메모"],
+      ["zorp", "조르프", 31, 1, ""], ["blim", "블림", 1, 2, "메모"], ["", "", "", "", ""],
+      ["blam", "", 1, 3, ""], ["blom", "블롬", 1, 2, ""], ["blum", "블룸", "하루", 1, ""],
+    ]));
+    const { words, skipped } = await bodyOf();
+    expect(words.map(({ word_id, book, word, memo }) => [word_id, book, word, memo])).toEqual([
+      ["A-01-001", "A", "resume", ""], ["가짜_교재-01-002", "가짜_교재", "blim", "메모"], ["가짜_교재-31-001", "가짜_교재", "zorp", ""],
+    ]);
+    expect(skipped.rows.map(({ tab, row: at, problem }) => [tab, at, problem])).toEqual([
+      ["words_가짜 교재", 5, "비었거나 읽을 수 없는 칸이 있어요: meaning"],
+      ["words_가짜 교재", 6, "day와 no가 3행과 같아요"],
+      ["words_가짜 교재", 7, "비었거나 읽을 수 없는 칸이 있어요: day"],
+    ]);
+  });
+
+  test("쓸 수 없는 이름의 탭은 까닭을 알린다", async () => {
+    google.addTab("words_950", [["day", "no", "word", "meaning"], [1, 1, "zorp", "조르프"]]);
+    google.addTab("words_가짜 책", [["day", "no", "word", "meaning"]]);
+    google.addTab("words_가짜_책", [["day", "no", "word", "meaning"]]);
+    const { words, skipped } = await bodyOf();
+    expect(words).toHaveLength(1);
+    expect(skipped.rows.map(({ tab, problem }) => [tab, problem])).toEqual([
+      ["words_950", "탭 이름을 바꿔 주세요. words_ 뒤에 두 글자부터 스무 글자까지, 숫자만 쓰지 말고 적어야 해요"],
+      ["words_가짜_책", "words_가짜 책 탭과 이름이 같아요"],
+    ]);
+  });
+
+  test("머리글이 모자란 탭만 빠지고 나머지 단어는 나온다", async () => {
+    google.addTab("words_가짜", ([["단어", "뜻"], ["zorp", "조르프"]]));
+    const { words, skipped } = await bodyOf();
+    expect(words).toHaveLength(1);
+    expect(skipped.rows).toMatchObject([{ tab: "words_가짜", row: 1, problem: "첫 행에 day, no 머리글이 없어요" }]);
+  });
+
+  test("더한 교재의 단어도 고치고, 없는 열에 쓸 때는 이유를 알린다", async () => {
+    google.addTab("words_가짜", ([["day", "no", "word", "meaning", "pos", "memo"], [1, 1, "zorp", "조르프", "명사", ""]]));
+    const id = encodeURIComponent("가짜-01-001");
+    expect(await wordOf(await patch(id, { memo: "새 메모" }))).toMatchObject({ word_id: "가짜-01-001", memo: "새 메모" });
+    expect(google.tabs.get("words_가짜")!.values[1]).toEqual([1, 1, "zorp", "조르프", "명사", "새 메모"]);
+    const refused = await patch(id, { archived: true });
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(await refused.json()).toMatchObject({ error: expect.stringContaining("archived 머리글") });
+    expect((await patch(encodeURIComponent("없는책-01-001"), { memo: "x" })).status).toBe(404);
   });
 });

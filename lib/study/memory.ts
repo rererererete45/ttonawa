@@ -5,7 +5,7 @@ import type { History, WordStudy } from "./history";
 import { recallAfter, type Schedule } from "./schedule";
 
 /**
- * 외운 정도. 안정도는 기억할 확률이 90%로 떨어질 때까지의 날 수라서 "며칠쯤 기억하는가"와 같은 말이다.
+ * 외운 정도. 다음 복습까지 며칠을 두어도 되는지로 가른다.
  * 완전히 외웠다고 하려면 오래 기억할 뿐 아니라, 서로 다른 날에 틀리지 않고 떠올린 적이 있어야 한다.
  */
 export const LEVELS = [
@@ -18,8 +18,7 @@ export type Level = (typeof LEVELS)[number]["key"];
 /** 완전히 외운 단어가 되려면 마지막으로 틀린 뒤 맞혀야 하는 날 수 */
 export const DAYS_TO_MASTER = 3;
 
-export const levelOf = ({ stability }: Schedule): Level =>
-  LEVELS.find(({ from }) => stability >= from)!.key;
+export const levelOf = ({ wait }: Pick<Schedule, "wait">): Level => LEVELS.find(({ from }) => wait >= from)!.key;
 
 /** 마지막으로 틀린 뒤 첫 시도에 맞힌 날의 수. 하루에 여러 번 맞혀도 하루다. */
 export function daysRight({ tries }: Pick<WordStudy, "tries">): number {

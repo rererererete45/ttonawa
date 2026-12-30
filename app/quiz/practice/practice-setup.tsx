@@ -6,11 +6,12 @@ import { usePracticePlan } from "@/app/practice-plan";
 import { useRecords } from "@/app/records";
 import { useToday } from "@/app/study";
 import { Switch } from "@/app/switch";
+import { addedLabel } from "@/lib/added";
 import type { Run } from "@/lib/logs/entry";
 import { kindStats } from "@/lib/practice/kinds";
 import { whyOf, type PracticePick, type PracticePlan } from "@/lib/practice/plan";
-import { KIND_NAMES, type Kind, type Question } from "@/lib/practice/rules";
-import { dayProgress, inDay, missedQuestions, ofKinds } from "@/lib/practice/select";
+import { dayOf, KIND_NAMES, type Kind, type Question } from "@/lib/practice/rules";
+import { dayProgress, inDay, missedQuestions, ofKinds, setsIn } from "@/lib/practice/select";
 import { dayLabel } from "@/lib/time";
 
 type Scope = "plan" | "day" | "kind" | "wrong";
@@ -29,24 +30,27 @@ export function PracticeSetup({
   const today = useToday();
   const { plan, state } = usePracticePlan();
   const [scope, setScope] = useState<Scope>("plan");
+  const sets = useMemo(() => setsIn(questions), [questions]);
+  const [pickedSet, setPickedSet] = useState<string | null>(null);
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [onlyNew, setOnlyNew] = useState(true);
   const [kinds, setKinds] = useState<readonly Kind[]>([]);
   const [count, setCount] = useState(FIRST_COUNT);
 
-  const days = useMemo(() => dayProgress(questions, history), [questions, history]);
+  const set = pickedSet ?? sets[0] ?? "";
+  const days = useMemo(() => dayProgress(questions, history, set), [questions, history, set]);
   const stats = useMemo(() => kindStats(questions, history), [questions, history]);
   const missed = useMemo(
     () => (today ? missedQuestions(questions, history, today) : []),
     [questions, history, today],
   );
 
-  const day = pickedDay ?? days.find(({ solved, total }) => solved < total)?.day ?? 1;
-  const { solved, total } = days[day - 1];
+  const day = pickedDay ?? days.find(({ solved, total }) => solved < total)?.day ?? days[0]?.day ?? 1;
+  const { solved, total, rights } = days.find((each) => each.day === day) ?? { solved: 0, total: 0, rights: 0 };
   const partly = solved > 0 && solved < total;
   const candidates = {
     plan: [],
-    day: inDay(questions, day).filter(({ question_id }) => !(partly && onlyNew && history.has(question_id))),
+    day: inDay(questions, day, set).filter(({ question_id }) => !(partly && onlyNew && history.has(question_id))),
     kind: kinds.length > 0 ? ofKinds(questions, history, kinds) : [],
     wrong: missed,
   }[scope];
@@ -104,6 +108,25 @@ export function PracticeSetup({
 
       {scope === "plan" && (plan ? <TodayPlan plan={plan} /> : <Waiting unread={state === "unread"} />)}
 
+      {scope === "day" && sets.length > 1 && (
+        <fieldset className="choice">
+          <legend>문제집</legend>
+          <div className="picks many">
+            {sets.map((each) => (
+              <label key={each}>
+                <input
+                  type="radio" name="set" className="hidden" checked={set === each}
+                  onChange={() => {
+                    setPickedSet(each);
+                    setPickedDay(null);
+                  }}
+                />
+                {addedLabel(each) || "기본"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {scope === "day" && (
         <fieldset className="choice">
           <legend>Day</legend>
@@ -125,8 +148,8 @@ export function PracticeSetup({
           </div>
           <p className="range-count" role="status">
             {solved === 0
-              ? `Day ${day}은 ${total}문제예요. 모든 유형이 섞여 있어요.`
-              : `Day ${day}의 ${total}문제 중 ${solved}문제를 풀어 ${days[day - 1].rights}문제를 한 번에 맞혔어요.`}
+              ? `Day ${day}은 ${total}문제예요.${set ? "" : " 모든 유형이 섞여 있어요."}`
+              : `Day ${day}의 ${total}문제 중 ${solved}문제를 풀어 ${rights}문제를 한 번에 맞혔어요.`}
           </p>
           {partly && (
             <div className="cells">
@@ -141,7 +164,7 @@ export function PracticeSetup({
           <fieldset className="choice">
             <legend>유형</legend>
             <ul className="kind-rows cells">
-              {stats.list.map(({ kind, total: all, solved: done, wrongs, isWeak }) => (
+              {stats.list.filter(({ total: all }) => all > 0).map(({ kind, total: all, solved: done, wrongs, isWeak }) => (
                 <li key={kind}>
                   <label>
                     <input
@@ -206,7 +229,8 @@ function TodayPlan({ plan }: { plan: PracticePlan }) {
   const finished = left === 0;
   const of = (kind: PracticePick["why"]["kind"]) => picks.filter(({ why }) => why.kind === kind);
   const [fresh, weak, again] = [of("day"), of("weak"), of("again")];
-  const [first, last] = [fresh[0]?.question.day, fresh.at(-1)?.question.day];
+  const names = [...new Set(fresh.map(({ question }) => dayOf(question)))];
+  const [first, last] = [fresh[0]?.question, fresh.at(-1)?.question];
   if (picks.length === 0) {
     return (
       <div className="plan panel">
@@ -230,7 +254,9 @@ function TodayPlan({ plan }: { plan: PracticePlan }) {
       <ul>
         {fresh.length > 0 && (
           <li>
-            <span>Day {first === last ? first : `${first}~${last}`} 새 문제</span> <b>{fresh.length}개</b>
+            <span>
+              {names.length === 1 ? names[0] : first.set === last!.set ? `${names[0]}~${last!.day}` : `${names[0]}, ${names.at(-1)}`} 새 문제
+            </span> <b>{fresh.length}개</b>
           </li>
         )}
         {weak.length > 0 && (

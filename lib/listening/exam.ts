@@ -109,6 +109,31 @@ export function composeExam({
   });
 }
 
+/** 교재에 실린 모의고사 한 회. 단원 이름에 `모의고사`가 있고 네 파트가 모두 있으면 통째로 풀 수 있다. */
+export interface MockTest {
+  /** 시트에 적힌 단원 */
+  unit: string;
+  /** 예: `시원스쿨 550+ 1회` */
+  name: string;
+  tasks: readonly Task[];
+  /** 한 문제라도 풀어 봤는가 */
+  isOpened: boolean;
+}
+export function mockTestsOf(tasks: readonly Task[], heard: PracticeHistory): MockTest[] {
+  return [...Map.groupBy(tasks.filter(({ article: { unit } }) => unit.includes("모의고사")), ({ article: { unit } }) => unit)]
+    .filter(([, mine]) => PARTS.every((part) => mine.some((task) => task.part === part)))
+    .map(([unit, mine]) => ({
+      unit, name: unit.replace(" / ", " ").replace(/(?:실전 )?모의고사\s*/, "").trim(),
+      tasks: [...mine].sort((a, b) => a.part - b.part || a.article.no - b.article.no || a.from - b.from),
+      isOpened: mine.some(({ questions }) => questions.some(({ id }) => heard.has(id))),
+    }));
+}
+/** 아직 펴지 않은 모의고사의 문제는 연습에 섞지 않는다. 미리 풀어 버리면 시험으로 볼 것이 없다. */
+export function withoutSealed(tasks: readonly Task[], tests: readonly MockTest[]): readonly Task[] {
+  const sealed = new Set(tests.filter(({ isOpened }) => !isOpened).map(({ unit }) => unit));
+  return sealed.size === 0 ? tasks : tasks.filter(({ article: { unit } }) => !sealed.has(unit));
+}
+
 /** 답을 고를 시간(초). 실제 시험은 Part 1과 2에서 5초, Part 3과 4에서 세 문제를 읽어 주는 동안까지 36초쯤이다. */
 export const ANSWER_SECONDS: Record<ToeicPart, number> = { 1: 5, 2: 5, 3: 36, 4: 36 };
 /** Part 3과 4의 첫 세트는 안내가 나오는 동안 문제를 미리 읽는다. */
@@ -137,13 +162,24 @@ export interface PartScore {
   total: number;
 }
 
-/** 푼 파트의 정답률이 LC 전체에서도 같다고 보고 낸 점수의 범위 */
-export function scoreOf(parts: readonly PartScore[]): readonly [low: number, high: number] {
+/** LC 전체의 점수를 어림하려면 이만큼은 풀어야 하고, 푼 파트가 실제 시험의 이만큼은 차지해야 한다. */
+const LEAST = { answers: 25, weight: 25 } as const;
+const scoresAt = (raw: number) => SCORES.find(([from]) => Math.round(Math.min(Math.max(raw, 0), 1) * 100) >= from)!;
+
+/**
+ * 푼 파트의 정답률이 LC 전체에서도 같다고 보고 낸 점수의 범위. 실제보다 적게 풀었으면 운이 섞인 만큼 범위를 넓힌다.
+ * Part 1만 몇 개 푼 것처럼 LC 전체를 말할 수 없으면 null이다.
+ */
+export function scoreOf(parts: readonly PartScore[]): readonly [low: number, high: number] | null {
   const taken = parts.filter(({ total }) => total > 0);
   const weight = taken.reduce((sum, { part }) => sum + REAL[part], 0);
-  const raw = weight === 0 ? 0 : taken.reduce((sum, { part, right, total }) => sum + (REAL[part] * right) / total, 0) / weight;
-  const [, low, high] = SCORES.find(([from]) => Math.round(raw * 100) >= from)!;
-  return [low, high];
+  const answers = taken.reduce((sum, { total }) => sum + total, 0);
+  if (weight < LEAST.weight || answers < LEAST.answers) return null;
+  const raw = taken.reduce((sum, { part, right, total }) => sum + (REAL[part] * right) / total, 0) / weight;
+  // 다 맞혔어도 다음에 하나쯤은 틀릴 수 있다.
+  const rate = (raw * answers + 0.5) / (answers + 1);
+  const luck = Math.sqrt(Math.max(0, rate * (1 - rate) * (1 / answers - 1 / 100)));
+  return [scoresAt(raw - luck)[1], scoresAt(raw + luck)[2]];
 }
 
 /**

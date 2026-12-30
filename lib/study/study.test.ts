@@ -17,6 +17,7 @@ import { failure, FakeGoogle } from "@/lib/store/sheets/fake-google";
 import type { Word } from "@/lib/words/rules";
 import { putStates } from "./client";
 import { historyOf } from "./history";
+import { DEFAULT_WEIGHTS } from "./schedule";
 import { toStateRows } from "./states";
 import { Study } from "./study";
 import { planToday } from "./today";
@@ -74,6 +75,7 @@ function newDevice(kept = { name: crypto.randomUUID(), mark: { value: null as st
     now: () => performance.now(),
     pause: () => new Promise((resolve) => setTimeout(resolve, 0)),
   });
+  study.use(DEFAULT_WEIGHTS);
   const plan = () =>
     planToday({ words: WORDS, topics: new Map([[1, "채용"]]), history: study.snapshot().history, settings: DEFAULT_SETTINGS, today: TODAY });
   return {
@@ -306,6 +308,10 @@ test("계산은 조금씩 나눠서 하고, 그동안 바뀐 기록까지 이어
       }
     },
   });
+  // 기억의 모양을 알기 전에는 계산하지 않는다.
+  await study.settled();
+  expect(study.snapshot().current).toBe(false);
+  study.use(DEFAULT_WEIGHTS);
   await study.settled();
   expect(pauses).toBeGreaterThan(15);
   expect(study.snapshot()).toMatchObject({ current: true });

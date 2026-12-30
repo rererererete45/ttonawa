@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { foldWords } from "./places";
 import type { Word } from "./rules";
 import {
-  booksIn, countSkipped, filterWords, groupSkipped, listPos, NO_FILTER, placeOf, topicsByDay, visibleRange,
+  bookName, booksIn, countSkipped, daysOf, filterWords, groupSkipped, listPos, NO_FILTER, placeOf, toggleBook, topicsByDay, visibleRange,
 } from "./view";
 
 const word = (word_id: string, changes: Partial<Word> = {}): Word => {
@@ -36,6 +36,22 @@ test("주제는 A책의 이름으로 보여 주고 내 단어장은 그대로 �
   // 책이나 Day를 골라 놓은 목록에서는 그것을 줄마다 되풀이하지 않는다.
   expect(placeOf(words[0], topics, { book: "A" })).not.toContain("기본");
   expect(placeOf(words[0], topics, { book: "A", day: 1 })).toBe("");
+});
+
+test("시트에 더한 교재는 이름 그대로 내 단어장 앞에 놓이고, 다른 책에 있는 단어는 거기에 합친다", () => {
+  const added = [
+    word("해커스_보카-01-001", { word: "zorp", topic: "여행" }),
+    word("해커스_보카-31-002", { word: "Resume", meaning: "이력서, 요약" }),
+  ];
+  const all = foldWords([...words, ...added]);
+  expect(all).toHaveLength(words.length + 1);
+  expect(all[0].also).toMatchObject([{ book: "해커스_보카", day: 31 }]);
+  expect(booksIn(all).map(bookName)).toEqual(["기본", "800점", "해커스 보카", "내 단어장"]);
+  expect(placeOf(added[0], topics)).toBe("해커스 보카 · Day 1 여행");
+  expect(daysOf(all, topics).map(([day]) => day)).toEqual([1, 6, 11, 31]);
+  expect(daysOf(all, topics, ["해커스_보카"])).toEqual([[1, "채용"], [31, ""]]);
+  expect(toggleBook(["D", "A"], "해커스_보카")).toEqual(["A", "해커스_보카", "D"]);
+  expect(toggleBook(["A", "D"], "A")).toEqual(["D"]);
 });
 
 describe("필터와 검색", () => {

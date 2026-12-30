@@ -11,7 +11,7 @@ import { SetupSkeleton } from "@/app/skeleton";
 import { openInWords, ShallowLink } from "@/app/words/shallow-link";
 import { clock } from "@/lib/clock";
 import { dueTasks, poolOf, takeTurns } from "@/lib/listening/drill";
-import { examsOf, scoreOf } from "@/lib/listening/exam";
+import { examsOf, mockTestsOf, withoutSealed } from "@/lib/listening/exam";
 import { heardIdsOf, subjectOf } from "@/lib/listening/heard";
 import { HEARD_KIND_NAMES } from "@/lib/listening/kinds";
 import { blanksOf, secondsOf, type Article } from "@/lib/listening/rules";
@@ -48,7 +48,8 @@ export function ListenPanes({ account }: { account: string }) {
   const form = id === null ? undefined : FORMS[id];
   const { heard } = usePractice();
   const tasks = useMemo(() => tasksOf(articles ?? []), [articles]);
-  const pools = useMemo(() => poolOf(tasks, heard), [tasks, heard]);
+  const tests = useMemo(() => mockTestsOf(tasks, heard), [tasks, heard]);
+  const pools = useMemo(() => poolOf(withoutSealed(tasks, tests), heard), [tasks, tests, heard]);
   const [again, setAgain] = useState<readonly Task[] | null>(null);
   const [solved, setSolved] = useState<readonly Solved[] | null>(null);
   const title = article?.title ?? (form ? formTitle(form) : "듣기");
@@ -65,7 +66,7 @@ export function ListenPanes({ account }: { account: string }) {
       />
     );
   }
-  if (articles && form && tasks.length > 0) return <PartPractice key={id} form={form} pools={pools} listening={listening} />;
+  if (articles && form && tasks.length > 0) return <PartPractice key={id} form={form} pools={pools} tests={tests} listening={listening} />;
   if (again) {
     const reset = () => {
       setAgain(null);
@@ -234,7 +235,7 @@ function Parts({ pools, heard, onAgain }: { pools: Pools; heard: PracticeHistory
       <ShallowLink className="lc" href="/listen/lc">
         <span>
           <b>LC 모의시험</b>
-          <small>{lastExam ? `지난 예상 점수 ${scoreText(scoreOf(lastExam.parts))}` : "실제 비율대로 풀고 예상 점수를 봐요"}</small>
+          <small>{lastExam ? `지난 예상 점수 ${scoreText(lastExam.parts)}` : "실제 비율대로 풀고 예상 점수를 봐요"}</small>
         </span>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9.5 6l6 6-6 6" />

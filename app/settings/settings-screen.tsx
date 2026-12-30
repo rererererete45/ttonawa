@@ -26,7 +26,7 @@ import type { CopyState } from "@/lib/study/study";
 import { InputError } from "@/lib/words/input";
 import { placesOf } from "@/lib/words/places";
 import type { Book, Word } from "@/lib/words/rules";
-import { BOOK_NAMES, BOOKS, booksIn } from "@/lib/words/view";
+import { bookName, booksIn, toggleBook } from "@/lib/words/view";
 
 const number = new Intl.NumberFormat("ko-KR");
 
@@ -292,12 +292,10 @@ function SettingsFields({ settings, words, offline, busy, onEdit, onSave }: Fiel
                   checked={books.includes(book)}
                   onChange={() => {
                     onEdit();
-                    setBooks((before) =>
-                      BOOKS.filter((each) => before.includes(each) !== (each === book)),
-                    );
+                    setBooks((before) => toggleBook(before, book));
                   }}
                 />
-                {BOOK_NAMES[book]}
+                {bookName(book)}
               </label>
             ))}
           </div>

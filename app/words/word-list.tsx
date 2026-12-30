@@ -6,8 +6,8 @@ import {
 import { flushSync } from "react-dom";
 import type { Word, WordsResponse } from "@/lib/words/rules";
 import {
-  BOOK_NAMES, BOOKS, booksIn, countSkipped, filterWords, groupSkipped, hasDayTopic, listPos, NO_FILTER, placeOf,
-  visibleRange, type Filter, type Topics,
+  bookName, booksIn, countSkipped, daysOf, filterWords, groupSkipped, hasDayTopic, listPos, NO_FILTER, placeOf,
+  sortBooks, visibleRange, type Filter, type Topics,
 } from "@/lib/words/view";
 import { Bone, Skeleton } from "@/app/skeleton";
 import { LoadStatus } from "./load-status";
@@ -26,11 +26,10 @@ export function WordList({ opened }: { opened: string | null }) {
   const found = useMemo(() => filterWords(words ?? [], applied), [words, applied]);
   const pos = useMemo(() => listPos(words ?? []), [words]);
   // 내 단어장은 비어 있어도 보여 준다. 나머지 책은 시트에 넣은 뒤에 보인다.
-  const books = useMemo(() => {
-    const filled = booksIn(words ?? []);
-    return BOOKS.filter((book) => book === "D" || filled.includes(book));
-  }, [words]);
-  const days = useMemo(() => [...topics].sort(([a], [b]) => a - b), [topics]);
+  const books = useMemo(() => sortBooks([...booksIn(words ?? []), "D"]), [words]);
+  const days = useMemo(
+    () => daysOf(words ?? [], topics, filter.book ? [filter.book] : null), [words, topics, filter.book],
+  );
   const change = (part: Partial<Filter>) => setFilter((before) => ({ ...before, ...part }));
   const filtered = applied.book || applied.day || applied.pos || applied.query.trim();
 
@@ -92,12 +91,16 @@ export function WordList({ opened }: { opened: string | null }) {
                 <select
                   aria-label="책"
                   value={filter.book}
-                  onChange={(event) => change({ book: event.target.value as Filter["book"] })}
+                  onChange={(event) => {
+                    const book = event.target.value;
+                    const has = book === "" || daysOf(words ?? [], topics, [book]).some(([day]) => day === filter.day);
+                    change({ book, ...(!has && { day: 0 }) });
+                  }}
                 >
                   <option value="">모든 책</option>
                   {books.map((book) => (
                     <option key={book} value={book}>
-                      {BOOK_NAMES[book]}
+                      {bookName(book)}
                     </option>
                   ))}
                 </select>

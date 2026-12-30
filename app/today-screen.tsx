@@ -12,6 +12,7 @@ import { PLACES, SETTINGS_ICON } from "./places";
 import { LanguageSwitch, useLanguage } from "./language";
 import { memorizedText, minutesOf, NothingLeft, PaceNotice, PlanWaiting, startLabel } from "./plan-summary";
 import { MoveLink } from "./move-link";
+import { dayOf } from "@/lib/practice/rules";
 import { usePractice } from "./practice";
 import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
@@ -211,7 +212,7 @@ function PracticeTile() {
         {!plan
           ? "\u00a0"
           : plan.left > 0
-            ? `${plan.day ? `Day ${plan.day}, ` : ""}${plan.left}문제 남음`
+            ? `${plan.next ? `${dayOf(plan.next)}, ` : ""}${plan.left}문제 남음`
             : plan.done > 0 ? "오늘 몫을 마쳤어요" : "오늘은 없어요"}
       </span>
       {plan && total > 0 && (
