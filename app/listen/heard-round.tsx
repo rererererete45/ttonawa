@@ -19,7 +19,7 @@ import { LETTERS } from "@/lib/practice/rules";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import { ListenProblem } from "./listen-problem";
 import type { Listening } from "./use-listening";
-import { usePlayer, usePlaying } from "./use-player";
+import { useClip, usePlaying } from "./use-player";
 
 const LEAVE = {
   title: "문제 풀기를 끝낼까요?",
@@ -27,25 +27,37 @@ const LEAVE = {
   stay: "계속 풀기",
   go: "끝내기",
 };
+/** 미리 받아 두는 문제 수 */
+const AHEAD = 3;
 /** 채점한 직후의 입력은 앞의 것을 두 번 누른 것으로 보고 받지 않는다. */
 const SETTLE_MS = 300;
 
 /** Part 1과 2를 하나씩 듣고 푼다. 글은 답한 뒤에만 보인다. */
 export function HeardScreen({
-  items, audioOf, onClose,
+  items, clipOf, onClose, onDone, later = 0, session,
 }: {
   items: readonly HeardItem[];
-  audioOf: Listening["audioOf"];
+  clipOf: Listening["clipOf"];
   onClose: () => void;
+  /** 이어서 할 것이 있으면 결과를 보이지 않고 넘긴다. */
+  onDone?: (answers: readonly HeardAnswer[]) => void;
+  /** 이 뒤에 이어질 문제 수. 남은 문제에 함께 센다. */
+  later?: number;
+  /** 다른 화면과 한 번의 풀이로 묶을 번호 */
+  session?: string;
 }) {
   const [round, setRound] = useState<HeardRound>(() => startHeard(items));
   const [run, setRun] = useState(() => ({
-    session_id: crypto.randomUUID(), scope: "range" as const, device: deviceOf(navigator.userAgent),
+    session_id: session ?? crypto.randomUUID(), scope: "range" as const, device: deviceOf(navigator.userAgent),
   }));
   const { recorder } = useRecords();
   const { dialog, leave } = useLeaveGuard(round.phase !== "done", LEAVE, onClose);
   const item = round.queue[0] ?? round.answers.at(-1)!.item;
-  const { player, problem, retry } = usePlayer(item.article, audioOf);
+  const { player, problem, retry } = useClip(item, clipOf);
+  // 섞어 풀면 문제마다 음원이 다르다. 푸는 동안 다음 것들을 받아 두어 기다리지 않게 한다.
+  useEffect(() => {
+    for (const { article, from, to } of round.queue.slice(1, 1 + AHEAD)) void clipOf(article, from, to);
+  }, [round.queue, clipOf]);
 
   const solving = round.phase !== "done";
   useEffect(() => {
@@ -70,13 +82,14 @@ export function HeardScreen({
   }
   const answered = round.phase === "answered" ? round.answers.at(-1)! : null;
   const turn = round.answers.length - (answered ? 1 : 0);
-  const left = round.queue.length - (answered && (answered.correct || item.part === 2) ? 1 : 0);
+  const left = later + round.queue.length - (answered && (answered.correct || item.part === 2) ? 1 : 0);
+  const total = later + round.total;
   return (
     <main className="quiz round heard" data-phase={round.phase}>
       <header>
         <div className="track">
-          <div className="track-bar" role="img" aria-label={`${round.total}문제 중 ${round.total - left}문제 풂`}>
-            <i data-kind="clean" style={{ flexGrow: round.total - left }} />
+          <div className="track-bar" role="img" aria-label={`${total}문제 중 ${total - left}문제 풂`}>
+            <i data-kind="clean" style={{ flexGrow: total - left }} />
             <i data-kind="fresh" style={{ flexGrow: left }} />
           </div>
           <p>
@@ -112,7 +125,9 @@ export function HeardScreen({
           }}
           onNext={() => {
             player?.stop();
-            setRound(nextHeard(round));
+            const next = nextHeard(round);
+            if (next.phase === "done" && onDone) onDone(next.answers);
+            else setRound(next);
           }}
         />
       )}
@@ -121,7 +136,24 @@ export function HeardScreen({
   );
 }
 
-const PART_TITLES = { 1: "문장을 듣고 뜻을 고르세요", 2: "이어질 말로 알맞은 것을 고르세요" } as const;
+/** 문제를 푸는 방법 */
+export const askOf = ({ part, scene }: Pick<HeardItem, "part" | "scene">): string =>
+  part === 2 ? "이어질 말로 알맞은 것을 고르세요" : scene ? "이 장면을 바르게 말한 것을 고르세요" : "문장을 듣고 뜻을 고르세요";
+/** 듣고 글자로 고르는 문제의 보기 수. 뜻을 읽고 고르는 문제면 0 */
+export const lettersOf = ({ part, scene, options }: HeardItem): number => (part === 2 ? 3 : scene ? options.length : 0);
+
+/** 지금 무엇을 읽어 주는지만 보여 준다. 글은 답한 뒤에 나온다. */
+export function Waves({ item: { article: { lines }, part, scene, from, to }, now }: { item: HeardItem; now: number }) {
+  return (
+    <ol className="waves" aria-hidden="true">
+      {lines.slice(from, to + 1).map((line, at) => (
+        <li key={line.line_id} data-now={now === from + at}>
+          {part === 1 ? (scene ? LETTERS[at] : "문장") : at === 0 ? "질문" : LETTERS[at - 1]}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Question({
   item, player, answered, onAnswer, onNext,
@@ -132,7 +164,7 @@ function Question({
   onAnswer: (picked: number | null, ms: number) => void;
   onNext: () => void;
 }) {
-  const { article: { lines }, part, from, to, options, note } = item;
+  const { article: { lines }, part, from, to, options, note, scene } = item;
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   const shownAt = useRef(0);
   const next = useRef<HTMLButtonElement>(null);
@@ -161,7 +193,8 @@ function Question({
     onAnswer(at, watch.read());
   };
   const goOn = () => answered && settled() && onNext();
-  const count = part === 1 ? options.length : 3;
+  const letters = lettersOf(item);
+  const count = letters || options.length;
 
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
   useEffect(() => {
@@ -194,7 +227,7 @@ function Question({
                 {heardLines.map((line, at) => (
                   <HeardLine
                     key={line.line_id} line={line} now={playing.line === from + at}
-                    mark={part === 1 || at === 0 ? null : isRight(item, at - 1) ? "right" : at - 1 === answered.picked ? "wrong" : null}
+                    mark={markOf(item, at, answered.picked)}
                     onPlay={() => {
                       player?.setRate(1);
                       void player?.play(from + at, from + at);
@@ -204,14 +237,9 @@ function Question({
               </ol>
             ) : (
               <>
-                <p className="ask">{PART_TITLES[part]}</p>
-                <ol className="waves" aria-hidden="true" data-count={heardLines.length}>
-                  {heardLines.map((line, at) => (
-                    <li key={line.line_id} data-now={playing.line === from + at}>
-                      {part === 1 ? "문장" : at === 0 ? "질문" : LETTERS[at - 1]}
-                    </li>
-                  ))}
-                </ol>
+                <p className="ask">{askOf(item)}</p>
+                {scene && <p className="scene">{scene}</p>}
+                <Waves item={item} now={playing.line} />
               </>
             )}
             {answered && note && <p className="note">{note}</p>}
@@ -227,7 +255,7 @@ function Question({
             천천히 듣기
           </button>
         </div>
-        <ol className={part === 1 ? "options meanings" : "options letters"}>
+        <ol className={letters ? "options letters" : "options meanings"} data-count={letters || undefined}>
           {Array.from({ length: count }, (_, at) => {
             const mark = !answered ? null : isRight(item, at) ? "O" : at === answered.picked ? "X" : null;
             return (
@@ -236,7 +264,7 @@ function Question({
                   type="button" aria-disabled={answered !== null} data-picked={answered?.picked === at} data-mark={mark}
                   onClick={() => pick(at)}
                 >
-                  {part === 1 ? <span>{options[at]}</span> : <span className="number">{LETTERS[at]}</span>}
+                  {letters ? <span className="number">{LETTERS[at]}</span> : <span>{options[at]}</span>}
                   {mark && <Mark mark={mark} />}
                 </button>
               </li>
@@ -255,6 +283,12 @@ function Question({
       </div>
     </>
   );
+}
+
+/** 들려준 줄 가운데 몇 번째가 정답이고 내가 고른 답인지. 묻는 말이면 null */
+export function markOf(item: HeardItem, at: number, picked: number | null): "right" | "wrong" | null {
+  const choice = item.part === 2 ? at - 1 : item.scene ? at : -1;
+  return choice < 0 ? null : isRight(item, choice) ? "right" : choice === picked ? "wrong" : null;
 }
 
 /** 답한 뒤에 보이는 대본 한 줄. 누르면 그 줄만 다시 들린다. */
@@ -317,7 +351,7 @@ function HeardResult({
             <p className="hint">3일 뒤부터 듣기 목록의 다시 풀 문제에 나와요. 서로 다른 날에 두 번 맞히면 빠져요.</p>
             <ul className="missed-questions">
               {missed.map(({ item: { article: { lines }, line_id, from, answer, also, part, note } }) => {
-                const asked = lines[from];
+                const asked = lines.find((line) => line.line_id === line_id) ?? lines[from];
                 const rights = part === 2 ? [answer, ...also].map((at) => ({ at, line: lines[from + 1 + at] })) : [];
                 return (
                   <li key={line_id}>

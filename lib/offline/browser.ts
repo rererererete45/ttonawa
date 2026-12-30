@@ -1,6 +1,6 @@
 // 이 기기에 저장한 것(단어, 실전 문제와 화면)을 지금 로그인한 계정에 맞춘다.
 import type { Settings } from "@/lib/settings/rules";
-import { openDeviceWords, type KeptJapanese, type KeptListening, type KeptQuestions, type KeptWords } from "@/lib/words/device-words";
+import { openDeviceWords, type KeptClip, type KeptJapanese, type KeptListening, type KeptQuestions, type KeptSounds, type KeptWords } from "@/lib/words/device-words";
 import { deletePages, withPagesLock } from "./pages";
 
 const deviceWords = openDeviceWords();
@@ -79,7 +79,15 @@ export const listeningDevice = {
     await claimDevice(account);
     await deviceWords.saveAudio(account, id, audio);
   },
-  async keptAudio(account: string): Promise<string[]> {
+  async loadClip(account: string, key: string): Promise<KeptClip | null> {
+    await claimDevice(account);
+    return deviceWords.loadClip(account, key);
+  },
+  async keepClip(account: string, key: string, clip: KeptClip): Promise<void> {
+    await claimDevice(account);
+    await deviceWords.saveClip(account, key, clip);
+  },
+  async keptAudio(account: string): Promise<KeptSounds> {
     await claimDevice(account);
     return deviceWords.keptAudio(account);
   },

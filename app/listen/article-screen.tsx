@@ -52,7 +52,7 @@ const GUIDES: Record<ToeicPart, readonly string[]> = {
 };
 
 export function ArticleScreen({
-  article, next, book: volume, audioOf,
+  article, next, book: volume, audioOf, clipOf,
 }: {
   article: Article;
   /** 이어서 볼 편 */
@@ -60,6 +60,7 @@ export function ArticleScreen({
   /** 같은 책의 편들. 짧은 편의 빈칸 보기를 여기서 채운다. */
   book: readonly Article[];
   audioOf: Listening["audioOf"];
+  clipOf: Listening["clipOf"];
 }) {
   const { lines, title, terms, book, no, unit } = article;
   const part = toeicPartOf(article);
@@ -110,7 +111,7 @@ export function ArticleScreen({
   if (quizzing && (part === 1 || part === 2)) {
     return (
       <HeardScreen
-        items={itemsOf(article, createRandom(crypto.getRandomValues(new Uint32Array(1))[0]))} audioOf={audioOf}
+        items={itemsOf(article, createRandom(crypto.getRandomValues(new Uint32Array(1))[0]))} clipOf={clipOf}
         onClose={() => setQuizzing(false)}
       />
     );

@@ -7,7 +7,7 @@ import { createRandom } from "@/lib/quiz/random";
 import { historyOf } from "@/lib/study/history";
 import { sampleLine } from "./fixture";
 import {
-  answerHeard, heardEntry, heardIdsOf, isDue, itemsOf, nextHeard, partStats, setEntries, startHeard, subjectOf,
+  answerHeard, heardEntry, heardIdsOf, isDue, itemOf, itemsOf, nextHeard, partStats, scenesOf, setEntries, startHeard, subjectOf,
   type HeardRound,
 } from "./heard";
 import type { Article, ListenQuestion, Role } from "./rules";
@@ -44,6 +44,22 @@ test("Part 2는 물음부터 C까지 이어서 틀고, 보기 셋이 없는 문�
   expect(heardIdsOf(replies)).toEqual(["L9-01-001", "L9-01-005"]);
   expect(heardIdsOf(talk)).toEqual(["L9-01-003", "L9-01-004"]);
   expect([heardIdsOf(article("표현", ["", ""])), itemsOf(talk, createRandom(1))]).toEqual([[], []]);
+});
+
+test("사진에 딸린 문장은 모두 듣고 장면에 맞는 것을 고르고, 틀리면 그 문장만 다시 낸다", () => {
+  const scenes = scenesOf(photo);
+  // 보기가 둘뿐인 뒤의 사진은 빠진다.
+  expect(scenes.map(({ line_id, from, to, answer, scene }) => [line_id, from, to, answer, scene])).toEqual(
+    [1, 2, 3, 4].map((no) => [`L9-01-00${no}`, 0, 3, no - 1, `뜻 ${no}`]));
+  const twins = { ...photo, lines: photo.lines.map((line, at) => ({ ...line, ko: at < 2 ? "같은 뜻" : line.ko })) };
+  expect(scenesOf(twins).map(({ answer }) => answer)).toEqual([2, 3]);
+  const item = itemOf(photo, "L9-01-002", createRandom(1))!;
+  expect(item).toMatchObject({ scene: "뜻 2", options: ["뜻 1", "뜻 2", "뜻 3", "뜻 4"], again: { scene: "", from: 1, to: 1 } });
+  const next = nextHeard(answerHeard(startHeard([item]), 0, 900));
+  expect(next.queue).toEqual([item.again]);
+  expect(itemOf(photo, "L9-01-005", createRandom(1))).toMatchObject({ scene: "", from: 4, to: 4 });
+  expect(itemOf(replies, "L9-01-005", createRandom(1))).toMatchObject({ part: 2, from: 4, to: 7 });
+  expect(itemOf(replies, "L9-01-009", createRandom(1))).toBeNull();
 });
 
 const solve = (round: HeardRound, right: boolean) => {

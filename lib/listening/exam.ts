@@ -1,4 +1,4 @@
-// 실제 토익처럼 문제 수와 유형을 맞춘 듣기 시험과 예상 점수 (명세서 6.6)
+// 실제 토익처럼 문제 수와 유형을 맞춘 듣기 시험과 예상 점수 (명세서 6.7)
 import { isHeard, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import type { PracticeHistory } from "@/lib/practice/history";
 import { shuffle, type Random } from "@/lib/quiz/random";
@@ -6,7 +6,7 @@ import { addDays, kstDay } from "@/lib/time";
 import { least, MIX, shareOut, spread } from "./drill";
 import type { HeardKind } from "./kinds";
 import type { ToeicPart } from "./rules";
-import { countOf, type Level, type Task } from "./tasks";
+import { FORGET_DAYS, isForExam, type Level, type Task } from "./tasks";
 
 /** 한 파트만 보는 시험이나, LC 전체 */
 export type Form = ToeicPart | "lc";
@@ -30,8 +30,6 @@ export const partsOf = (form: Form, size: number): Partial<Record<ToeicPart, num
 
 /** 난이도의 비율. 시험마다 어려운 정도가 달라지면 지난 점수와 견줄 수 없으므로 늘 같게 맞춘다. */
 const LEVELS: readonly Level[] = [2, 1, 2, 3, 2, 1, 2, 3, 2, 1];
-/** 이만큼 지나지 않은 문제는 소리를 기억할 수 있어 되도록 내지 않는다. */
-const FORGET_DAYS = 14;
 /** Part 3과 4에서 표나 지도를 보고 푸는 세트의 비율. 실제로 13세트 중 3세트, 10세트 중 2세트이고 끝에 나온다. */
 const GRAPHICS: Record<3 | 4, number> = { 3: 3 / 13, 4: 2 / 10 };
 
@@ -70,7 +68,9 @@ export function composeExam({
       const level = LEVELS[turn % LEVELS.length];
       const found = least(
         pool.filter(({ task }) => !used.has(task.group) && fits(task)),
-        ({ task }) => groups.get(task.group)! * 100 + Math.abs(task.level - level) * 10 + (articles.get(task.article.id) ?? 0),
+        ({ task }) =>
+          groups.get(task.group)! * 1000 + (isForExam(task) ? 0 : 15) + Math.abs(task.level - level) * 10 +
+          (articles.get(task.article.id) ?? 0),
       )?.task;
       if (!found) return [];
       turn += 1;
@@ -186,5 +186,3 @@ export function examsOf(entries: readonly LogEntry[]): Exam[] {
     }];
   }).sort((a, b) => b.time - a.time);
 }
-
-export { countOf };

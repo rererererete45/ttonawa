@@ -8,7 +8,7 @@ const RATES: Record<number, readonly number[]> = {
 const KBPS_1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const KBPS_2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 
-interface Frames {
+export interface Frames {
   offsets: number[];
   sizes: number[];
   rate: number;
@@ -16,14 +16,28 @@ interface Frames {
   samples: number;
   channels: number;
   isVariable: boolean;
+  /** 첫 소리 조각의 비트레이트 */
+  kbps: number;
+  /** 앞에서 버리는 소리의 수. 만든 프로그램이 머리 조각에 적어 두면 브라우저가 그만큼 건너뛰고 0초로 센다. */
+  skip: number;
 }
+
+/** 머리 조각(Xing, Info)에 적힌, 앞에 덧붙은 빈 소리의 길이. 크롬이 쓰는 ffmpeg가 세는 방법과 같다. */
+function skipOf(bytes: Uint8Array, tag: number): number {
+  const flags = bytes[tag + 7];
+  const at = tag + 8 + (flags & 1 ? 4 : 0) + (flags & 2 ? 4 : 0) + (flags & 4 ? 100 : 0) + (flags & 8 ? 4 : 0) + 21;
+  return ((bytes[at] ?? 0) << 4 | (bytes[at + 1] ?? 0) >> 4) + 529;
+}
+
+/** 앞에 붙은 제목 따위(ID3)의 길이. 없으면 0 */
+export const titleLength = (bytes: Uint8Array): number =>
+  bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33
+    ? 10 + ((bytes[6] << 21) | (bytes[7] << 14) | (bytes[8] << 7) | bytes[9]) : 0;
 
 /** mp3를 조각으로 나눈다. mp3가 아니거나 조각의 모양이 도중에 바뀌면 null */
 export function framesOf(bytes: Uint8Array): Frames | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  // 앞에 붙은 제목 따위(ID3)는 건너뛴다.
-  let at = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33
-    ? 10 + ((bytes[6] << 21) | (bytes[7] << 14) | (bytes[8] << 7) | bytes[9]) : 0;
+  let at = titleLength(bytes);
   let found: Frames | null = null;
   const speeds = new Set<number>();
   while (at + 4 <= bytes.length) {
@@ -40,15 +54,19 @@ export function framesOf(bytes: Uint8Array): Frames | null {
     if (at + size > bytes.length) break;
     const channels = ((head >>> 6) & 3) === 3 ? 1 : 2;
     if (!found) {
-      found = { offsets: [], sizes: [], rate, samples, channels, isVariable: false };
+      found = { offsets: [], sizes: [], rate, samples, channels, isVariable: false, kbps, skip: 0 };
       // 첫 조각에 소리 대신 길이를 적어 두는 일이 많다. 소리가 아니므로 뺀다.
       const tag = version === 3 ? (channels === 1 ? 21 : 36) : channels === 1 ? 13 : 21;
       const name = String.fromCharCode(...bytes.subarray(at + tag, at + tag + 4));
       if (name === "Xing" || name === "Info") {
+        found.skip = skipOf(bytes, at + tag);
+        // Xing은 비트레이트가 바뀌는 음원에 붙는다. 앞부분만 받았을 때도 알 수 있다.
+        if (name === "Xing") found.isVariable = true;
         at += size;
         continue;
       }
     }
+    if (found.sizes.length === 0) found.kbps = kbps;
     if (found.rate !== rate || found.samples !== samples) return null;
     found.offsets.push(at);
     found.sizes.push(size);
@@ -56,7 +74,7 @@ export function framesOf(bytes: Uint8Array): Frames | null {
     at += size;
   }
   if (!found || found.sizes.length === 0) return null;
-  return { ...found, isVariable: speeds.size > 1 };
+  return { ...found, isVariable: found.isVariable || speeds.size > 1 };
 }
 
 type Part = number[] | Uint8Array;

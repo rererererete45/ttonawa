@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { exactAudio } from "@/lib/listening/exact";
-import { filled, type Article, type ListeningResponse } from "@/lib/listening/rules";
+import { trimClip } from "@/lib/listening/clip";
+import { AUDIO_AT, filled, type Article, type ListeningResponse } from "@/lib/listening/rules";
 import { listeningDevice } from "@/lib/offline/browser";
 import { askPacked, readJson, UNREADABLE } from "@/lib/packed";
 
@@ -13,6 +14,18 @@ const SLOW_MS = 1_500;
 const RECHECK_MS = 10 * 60_000;
 
 export type Problem = { kind: "signed_out" } | { kind: "offline" } | { kind: "error"; message: string };
+
+/** 틀 준비가 된 소리. offset은 이 소리의 0초가 음원 전체의 몇 초인가 */
+export interface Sound {
+  audio: Blob;
+  offset: number;
+}
+/** 부분만 받을 때 앞뒤로 더 받는 시간(초). 자른 자리의 첫 조각은 소리가 온전하지 않다. */
+const MARGIN = 1;
+/** 필요한 부분이 음원의 이만큼을 넘으면 전체를 받는다. */
+const WHOLE_FROM = 0.6;
+/** 메모리에 두는 부분의 수 */
+const CLIPS = 60;
 
 async function request(path: string, headers: Record<string, string> = {}): Promise<Response | Problem> {
   try {
@@ -37,8 +50,14 @@ interface State {
   slow: boolean;
   /** 음원이 기기에 있는 track */
   saved: ReadonlySet<string>;
+  /** 음원의 일부만 있는 것 */
+  clips: ReadonlySet<string>;
 }
-const NOTHING: State = { body: null, problem: null, slow: false, saved: new Set() };
+const NOTHING: State = { body: null, problem: null, slow: false, saved: new Set(), clips: new Set() };
+
+const spanOf = ({ lines }: Article, from: number, to: number): [number, number] =>
+  [Math.max(0, lines[from].start - MARGIN), lines[to].end + MARGIN];
+const clipKey = ({ track }: Article, [start, end]: readonly [number, number]): string => `${track}:${start.toFixed(2)}-${end.toFixed(2)}`;
 
 /** 글이 2MB라 메뉴를 옮길 때마다 기기에서 꺼내지 않는다. 앱이 켜져 있는 동안 하나만 둔다. */
 class ListeningStore {
@@ -48,6 +67,7 @@ class ListeningStore {
   private opened: Promise<void> | null = null;
   private reading: Promise<void> | null = null;
   private readonly listeners = new Set<() => void>();
+  private readonly clips = new Map<string, Promise<Sound | Problem>>();
 
   constructor(readonly account: string) {}
 
@@ -76,6 +96,57 @@ class ListeningStore {
     if (!(response instanceof Response)) return response;
     const received = await response.blob().catch(() => null);
     if (!received || received.size !== Number(response.headers.get("x-audio-bytes") ?? received.size)) return { kind: "offline" };
+    return this.keepWhole(id, received);
+  }
+
+  /**
+   * 몇 줄만 트는 데 필요한 부분. 여러 교재를 섞어 풀 때 문제마다 긴 음원을 다 받지 않는다. 먼저 받아 두려고
+   * 부른 것과 지금 틀려고 부른 것이 겹치면 한 번만 받는다.
+   */
+  clipOf(article: Article, from: number, to: number): Promise<Sound | Problem> {
+    const [start, end] = spanOf(article, from, to);
+    const key = clipKey(article, [start, end]);
+    const known = this.clips.get(key);
+    if (known) return known;
+    const found = this.findClip(article.track, key, start, end);
+    // 메모리에는 시험 한 번의 몫만 둔다. 나머지는 기기에 있다.
+    if (this.clips.size >= CLIPS) this.clips.delete(this.clips.keys().next().value!);
+    this.clips.set(key, found);
+    void found.then((sound) => ("audio" in sound ? undefined : this.clips.delete(key)));
+    return found;
+  }
+
+  private async findClip(track: string, key: string, start: number, end: number): Promise<Sound | Problem> {
+    const whole = await listeningDevice.loadAudio(this.account, track).catch(() => null);
+    if (whole) return { audio: whole, offset: 0 };
+    const kept = await listeningDevice.loadClip(this.account, key).catch(() => null);
+    if (kept) return kept;
+    const wholeOf = async (): Promise<Sound | Problem> => {
+      const audio = await this.audioOf(track);
+      return audio instanceof Blob ? { audio, offset: 0 } : audio;
+    };
+    // 어차피 거의 다 받아야 하면 전체를 받아 둔다. 그 편을 열었을 때도 쓴다.
+    const length = Math.max(0, ...(this.state.body?.articles ?? [])
+      .filter((each) => each.track === track).map(({ lines }) => lines.at(-1)?.end ?? 0));
+    if (end - start > length * WHOLE_FROM) return wholeOf();
+    const response = await request(`/api/listening/audio/${track}?from=${start.toFixed(2)}&to=${end.toFixed(2)}`);
+    if (!(response instanceof Response)) return response;
+    const at = response.headers.get(AUDIO_AT);
+    const received = await response.blob().catch(() => null);
+    if (!received || received.size !== Number(response.headers.get("x-audio-bytes") ?? received.size)) return { kind: "offline" };
+    // 비트레이트가 바뀌는 음원은 전체가 온다.
+    if (at === null) return { audio: await this.keepWhole(track, received), offset: 0 };
+    const clip = trimClip(new Uint8Array(await received.arrayBuffer()), Number(at));
+    if (!clip) return wholeOf();
+    const sound = { audio: new Blob([clip.audio], { type: "audio/mpeg" }), offset: clip.offset };
+    void listeningDevice.keepClip(this.account, key, sound).then(
+      () => this.set({ clips: new Set([...this.state.clips, key]) }),
+      () => undefined,
+    );
+    return sound;
+  }
+
+  private async keepWhole(id: string, received: Blob): Promise<Blob> {
     const audio = await exactAudio(received);
     await listeningDevice.keepAudio(this.account, id, audio).then(
       () => this.set({ saved: new Set([...this.state.saved, id]) }),
@@ -85,12 +156,12 @@ class ListeningStore {
   }
 
   private async open(): Promise<void> {
-    const [kept, audio] = await Promise.all([
+    const [kept, { tracks, clips }] = await Promise.all([
       listeningDevice.load(this.account).catch(() => null),
-      listeningDevice.keptAudio(this.account).catch(() => []),
+      listeningDevice.keptAudio(this.account).catch(() => ({ tracks: [], clips: [] })),
     ]);
     this.etag = kept?.etag ?? null;
-    this.set({ body: kept && filled(kept), saved: new Set([...audio, ...this.state.saved]) });
+    this.set({ body: kept && filled(kept), saved: new Set([...tracks, ...this.state.saved]), clips: new Set([...clips, ...this.state.clips]) });
   }
 
   private async read(): Promise<void> {
@@ -139,12 +210,16 @@ export interface Listening {
   saved: ReadonlySet<string>;
   /** 한 편의 음원. 편의 track으로 부른다. */
   audioOf: (id: string) => Promise<Blob | Problem>;
+  /** 한 편에서 from줄부터 to줄까지의 소리 */
+  clipOf: (article: Article, from: number, to: number) => Promise<Sound | Problem>;
+  /** 인터넷이 없어도 그 줄들을 틀 수 있는가 */
+  hasSound: (article: Article, from: number, to: number) => boolean;
 }
 
 export function useListening(account: string): Listening {
   // 기기 저장소는 브라우저에만 있다.
   const store = typeof window === "undefined" ? null : storeOf(account);
-  const { body, problem, slow, saved } = useSyncExternalStore(store?.subscribe ?? silent, store?.snapshot ?? nothing, nothing);
+  const { body, problem, slow, saved, clips } = useSyncExternalStore(store?.subscribe ?? silent, store?.snapshot ?? nothing, nothing);
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") store?.refresh();
@@ -158,9 +233,13 @@ export function useListening(account: string): Listening {
     };
   }, [store]);
   const audioOf = useCallback((id: string) => store!.audioOf(id), [store]);
+  const clipOf = useCallback<Listening["clipOf"]>((article, from, to) => store!.clipOf(article, from, to), [store]);
+  const hasSound = useCallback<Listening["hasSound"]>(
+    (article, from, to) => saved.has(article.track) || clips.has(clipKey(article, spanOf(article, from, to))), [saved, clips],
+  );
   const refresh = useCallback(() => store?.refresh(), [store]);
   return {
     articles: body?.articles ?? null, ready: body?.ready ?? false, skipped: body?.skipped.length ?? 0,
-    problem, slow, refresh, saved, audioOf,
+    problem, slow, refresh, saved, audioOf, clipOf, hasSound,
   };
 }

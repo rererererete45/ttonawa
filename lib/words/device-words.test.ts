@@ -132,20 +132,24 @@ test("실전 문제도 계정마다 따로 보고, 계정이 바뀌거나 로그
 test("듣기의 글과 음원은 받은 계정에만 주고, 계정이 바뀌거나 로그아웃하면 지운다", async () => {
   const device = openDeviceWords(crypto.randomUUID());
   const listening = { articles: [], skipped: [], ready: true, etag: '"1"' };
+  const nothing = { tracks: [], clips: [] };
   await device.claim("me");
   await device.saveListening("me", listening);
   await device.saveAudio("me", "9-01", new Blob(["소리"]));
   expect(await device.loadListening("me")).toEqual(listening);
   expect(await device.loadAudio("me", "9-01")).not.toBeNull();
-  expect(await device.keptAudio("me")).toEqual(["9-01"]);
+  // 한 부분만 받은 것은 전체를 받은 것과 섞이지 않는다.
+  await device.saveClip("me", "9-02:1.00-9.00", { audio: new Blob(["한 토막"]), offset: 0.98 });
+  expect(await device.loadClip("me", "9-02:1.00-9.00")).toMatchObject({ offset: 0.98 });
+  expect(await device.keptAudio("me")).toEqual({ tracks: ["9-01"], clips: ["9-02:1.00-9.00"] });
   expect(await device.loadAudio("me", "9-02")).toBeNull();
-  expect([await device.loadListening("you"), await device.loadAudio("you", "9-01"), await device.keptAudio("you")]).toEqual([null, null, []]);
+  expect([await device.loadListening("you"), await device.loadAudio("you", "9-01"), await device.loadClip("you", "9-02:1.00-9.00"), await device.keptAudio("you")]).toEqual([null, null, null, nothing]);
   await device.claim("you");
   await device.saveAudio("me", "9-02", new Blob(["늦게 온 소리"]));
   await device.claim("me");
-  expect([await device.loadListening("me"), await device.keptAudio("me")]).toEqual([null, []]);
+  expect([await device.loadListening("me"), await device.keptAudio("me")]).toEqual([null, nothing]);
   await device.saveAudio("me", "9-01", new Blob(["소리"]));
   await device.forget();
   await device.claim("me");
-  expect(await device.keptAudio("me")).toEqual([]);
+  expect(await device.keptAudio("me")).toEqual(nothing);
 });

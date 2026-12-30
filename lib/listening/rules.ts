@@ -162,6 +162,8 @@ export interface AudioPlace {
   file: string;
   bytes: readonly [number, number] | null;
 }
+/** 음원의 한 부분을 보낼 때 그 첫 바이트의 시각(초)을 적는 머리글 */
+export const AUDIO_AT = "x-audio-at";
 export function parseAudio(cell: string): AudioPlace | null {
   const [, file, from, to] = /^([\w-]{10,})(?:#(\d+)-(\d+))?$/.exec(cell.trim()) ?? [];
   if (!file) return null;

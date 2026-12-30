@@ -1,14 +1,17 @@
-// 파트별 연습에 낼 문제를 고른다 (명세서 6.6). 기록과 날짜, 씨앗이 같으면 같은 문제가 나온다.
-import { RETRY_PERCENT } from "@/lib/practice/config";
+// 파트별 연습에 낼 문제를 고른다 (명세서 6.7). 기록과 날짜, 씨앗이 같으면 같은 문제가 나온다.
 import type { PracticeHistory, Retry } from "@/lib/practice/history";
-import type { Random } from "@/lib/quiz/random";
-import { shuffle } from "@/lib/quiz/random";
+import { shuffle, type Random } from "@/lib/quiz/random";
 import { kstDay } from "@/lib/time";
+import { isDue } from "./heard";
 import type { HeardKind } from "./kinds";
-import { countOf, studyOf, type Level, type PartStudy, type Task } from "./tasks";
+import { countOf, isForExam, studyOf, type Level, type PartStudy, type Task } from "./tasks";
 
+/** 전에 틀린 문제는 이 비율(%)까지 낸다. 그 두 배를 넘게 밀리면 busy까지 늘린다. */
+const AGAIN_PERCENT = { usual: 40, busy: 60 };
 /** 다시 풀 문제를 빼고 남은 자리의 이만큼(%)을 약한 유형으로 채운다. 새 문제가 넉넉해 실전 문제보다 많이 낸다. */
 const WEAK_PERCENT = 40;
+/** 문장 하나나 문제 하나짜리 연습보다 실제 시험과 같은 모양의 문제를 먼저 낸다. 난이도 한 단계 차이보다 무겁다. */
+const NOT_REAL = 12;
 /** 새 문제 넷 가운데 하나는 지금보다 한 단계 어려운 것을 낸다. */
 const HARDER_EVERY = 4;
 
@@ -85,6 +88,12 @@ export function dueTasks(tasks: readonly Task[], heard: PracticeHistory, today: 
     .map(({ task }) => task);
 }
 
+/** 파트마다 하나씩 돌아가며 놓는다. 한 파트가 많이 밀려도 앞의 몇 개만 풀 때 다른 파트가 빠지지 않는다. */
+export function takeTurns(parts: readonly (readonly Task[])[]): Task[] {
+  const longest = Math.max(0, ...parts.map(({ length }) => length));
+  return Array.from({ length: longest }, (_, at) => parts.flatMap((tasks) => tasks[at] ?? [])).flat();
+}
+
 export function planDrill({
   tasks, study, heard, today, count, kinds = [], random,
 }: {
@@ -119,13 +128,14 @@ export function planDrill({
 
   // 1. 전에 틀려서 다시 풀 날이 된 문제. 많이 밀렸으면 더 낸다.
   const due = dueTasks(pool, heard, today);
-  const usual = Math.max(1, Math.floor((count * RETRY_PERCENT.usual) / 100));
-  const most = countOf(due) > usual * 2 ? Math.floor((count * RETRY_PERCENT.busy) / 100) : usual;
+  const usual = Math.max(1, Math.floor((count * AGAIN_PERCENT.usual) / 100));
+  const most = countOf(due) > usual * 2 ? Math.floor((count * AGAIN_PERCENT.busy) / 100) : usual;
   const again = fill(due, most);
 
   // 2. 새 문제. 같은 소리를 들은 적이 없고 지금 단계에 맞는 것부터 고른다.
   const isNew = ({ questions }: Task) => questions.every(({ id }) => !heard.has(id));
-  const fresh = shuffle(pool.filter(isNew), random);
+  const unheard = shuffle(pool.filter(isNew), random);
+  const fresh = unheard.filter((task) => !isForExam(task));
   const heardGroups = new Set(pool.filter((task) => !isNew(task)).map(({ group }) => group));
   let turn = 0;
   const pickFresh = (kind: HeardKind | null): Task[] => {
@@ -133,9 +143,16 @@ export function planDrill({
     const wanted = Math.min(3, study.level + (turn % HARDER_EVERY === 0 ? 1 : 0));
     const found = least(
       fresh.filter((task) => isFree(task) && (kind === null || task.questions.some((each) => each.kind === kind))),
-      ({ level, group, article }) =>
-        Math.abs(level - wanted) * 10 + (heardGroups.has(group) ? 5 : 0) + (usedArticles.get(article.id) ?? 0),
+      ({ level, group, article, isReal }) =>
+        Math.abs(level - wanted) * 10 + (isReal ? 0 : NOT_REAL) + (heardGroups.has(group) ? 5 : 0) + (usedArticles.get(article.id) ?? 0),
     );
+    return found ? [take(found)] : [];
+  };
+  // 다 푼 유형은 가장 오래전에 푼 것부터 다시 낸다. 오늘 푼 것은 내지 않는다.
+  const lastTime = ({ questions }: Task) => Math.max(...questions.map(({ id }) => heard.get(id)?.tries.at(-1)?.time ?? 0));
+  const olds = pool.filter((task) => !isNew(task) && kstDay(lastTime(task)) !== today).sort((a, b) => lastTime(a) - lastTime(b));
+  const pickOld = (kind: HeardKind): Task[] => {
+    const found = olds.find((task) => isFree(task) && task.questions.some((each) => each.kind === kind));
     return found ? [take(found)] : [];
   };
   const part = tasks[0]?.part ?? 2;
@@ -144,7 +161,9 @@ export function planDrill({
   const weak: Task[] = [];
   const weakRoom = weakKinds.length > 0 ? Math.floor((room * WEAK_PERCENT) / 100) : 0;
   for (let at = 0, misses = 0; countOf(weak) < weakRoom && misses < weakKinds.length; at += 1) {
-    const found = pickFresh(weakKinds[at % weakKinds.length]);
+    const kind = weakKinds[at % weakKinds.length];
+    const newOne = pickFresh(kind);
+    const found = newOne.length > 0 ? newOne : pickOld(kind);
     misses = found.length > 0 ? 0 : misses + 1;
     weak.push(...found);
   }
@@ -163,21 +182,18 @@ export function planDrill({
     natural.push(...found);
   }
 
-  // 3. 새 문제가 모자라면 밀린 것을 더 내고, 그다음은 오래전에 푼 것을 낸다. 오늘 푼 것은 내지 않는다.
-  const more = left() > 0 ? fill(due, left()) : [];
-  const lastTime = ({ questions }: Task) => Math.max(...questions.map(({ id }) => heard.get(id)?.tries.at(-1)?.time ?? 0));
-  const old = left() - countOf(more) > 0
-    ? fill(
-        pool.filter((task) => !isNew(task) && kstDay(lastTime(task)) !== today).sort((a, b) => lastTime(a) - lastTime(b)),
-        left() - countOf(more),
-      )
-    : [];
+  // 3. 새 문제가 모자라면 밀린 것을 더 내고, 그다음은 오래전에 푼 것을 낸다.
+  const more = fill(due, left());
+  const old = fill(olds, left() - countOf(more));
+  // 시험에 쓰려고 남겨 둔 것은 더 낼 것이 없을 때만 낸다.
+  natural.push(...fill(unheard, left() - countOf(more) - countOf(old)));
 
   return {
     // 앞의 몇 문제만 풀고 그만둬도 한 가지만 풀지 않게 고루 섞는다.
     tasks: spread(shuffle([...again, ...more, ...weak, ...natural, ...old], random)),
     again: countOf(again) + countOf(more), weak: countOf(weak), fresh: countOf(natural), old: countOf(old),
-    waiting: countOf(due), level: study.level,
+    waiting: due.flatMap(({ questions }) => questions).filter(({ id }) => isDue(heard, id, today)).length,
+    level: study.level,
   };
 }
 

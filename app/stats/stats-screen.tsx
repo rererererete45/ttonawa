@@ -9,8 +9,10 @@ import { usePractice, type PracticeState } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { SetupSkeleton } from "@/app/skeleton";
 import { useStudy, useToday } from "@/app/study";
+import { PART_NAMES, ScoreRows } from "@/app/listen/scores";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
+import { examsOf } from "@/lib/listening/exam";
 import { partStats } from "@/lib/listening/heard";
 import type { LogEntry } from "@/lib/logs/rules";
 import { CAUSES, causesOf, NO_PRACTICE, type Cause, type PracticeHistory } from "@/lib/practice/history";
@@ -251,11 +253,10 @@ const ADVICE: Record<Cause, string> = {
   slip: "알면서 잘못 본 문제가 가장 많아요. 답을 고르기 전에 빈칸 뒤를 한 번 더 읽어 보세요.",
 };
 
-const PART_NAMES = { 1: "사진 묘사", 2: "질의응답", 3: "대화", 4: "담화" } as const;
-
 /** 토익 듣기의 파트마다 처음에 틀린 비율 */
 function HeardParts({ entries }: { entries: readonly LogEntry[] }) {
   const parts = useMemo(() => partStats(entries), [entries]);
+  const exams = useMemo(() => examsOf(entries), [entries]);
   const solved = parts.reduce((sum, each) => sum + each.solved, 0);
   return (
     <Fold id="stats.heard" title="토익 듣기" note={`${number.format(solved)}문제 풀었어요`}>
@@ -273,6 +274,12 @@ function HeardParts({ entries }: { entries: readonly LogEntry[] }) {
           </li>
         ))}
       </ul>
+      {exams.length > 0 && (
+        <>
+          <p className="hint">시험의 LC 예상 점수와 맞힌 수예요.</p>
+          <ScoreRows exams={exams} named />
+        </>
+      )}
     </Fold>
   );
 }

@@ -161,20 +161,41 @@ export async function loadListeningTable(client: SheetsClient): Promise<Listenin
   return withQuestions(readListeningTable(pick(lines)), pick(questions));
 }
 
-/** 그 편의 음원만 준다. 시트에 적히지 않은 파일은 주소를 알아도 받을 수 없다. */
-export async function audioOf(client: SheetsClient, id: string): Promise<AudioPlace> {
+/** 시트에서 읽은 음원의 자리를 이만큼 기억한다. 문제 25개를 섞어 풀면 음원을 스물다섯 번 부르는데, 그때마다 시트를 읽지 않는다. */
+const PLACES_MS = 10 * 60_000;
+const known = new WeakMap<SheetsClient, { readAt: number; places: Promise<ReadonlyMap<string, AudioPlace>> }>();
+
+async function readPlaces(client: SheetsClient): Promise<ReadonlyMap<string, AudioPlace>> {
   const { lines } = await findTabs(client);
   const column = (tab: string, name: Column) => ({ tab, column: COLUMNS.indexOf(name) });
   const columns = lines.length === 0
     ? [] : await client.batchGet(lines.flatMap((tab) => [column(tab, "line_id"), column(tab, "audio")]));
+  const places = new Map<string, AudioPlace>();
   for (let at = 0; at < columns.length; at += 2) {
     const [ids, files] = [columns[at], columns[at + 1]];
-    const row = ids.findIndex(([cell], index) => {
+    ids.forEach(([cell], index) => {
       const key = parseLineId(String(cell ?? "").trim());
-      return key && articleIdOf(key) === id && String(files[index]?.[0] ?? "").trim() !== "";
+      const place = key && parseAudio(String(files[index]?.[0] ?? ""));
+      if (key && place && !places.has(articleIdOf(key))) places.set(articleIdOf(key), place);
     });
-    const place = row < 0 ? null : parseAudio(String(files[row][0]));
-    if (place) return place;
   }
-  throw new StoreError("not_found", "이 편의 음원이 시트에 적혀 있지 않아요.");
+  return places;
+}
+
+/** 그 편의 음원만 준다. 시트에 적히지 않은 파일은 주소를 알아도 받을 수 없다. */
+export async function audioOf(client: SheetsClient, id: string): Promise<AudioPlace> {
+  const read = () => {
+    const started = { readAt: Date.now(), places: readPlaces(client) };
+    known.set(client, started);
+    // 읽지 못한 것은 기억하지 않는다.
+    started.places.catch(() => known.get(client) === started && known.delete(client));
+    return started.places;
+  };
+  // 함께 온 요청은 먼저 시작한 읽기를 나눠 쓴다.
+  const kept = known.get(client);
+  const isFresh = kept !== undefined && Date.now() - kept.readAt < PLACES_MS;
+  // 기억한 것에 없으면 그사이 시트에 넣은 편일 수 있어 다시 읽는다.
+  const place = (isFresh ? (await kept.places).get(id) : undefined) ?? (await read()).get(id);
+  if (!place) throw new StoreError("not_found", "이 편의 음원이 시트에 적혀 있지 않아요.");
+  return place;
 }

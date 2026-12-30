@@ -189,3 +189,42 @@ test("문제 탭이 없으면 글만, 있으면 문제까지 준다", async () =
   expect((await loadListeningTable(google(lines).client))!.articles[0].questions).toEqual([]);
   expect((await loadListeningTable(google(lines, [QUESTIONS, asked()]).client))!.articles[0].questions).toHaveLength(1);
 });
+
+test("시각을 주면 그 부분만 받고, 앞부분은 한 번만 본다", async () => {
+  // 44,100Hz, 128kbps에서 늘 417바이트인 조각
+  const frame = new Uint8Array(417).fill(0x11);
+  frame.set([0xff, 0xfb, 0x90, 0x04]);
+  const file = new Uint8Array(Array.from({ length: 1000 }, () => [...frame]).flat());
+  const { files, asked } = drive(() => {
+    const [from, to] = (asked.at(-1)!.range ?? "bytes=0-").slice(6).split("-");
+    const part = file.slice(Number(from), to ? Number(to) + 1 : undefined);
+    return new Response(part, { status: asked.at(-1)!.range ? 206 : 200, headers: { "content-length": String(part.length) } });
+  });
+  const place = { file: FILE, bytes: [417 * 100, 417 * 900] } as const;
+  const second = 417 / (1152 / 44100);
+  const { at, bytes } = await files.openBetween(place, 5, 7);
+  expect(at).toBeCloseTo(5, 3);
+  expect(bytes).toBeGreaterThan(second * 2 - 2);
+  // 음원의 자리가 파일의 가운데면 그만큼 뒤에서 센다. 적힌 끝을 넘겨 받지 않는다.
+  await files.openBetween(place, 20, 60);
+  expect(asked.map(({ range }) => range)).toEqual([
+    `bytes=${417 * 100}-${417 * 100 + 16 * 1024 - 1}`,
+    `bytes=${417 * 100 + Math.floor(5 * second)}-${417 * 100 + Math.ceil(7 * second)}`,
+    `bytes=${417 * 100 + Math.floor(20 * second)}-${417 * 900}`,
+  ]);
+});
+
+test("비트레이트를 알 수 없는 음원은 전체를 주고 시각을 적지 않는다", async () => {
+  const { files, asked } = drive(() => new Response("소리가 아님", { status: asked.at(-1)!.range ? 206 : 200 }));
+  expect((await files.openBetween({ file: FILE, bytes: null }, 5, 7)).at).toBeNull();
+  expect(asked.map(({ range }) => range)).toEqual([`bytes=0-${16 * 1024 - 1}`, undefined]);
+});
+
+test("음원의 자리는 한 번 읽어 나눠 쓰고, 없는 편을 부르면 시트를 다시 읽는다", async () => {
+  const { fake, client } = google([HEADER, row(0)]);
+  const reads = () => fake.requests.filter(({ url }) => url.pathname.includes("batchGet")).length;
+  await Promise.all([audioOf(client, "9-01"), audioOf(client, "9-01"), audioOf(client, "9-01")]);
+  expect(reads()).toBe(1);
+  await expect(audioOf(client, "1-10")).rejects.toMatchObject({ code: "not_found" });
+  expect(reads()).toBe(2);
+});

@@ -44,7 +44,8 @@ export class Player {
   /** 잠금 화면이나 이어폰에서 다시 틀 때 이어 갈 자리 */
   private last = { from: 0, to: 0, shadow: false };
 
-  constructor(blob: Blob, private readonly lines: readonly Line[]) {
+  /** offset은 blob의 0초가 줄에 적힌 시각으로 몇 초인가. 음원의 한 부분만 받았을 때 쓴다. */
+  constructor(blob: Blob, private readonly lines: readonly Line[], private readonly offset = 0) {
     this.url = URL.createObjectURL(blob);
     this.audio.src = this.url;
     this.audio.preservesPitch = true;
@@ -61,10 +62,10 @@ export class Player {
     this.audio.playbackRate = rate;
   }
 
-  /** from부터 to까지 이어서 튼다. shadow면 한 줄마다 멈추고 따라 말할 시간을 준다. */
-  async play(from: number, to: number, shadow = false): Promise<void> {
+  /** from부터 to까지 이어서 튼다. shadow면 한 줄마다 멈추고 따라 말할 시간을 준다. 끝까지 틀었으면 참 */
+  async play(from: number, to: number, shadow = false): Promise<boolean> {
     this.stop();
-    if (!this.lines[from] || !this.lines[to]) return;
+    if (!this.lines[from] || !this.lines[to]) return false;
     this.last = { from, to, shadow };
     const id = this.turnId;
     if (!shadow) return this.range(id, from, to);
@@ -72,7 +73,9 @@ export class Player {
       await this.range(id, index, index, true);
       if (id === this.turnId) await this.wait(id, index);
     }
-    if (id === this.turnId) this.stop();
+    if (id !== this.turnId) return false;
+    this.stop();
+    return true;
   }
 
   /** 멈춘 줄부터 마저 튼다. */
@@ -94,24 +97,24 @@ export class Player {
     URL.revokeObjectURL(this.url);
   }
 
-  private async range(id: number, from: number, to: number, more = false): Promise<void> {
+  private async range(id: number, from: number, to: number, more = false): Promise<boolean> {
     const { audio, lines } = this;
     const begin = rangeOf(lines, from)[0];
     const finish = rangeOf(lines, to)[1];
-    audio.currentTime = begin;
+    audio.currentTime = Math.max(0, begin - this.offset);
     this.set({ line: from, word: -1, playing: true, turn: null });
     try {
       await audio.play();
     } catch {
       // 소리를 막아 둔 브라우저이거나 바로 멈췄다.
       if (id === this.turnId) this.stop();
-      return;
+      return false;
     }
     await new Promise<void>((resolve) => {
       // 화면이 꺼지면 그리기는 멈추지만 timeupdate는 온다. 끝나는 때는 둘 다로 본다.
       const check = () => {
         if (id !== this.turnId) return end();
-        const now = audio.currentTime;
+        const now = audio.currentTime + this.offset;
         if (now >= finish || audio.ended) return end();
         const at = lines.findLastIndex(({ start }, index) => index >= from && index <= to && now >= start - LEAD);
         const line = Math.max(from, at);
@@ -139,9 +142,10 @@ export class Player {
       audio.addEventListener("ended", check);
       frame = requestAnimationFrame(draw);
     });
-    if (id !== this.turnId) return;
+    if (id !== this.turnId) return false;
     audio.pause();
     if (!more) this.stop();
+    return true;
   }
 
   private async wait(id: number, line: number): Promise<void> {

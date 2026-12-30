@@ -36,7 +36,9 @@ export interface DeviceWords {
   loadAudio: (account: string, id: string) => Promise<Blob | null>;
   saveAudio: (account: string, id: string, audio: Blob) => Promise<void>;
   /** 음원을 저장해 둔 편의 번호 */
-  keptAudio: (account: string) => Promise<string[]>;
+  keptAudio: (account: string) => Promise<KeptSounds>;
+  loadClip: (account: string, key: string) => Promise<KeptClip | null>;
+  saveClip: (account: string, key: string, clip: KeptClip) => Promise<void>;
   /** 로그아웃할 때 모두 지운다. 다시 로그인하기 전에는 늦게 온 단어도 저장하지 않는다. */
   forget: () => Promise<void>;
 }
@@ -63,11 +65,25 @@ interface OwnedAudio {
   audio: Blob;
 }
 const AUDIO = "audio:";
+/** 음원의 한 부분. 0초가 전체의 offset초다. */
+export interface KeptClip {
+  audio: Blob;
+  offset: number;
+}
+/** 기기에 있는 음원의 이름들. 전체가 있는 것과 일부만 있는 것 */
+export interface KeptSounds {
+  tracks: string[];
+  clips: string[];
+}
+interface OwnedClip extends KeptClip {
+  account: string;
+}
+const CLIP = "clip:";
 
 interface Schema extends DBSchema {
   kept: {
-    key: "owner" | "words" | "settings" | "questions" | "listening" | "japanese" | `${typeof AUDIO}${string}`;
-    value: string | KeptWords | KeptSettings | OwnedQuestions | OwnedListening | OwnedJapanese | OwnedAudio;
+    key: "owner" | "words" | "settings" | "questions" | "listening" | "japanese" | `${typeof AUDIO}${string}` | `${typeof CLIP}${string}`;
+    value: string | KeptWords | KeptSettings | OwnedQuestions | OwnedListening | OwnedJapanese | OwnedAudio | OwnedClip;
   };
 }
 
@@ -168,11 +184,17 @@ export function openDeviceWords(name = "ttonawa.words"): DeviceWords {
         return kept?.account === account ? kept.audio : null;
       }),
     saveAudio: (account, id, audio) => put(account, `${AUDIO}${id}`, { account, audio }),
+    loadClip: (account, key) =>
+      attempt(async (db) => {
+        const kept = (await db.get("kept", `${CLIP}${key}`)) as OwnedClip | undefined;
+        return kept?.account === account ? { audio: kept.audio, offset: kept.offset } : null;
+      }),
+    saveClip: (account, key, clip) => put(account, `${CLIP}${key}`, { ...clip, account }),
     keptAudio: (account) =>
       attempt(async (db) => {
-        if ((await db.get("kept", "owner")) !== account) return [];
-        const keys = await db.getAllKeys("kept");
-        return keys.filter((key) => key.startsWith(AUDIO)).map((key) => key.slice(AUDIO.length));
+        const keys = (await db.get("kept", "owner")) === account ? await db.getAllKeys("kept") : [];
+        const after = (first: string) => keys.filter((key) => key.startsWith(first)).map((key) => key.slice(first.length));
+        return { tracks: after(AUDIO), clips: after(CLIP) };
       }),
     forget: () => attempt((db) => db.clear("kept")),
   };
