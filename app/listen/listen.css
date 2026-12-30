@@ -41,6 +41,10 @@
   padding: 0 0 0.5rem;
 }
 
+.part {
+  gap: 0;
+}
+
 .part > h4 {
   margin: 0.5rem 1rem 0;
   color: var(--accent);
