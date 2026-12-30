@@ -65,8 +65,8 @@ test("잊어 가는 곡선은 100%에서 시작해 내려가고, 안정도만큼
   for (const [index, { recall }] of curve.entries()) {
     if (index > 0) expect(recall).toBeLessThan(curve[index - 1].recall);
   }
-  // 짧은 곡선에서도 같은 날이 두 번 나오지 않는다.
-  expect(curveOf(schedule, 4).map(({ away }) => away)).toEqual([0, 1, 2, 3, 4]);
+  // 가파른 앞쪽을 더 촘촘히 잰다.
+  expect(curveOf(schedule, 4, 4).map(({ away }) => away)).toEqual([0, 0.25, 1, 2.25, 4]);
   const due = curveOf(schedule, Math.round(schedule.stability), 1).at(-1)!;
   // 안정도는 기억할 확률이 90%로 떨어질 때까지의 날 수다. 날로 반올림한 만큼만 다르다.
   expect(Math.abs(due.recall - 0.9)).toBeLessThan(0.01);

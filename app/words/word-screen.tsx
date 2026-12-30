@@ -9,7 +9,7 @@ import { hasValues, updateWord } from "@/lib/words/client";
 import { readWordChanges } from "@/lib/words/input";
 import type { Word, WordChanges } from "@/lib/words/rules";
 import { otherMeanings } from "@/lib/words/places";
-import { BOOK_NAMES, topicOf } from "@/lib/words/view";
+import { BOOK_NAMES, placeOf } from "@/lib/words/view";
 import { ForgettingCurve } from "./forgetting-curve";
 import { LoadStatus } from "./load-status";
 import { BackToList, PaneHeading, PaneTitle } from "./pane-heading";
@@ -67,10 +67,29 @@ function WordDetail({
     if (refocus) edit.current?.focus();
   }, [refocus]);
 
-  const topic = topicOf(word, topics);
   return (
     <div className="detail">
-      <BackToList />
+      <div className="detail-head">
+        <BackToList />
+        <button
+          ref={edit}
+          type="button"
+          className="plain"
+          disabled={offline}
+          aria-describedby={offline ? "edit-offline" : undefined}
+          onClick={() => {
+            setNotice(null);
+            onEdit();
+          }}
+        >
+          수정하기
+        </button>
+      </div>
+      {offline && (
+        <p id="edit-offline" className="offline-note">
+          수정은 인터넷에 연결되면 할 수 있어요.
+        </p>
+      )}
       <div className="flash">
         <PaneTitle className="headword" lang="en" style={headwordStyle(word.word)}>
           {word.word}
@@ -88,38 +107,14 @@ function WordDetail({
           {notice.text}
         </p>
       )}
+      <MyRecord id={word.word_id} archived={word.archived} />
       <dl className="cells">
-        <Info name="책">{BOOK_NAMES[word.book]}</Info>
-        {word.book !== "D" && <Info name="Day">{String(word.day)}</Info>}
-        <Info name="주제">{topic}</Info>
-        <Info name="같은 단어">
-          {(word.also ?? []).map(({ book, day }) => `${BOOK_NAMES[book]} Day ${day}`).join(", ")}
+        <Info name="실린 곳">
+          {[placeOf(word, topics), ...(word.also ?? []).map(({ book, day }) => `${BOOK_NAMES[book]} · Day ${day}`)].join("\n")}
         </Info>
-        <Info name="번호">{word.word_id}</Info>
         <Info name="메모">{word.memo}</Info>
         {word.archived && <Info name="상태">보관함 (시험에 내지 않아요)</Info>}
       </dl>
-      <MyRecord id={word.word_id} archived={word.archived} />
-      <div className="actions">
-        <button
-          ref={edit}
-          type="button"
-          className="primary"
-          disabled={offline}
-          aria-describedby={offline ? "edit-offline" : undefined}
-          onClick={() => {
-            setNotice(null);
-            onEdit();
-          }}
-        >
-          수정하기
-        </button>
-      </div>
-      {offline && (
-        <p id="edit-offline" className="offline-note">
-          수정은 인터넷에 연결되면 할 수 있어요.
-        </p>
-      )}
     </div>
   );
 }
@@ -149,7 +144,7 @@ function MyRecord({ id, archived }: { id: string; archived: boolean }) {
       <dl>
         <Info name="시험">{attempts > 0 ? `${attempts}번 중 ${wrongs}번 틀렸어요` : "아직 시험에 나오지 않았어요"}</Info>
         <Info name="마지막으로 푼 날">{dayLabel(schedule.day)}</Info>
-        <Info name="다음 복습일">{archived ? "보관해서 내지 않아요" : `${dayLabel(schedule.due)} · ${when}`}</Info>
+        <Info name="다음 복습일">{archived ? "보관해서 내지 않아요" : `${dayLabel(schedule.due)}, ${when}`}</Info>
         <Info name="오답노트">{note ? "들어 있어요" : "없어요"}</Info>
       </dl>
     </section>

@@ -13,6 +13,7 @@ import {
 } from "@/lib/practice/session";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import { vibrateWrong } from "../device";
+import { Mark } from "../mark";
 import { playRight, playWrong } from "../sound";
 import { Explanation } from "./explanation";
 import { QuestionText } from "./question-text";
@@ -154,12 +155,7 @@ export function PracticeRound({
                 >
                   <span className="number">{LETTERS[at]}</span>
                   <span lang="en">{option}</span>
-                  {mark && (
-                    <b>
-                      {mark}
-                      <span className="hidden">{isAnswer ? " 정답" : " 내가 고른 답"}</span>
-                    </b>
-                  )}
+                  {mark && <Mark mark={mark} />}
                 </button>
               </li>
             );

@@ -40,11 +40,11 @@ export function topicOf({ word_id, topic }: Word, topics: Topics): string {
   return hasDayTopic(key.book) ? (topics.get(key.day) ?? topic) : topic;
 }
 
-/** 예: `기본 · Day 1 채용`, `비밀과외 · Day 3`, `내 단어장` */
-export function placeOf(word: Word, topics: Topics): string {
+/** 예: `기본 · Day 1 채용`, `비밀과외 · Day 3`, `내 단어장`. 목록에서 이미 고른 책과 Day(known)는 되풀이하지 않는다. */
+export function placeOf(word: Word, topics: Topics, known: Partial<Pick<Filter, "book" | "day">> = {}): string {
   const topic = word.book === "E" ? "" : topicOf(word, topics);
-  const place = word.book === "D" ? topic : `Day ${word.day} ${topic}`.trim();
-  return [BOOK_NAMES[word.book], place].filter(Boolean).join(" · ");
+  const place = word.book === "D" ? topic : known.day ? "" : `Day ${word.day} ${topic}`.trim();
+  return [known.book ? "" : BOOK_NAMES[word.book], place].filter(Boolean).join(" · ");
 }
 
 /** 단어장에 있는 품사. 많은 순. `명사, 동사`처럼 품사가 여럿인 단어는 각각의 품사에서 모두 센다. */

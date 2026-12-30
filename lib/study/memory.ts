@@ -2,7 +2,7 @@
 import { addDays, daysBetween } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
 import type { History } from "./history";
-import { recallOn, type Schedule } from "./schedule";
+import { recallAfter, type Schedule } from "./schedule";
 
 /**
  * 안정도는 기억할 확률이 90%로 떨어질 때까지의 날 수다.
@@ -70,13 +70,16 @@ export function nextDays(history: History, ids: Iterable<string>): DueDay[] {
 }
 
 export interface CurvePoint {
-  /** 마지막으로 푼 날부터 지난 날 수 */
+  /** 마지막으로 푼 날부터 지난 날 수. 날의 중간도 있다. */
   away: number;
   recall: number;
 }
 
 /** 마지막으로 푼 날부터 잊어 가는 곡선. length일 뒤까지 steps개로 나눈다. */
 export function curveOf(schedule: Schedule, length: number, steps = 24): CurvePoint[] {
-  const whole = [...new Set(Array.from({ length: steps + 1 }, (_, index) => Math.round((length * index) / steps)))];
-  return whole.map((away) => ({ away, recall: recallOn(addDays(schedule.day, away), schedule) }));
+  // 처음에 가파르게 떨어지므로 앞쪽을 촘촘히 재야 곡선이 꺾여 보이지 않는다.
+  return Array.from({ length: steps + 1 }, (_, index) => {
+    const away = length * (index / steps) ** 2;
+    return { away, recall: recallAfter(away, schedule) };
+  });
 }

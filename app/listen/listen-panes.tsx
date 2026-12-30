@@ -191,6 +191,9 @@ function Today({
           <small>이어서 풀기</small>
           <b>{next.title}</b>
           <small>{[next.unit.split(" / ").at(-1), subjectOf(next, heard)].filter(Boolean).join(", ")}</small>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 6.5v11l9-5.5z" />
+          </svg>
         </ShallowLink>
       )}
       {dueCount > 0 && (

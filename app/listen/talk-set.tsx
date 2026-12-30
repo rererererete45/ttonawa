@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { vibrateWrong } from "@/app/quiz/device";
+import { Mark } from "@/app/quiz/mark";
 import { playRight, playWrong } from "@/app/quiz/sound";
 import { RecordStatus, useRecords } from "@/app/records";
 import { clock } from "@/lib/clock";
@@ -185,12 +186,7 @@ function Asked({
               >
                 <span className="number">{LETTERS[slot]}</span>
                 <span lang="en">{choice}</span>
-                {mark && (
-                  <b>
-                    {mark}
-                    <span className="hidden">{mark === "O" ? " 정답" : " 내가 고른 답"}</span>
-                  </b>
-                )}
+                {mark && <Mark mark={mark} />}
               </button>
             </li>
           );

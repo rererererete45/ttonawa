@@ -59,7 +59,7 @@ export function SignOutButton() {
   );
   return (
     <>
-      <button type="button" disabled={busy} onClick={() => void start()}>
+      <button type="button" className="sign-out" disabled={busy} onClick={() => void start()}>
         로그아웃
       </button>
       {problem}

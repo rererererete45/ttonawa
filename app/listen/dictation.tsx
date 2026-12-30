@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { vibrateWrong } from "@/app/quiz/device";
-import { Piles } from "@/app/quiz/quiz-result";
+import { Score } from "@/app/quiz/score";
 import { playRight, playWrong } from "@/app/quiz/sound";
 import { RecordStatus } from "@/app/records";
 import type { Player } from "@/lib/listening/player";
@@ -283,7 +283,7 @@ export function DictationResult({
         <h1 ref={heading} tabIndex={-1}>
           {total}문장을 모두 채웠어요
         </h1>
-        <Piles clean={total - missed.length} missed={missed.length} />
+        <Score clean={total - missed.length} missed={missed.length} />
         <div className="actions">
           <button type="button" onClick={onAgain}>
             처음부터 다시

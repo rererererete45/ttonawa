@@ -9,7 +9,7 @@ import { RETRY_DAYS } from "@/lib/practice/config";
 import { KIND_NAMES, KINDS, LETTERS } from "@/lib/practice/rules";
 import { isKnown, type PracticeSession } from "@/lib/practice/session";
 import { addDays, dayLabel } from "@/lib/time";
-import { Piles } from "../quiz-result";
+import { Score } from "../score";
 import { QuestionText } from "./question-text";
 
 export function PracticeResult({
@@ -39,7 +39,7 @@ export function PracticeResult({
         <h1 ref={heading} tabIndex={-1}>
           {solved.length}문제를 풀었어요
         </h1>
-        <Piles clean={solved.length - missed.length} missed={missed.length - guessed} />
+        <Score clean={solved.length - missed.length} missed={missed.length - guessed} />
         {guessed > 0 && <p>찍어서 맞힘 {guessed}개</p>}
         {isPlan && plan && (
           <p>{plan.left === 0 ? "오늘 실전 문제를 마쳤어요." : `오늘 몫이 ${plan.left}문제 남았어요.`}</p>

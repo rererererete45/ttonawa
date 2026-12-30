@@ -38,18 +38,29 @@ export function WordList({ opened }: { opened: string | null }) {
       <header className="list-header">
         <div className="title-row">
           <h1>단어장</h1>
+          <p role="status">{data && `${count.format(found.length)}개`}</p>
+          {data && filtered && (
+            <button type="button" className="plain" aria-label="조건 지우기" onClick={() => setFilter(NO_FILTER)}>
+              지우기
+            </button>
+          )}
           {data && (
-            <button type="button" disabled={loading} onClick={() => void refresh()}>
-              {loading ? "읽는 중…" : "새로 읽기"}
+            <button
+              type="button" className="round-button" disabled={loading} data-busy={loading}
+              aria-label={loading ? "읽는 중" : "새로 읽기"} onClick={() => void refresh()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.3M20 4.3v5h-5" />
+              </svg>
             </button>
           )}
           {offline ? (
-            <button type="button" className="primary" disabled>
-              추가하기
+            <button type="button" className="primary round-button" aria-label="추가하기" disabled>
+              <Plus />
             </button>
           ) : (
-            <ShallowLink className="button primary" href="/words/new">
-              추가하기
+            <ShallowLink className="button primary round-button" href="/words/new" aria-label="추가하기">
+              <Plus />
             </ShallowLink>
           )}
         </div>
@@ -75,25 +86,22 @@ export function WordList({ opened }: { opened: string | null }) {
                 onChange={(event) => change({ query: event.target.value })}
               />
             </div>
-            <fieldset>
-              <legend className="hidden">책</legend>
-              <div className="picks books">
-                {(["", ...books] as const).map((book) => (
-                  <label key={book}>
-                    <input
-                      type="radio"
-                      name="book"
-                      className="hidden"
-                      checked={filter.book === book}
-                      onChange={() => change({ book })}
-                    />
-                    {book ? BOOK_NAMES[book] : "전체"}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <div className="selects">
-              <div className="menu">
+              <div className="menu" data-on={filter.book !== ""}>
+                <select
+                  aria-label="책"
+                  value={filter.book}
+                  onChange={(event) => change({ book: event.target.value as Filter["book"] })}
+                >
+                  <option value="">모든 책</option>
+                  {books.map((book) => (
+                    <option key={book} value={book}>
+                      {BOOK_NAMES[book]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="menu" data-on={filter.day !== 0}>
                 <select
                   aria-label="Day"
                   value={filter.day}
@@ -107,7 +115,7 @@ export function WordList({ opened }: { opened: string | null }) {
                   ))}
                 </select>
               </div>
-              <div className="menu">
+              <div className="menu" data-on={filter.pos !== ""}>
                 <select
                   aria-label="품사"
                   value={filter.pos}
@@ -120,14 +128,6 @@ export function WordList({ opened }: { opened: string | null }) {
                 </select>
               </div>
             </div>
-            <div className="count-row">
-              <p role="status">{count.format(found.length)}개</p>
-              {filtered && (
-                <button type="button" className="plain" onClick={() => setFilter(NO_FILTER)}>
-                  조건 지우기
-                </button>
-              )}
-            </div>
             <Skipped skipped={data.skipped} />
           </>
         )}
@@ -136,7 +136,7 @@ export function WordList({ opened }: { opened: string | null }) {
       {data &&
         (found.length > 0 ? (
           // 조건이 바뀌면 맨 위부터 다시 보여 준다.
-          <Rows key={JSON.stringify(applied)} words={found} topics={topics} opened={opened} />
+          <Rows key={JSON.stringify(applied)} words={found} topics={topics} filter={applied} opened={opened} />
         ) : (
           <p className="status">
             {filtered ? "조건에 맞는 단어가 없어요." : "단어장이 비어 있어요. 단어를 추가해 보세요."}
@@ -145,6 +145,12 @@ export function WordList({ opened }: { opened: string | null }) {
     </>
   );
 }
+
+const Plus = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M5 12h14M12 5v14" />
+  </svg>
+);
 
 function Skipped({ skipped }: { skipped: WordsResponse["skipped"] }) {
   const total = countSkipped(skipped);
@@ -173,10 +179,11 @@ const ROW_REM = 4.5;
 
 /** 보이는 줄만 그린다. 목록은 Tab 한 번으로 지나가고, 안에서는 화살표로 움직인다. */
 function Rows({
-  words, topics, opened,
+  words, topics, filter, opened,
 }: {
   words: readonly Word[];
   topics: Topics;
+  filter: Filter;
   opened: string | null;
 }) {
   const box = useRef<HTMLUListElement>(null);
@@ -239,7 +246,7 @@ function Rows({
         <Row
           key={words[index].word_id}
           word={words[index]}
-          place={placeOf(words[index], topics)}
+          place={placeOf(words[index], topics, filter)}
           index={index}
           total={words.length}
           top={index * size.row}

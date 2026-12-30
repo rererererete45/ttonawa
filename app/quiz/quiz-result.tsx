@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Fold } from "@/app/fold";
 import { RecordStatus } from "@/app/records";
 import { usePlan, useStudy, useToday } from "@/app/study";
@@ -9,6 +9,7 @@ import { countFirstTry, missedWords, type QuestionType, type Session } from "@/l
 import { reviewOf, type Review } from "@/lib/quiz/review";
 import { nextDays } from "@/lib/study/memory";
 import { dayLabel, daysBetween } from "@/lib/time";
+import { Score } from "./score";
 
 const TYPE_NAMES: Record<QuestionType, string> = {
   en2ko: "뜻 고르기",
@@ -40,7 +41,7 @@ export function QuizResult({
         <h1 ref={heading} tabIndex={-1}>
           시험을 마쳤어요
         </h1>
-        <Piles clean={clean} missed={session.total - clean} />
+        <Score clean={clean} missed={session.total - clean} />
         {session.round > 1 && (
           <p>
             {again > 0
@@ -102,26 +103,6 @@ export function QuizResult({
         )}
       </div>
     </main>
-  );
-}
-
-/** 한 번에 맞힌 카드와 틀린 카드를 두 더미로 쌓는다. 높이가 수에 비례한다. */
-export function Piles({ clean, missed }: { clean: number; missed: number }) {
-  const most = Math.max(clean, missed, 1);
-  const pile = (kind: "clean" | "missed", count: number, label: string) => (
-    <div className="pile" data-kind={kind} data-empty={count === 0}>
-      <i style={{ "--share": count / most, "--cards": count } as CSSProperties} aria-hidden="true" />
-      <p>
-        <b>{count}</b>
-        <span>{label}</span>
-      </p>
-    </div>
-  );
-  return (
-    <div className="piles">
-      {pile("clean", clean, "한 번에 맞힘")}
-      {pile("missed", missed, "틀림")}
-    </div>
   );
 }
 
