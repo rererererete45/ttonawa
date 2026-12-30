@@ -66,10 +66,6 @@ describe("로그인하지 않아도 열리는 파일", () => {
       "/icons/icon-192.png",
       "/icons/icon-512.png",
       "/icons/maskable-512.png",
-      "/icons/shortcut-words.png",
-      "/icons/shortcut-practice.png",
-      "/icons/shortcut-listen.png",
-      "/icons/shortcut-wrong.png",
       "/screens/today.png",
       "/screens/quiz.png",
       "/screens/stats.png",
@@ -80,6 +76,19 @@ describe("로그인하지 않아도 열리는 파일", () => {
       const { status, type } = await get(path);
       expect([path, status]).toEqual([path, 200]);
       expect(type).toMatch(/^(image\/png|application\/(manifest\+json|javascript))/);
+    }
+  });
+
+  test("설치한 앱이 같은 앱으로 이어지고, 앱 정보에 적힌 그림이 모두 열린다", async () => {
+    const manifest = JSON.parse((await get("/manifest.webmanifest")).body.toString());
+    // 이 셋이 바뀌면 설치한 앱과 다른 앱이 된다.
+    expect(manifest).toMatchObject({ id: "/", start_url: "/", scope: "/", name: "슬쩍", short_name: "슬쩍" });
+    const pictures = [manifest.icons, manifest.screenshots, ...manifest.shortcuts.map(({ icons }: { icons: unknown }) => icons)]
+      .flat() as { src: string; sizes: string }[];
+    for (const { src, sizes } of pictures) {
+      const { status, body } = await get(src);
+      // PNG의 머리글에 적힌 너비와 높이
+      expect([src, status, `${body.readUInt32BE(16)}x${body.readUInt32BE(20)}`]).toEqual([src, 200, sizes]);
     }
   });
 
@@ -149,7 +158,7 @@ test("app과 public 폴더의 모든 화면, API, 파일은 목록에 없으면 
   const assets = globSync("public/**/*.*").map((file) => file.replaceAll("\\", "/").replace(/^public/, ""));
   // 찾는 방법이 틀려 아무것도 보지 않고 지나가지 않게 한다.
   expect(files).toEqual(expect.arrayContaining(["/", "/quiz", "/quiz/practice", "/listen", "/listen/x", "/words/x", "/stats", "/settings", "/api/words", "/api/logs", "/api/states", "/api/settings", "/api/questions", "/api/listening", "/api/listening/audio/x", "/manifest.webmanifest", "/icon.svg"]));
-  expect(assets).toHaveLength(11);
+  expect(assets).toHaveLength(7);
 
   const opened: string[] = [];
   for (const path of [...files, ...assets]) {

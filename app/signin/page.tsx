@@ -6,7 +6,7 @@ import { safeCallbackUrl } from "@/lib/auth/rules";
 import { getAuthEnv, getAuthSetupMessage } from "@/lib/env";
 import { SignInButton } from "./sign-in-button";
 
-export const metadata: Metadata = { title: "로그인 | 또나와" };
+export const metadata: Metadata = { title: "로그인 | 슬쩍" };
 
 function errorMessage(error: string): string {
   return error === "AccessDenied"
@@ -50,8 +50,8 @@ function Cover() {
       <i className="edge" style={{ "--depth": 2 } as CSSProperties} />
       <div className="card">
         <div className="face">
-          <h1>또나와</h1>
-          <p>틀린 단어는 또 나온다</p>
+          <h1>슬쩍</h1>
+          <p>잊을 만하면 슬쩍, 나만의 토익 단어장</p>
         </div>
       </div>
     </div>

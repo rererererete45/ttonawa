@@ -32,7 +32,7 @@ const SWITCH_DELAY_MS = 3_000;
 
 /** 저장한 화면이 없는 기기. 로그인한 적이 없거나 로그아웃했다. */
 const NOTHING_SAVED = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>또나와</title><style>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>슬쩍</title><style>
 body{display:grid;min-height:100dvh;margin:0;place-content:center;justify-items:center;gap:.75rem;padding:1rem;box-sizing:border-box;
 background:#f1f3f8;color:#16181d;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5;text-align:center;word-break:keep-all}
 h1,p{margin:0}h1{font-size:1.5rem}p{color:#565d6b}

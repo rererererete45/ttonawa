@@ -9,7 +9,7 @@ export function AppNav() {
   const here = currentPlace(usePathname() ?? "");
   return (
     <nav className="app-nav" aria-label="메뉴">
-      <b className="wide-only">또나와</b>
+      <b className="wide-only">슬쩍</b>
       {PLACES.map(({ href, label, icon, solid, cut, wideOnly }) => (
         <Link
           key={href}

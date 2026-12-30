@@ -7,7 +7,7 @@ import { note, troubles } from "@/lib/errors";
 async function diagnosis(): Promise<string> {
   const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
   const lines = [
-    `또나와 ${process.env.APP_BUILD}`,
+    `슬쩍 ${process.env.APP_BUILD}`,
     `시각 ${new Date().toISOString()} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`,
     `화면 ${window.innerWidth}×${window.innerHeight} ×${window.devicePixelRatio}, 설치한 앱 ${matchMedia("(display-mode: standalone)").matches}`,
     `인터넷 ${navigator.onLine}, 서비스 워커 ${worker?.active?.state ?? "없음"}${worker?.waiting ? " (새 버전 기다림)" : ""}`,

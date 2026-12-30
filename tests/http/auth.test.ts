@@ -59,14 +59,14 @@ describe("설정이 모두 있을 때", () => {
     const page = await fetch(server.url + path, { headers: cookie(await sessionFor(OWNER)) });
     expect(page.status).toBe(200);
     const html = await page.text();
-    expect(html).toContain(`<title>${title} | 또나와</title>`);
+    expect(html).toContain(`<title>${title} | 슬쩍</title>`);
     expect(html).toContain("단어를 불러오는 중이에요");
   });
 
   test.each([["/quiz/practice", "실전 문제"], ["/listen", "듣기"], ["/listen/1-02", "듣기"], ["/stats", "기록"], ["/settings", "설정"]])("%s 화면이 열린다", async (path, title) => {
     const page = await fetch(server.url + path, { headers: cookie(await sessionFor(OWNER)) });
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain(`<title>${title} | 또나와</title>`);
+    expect(await page.text()).toContain(`<title>${title} | 슬쩍</title>`);
   });
 
   test("쿠키가 없으면 막는다", () => expectDenied(server));

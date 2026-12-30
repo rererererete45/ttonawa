@@ -39,7 +39,7 @@ export function ListenPanes({ account }: { account: string }) {
   const [again, setAgain] = useState<readonly HeardItem[] | null>(null);
   const title = article?.title ?? "듣기";
   useEffect(() => {
-    document.title = `${title} | 또나와`;
+    document.title = `${title} | 슬쩍`;
   }, [title]);
 
   if (articles && article) {
