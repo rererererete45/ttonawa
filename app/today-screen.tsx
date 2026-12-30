@@ -17,6 +17,8 @@ import { RecordStatus } from "./records";
 import { Ring } from "./ring";
 import { Bone, Skeleton } from "./skeleton";
 import { usePlan, useStudy, useToday } from "./study";
+import { Tto } from "./ttotto/line";
+import type { Cue } from "./ttotto/logic";
 import { LoadStatus } from "./words/load-status";
 import { useWords } from "./words/words-context";
 
@@ -78,6 +80,7 @@ export function TodayScreen() {
   );
 }
 const NO_WORDS: never[] = [];
+const DONE: Cue = { image: "today_done", show: true };
 
 /** 남은 단어 수를 앱 아이콘에 적는다. 할 수 있는 기기(설치한 Windows 앱)에서만 된다. */
 function useBadge(left: number | null) {
@@ -128,7 +131,9 @@ function TodayDeck({ plan }: { plan: Plan }) {
         <div className="face" data-finished={finished}>
           {finished ? (
             <>
-              <h2>오늘 몫을 마쳤어요</h2>
+              <h2>
+                <Tto cue={done > 0 ? DONE : null} slot="hero" fallback="오늘 몫을 마쳤어요" />
+              </h2>
               <p>오늘 단어 {done}개를 봤어요.</p>
             </>
           ) : (

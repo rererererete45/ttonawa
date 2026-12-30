@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Switch } from "@/app/switch";
+import { modeFrom } from "@/app/ttotto/logic";
+import { getMode, saveMode } from "@/app/ttotto/mode";
 import { canVibrate, extrasOn, setExtrasOn, setSound, setVibration, soundOn, vibrationOn } from "./device";
 import { useCanSpeak } from "./speech";
 
@@ -9,8 +11,24 @@ import { useCanSpeak } from "./speech";
 export function Effects() {
   const [vibrate, setVibrate] = useState(vibrationOn);
   const [sound, setSoundState] = useState(soundOn);
+  const [mode, setMode] = useState(getMode);
   return (
     <div className="cells">
+      <label className="cell menu">
+        <span>또또 리액션</span>
+        <select
+          value={mode}
+          onChange={(event) => {
+            const chosen = modeFrom(event.target.value);
+            setMode(chosen);
+            saveMode(chosen);
+          }}
+        >
+          <option value="quiet">가끔</option>
+          <option value="always">항상</option>
+          <option value="off">끄기</option>
+        </select>
+      </label>
       <Switch
         label="효과음" on={sound}
         onChange={(on) => {

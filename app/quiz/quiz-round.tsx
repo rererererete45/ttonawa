@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { RecordStatus } from "@/app/records";
+import { isLateNight, Tto, useReadyPictures, useShown } from "@/app/ttotto/line";
+import { wordCue } from "@/app/ttotto/logic";
 import { runNow } from "@/lib/quiz/review";
 import {
   choose, giveUp, goOn, setExtras, submitTyped, type Answer, type Question, type Session,
@@ -23,6 +25,8 @@ const MUTED = "M4.5 9.5v5h3l4.5 3.8V5.7L7.5 9.5zM16 9.8l4.4 4.4M20.4 9.8L16 14.2
 const NEXT_MS = 750;
 /** 소리를 켰으면 발음을 다 듣고 넘어간다. */
 const NEXT_WITH_SOUND_MS = 1300;
+/** 또또가 솟으면 말을 읽을 때까지 기다린다. 누르면 바로 넘어간다. */
+const NEXT_WITH_TTOTTO_MS = 1700;
 /** 화면이 바뀐 직후의 입력은 앞 화면을 두 번 누른 것으로 보고 받지 않는다. */
 const SETTLE_MS = 300;
 
@@ -53,6 +57,10 @@ export function QuizRound({
   const canSpeak = useCanSpeak();
   const spoken = extras.hear && canSpeak;
   const { dialog, leave } = useLeaveGuard(true, LEAVE, onQuit);
+  const [greets] = useState(isLateNight);
+  const cue = wordCue(session, greets);
+  const leaps = useShown(cue) !== null && phase === "right";
+  useReadyPictures();
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   /** 화면이 다시 그려지기 전에 또 눌러도 한 번만 받도록 최신 상태를 따로 둔다. */
   const latest = useRef(session);
@@ -98,9 +106,9 @@ export function QuizRound({
 
   useEffect(() => {
     if (phase !== "right") return;
-    const timer = setTimeout(() => apply(goOn), spoken ? NEXT_WITH_SOUND_MS : NEXT_MS);
+    const timer = setTimeout(() => apply(goOn), leaps ? NEXT_WITH_TTOTTO_MS : spoken ? NEXT_WITH_SOUND_MS : NEXT_MS);
     return () => clearTimeout(timer);
-  }, [phase, question.number, apply, spoken]);
+  }, [phase, question.number, apply, spoken, leaps]);
 
   // 듣는 문제는 나오자마자, 나머지는 답한 뒤에 들려준다. 뜻을 고르기 전에 들려주면 글이 아니라 소리로 맞힌다.
   const asksBySound = question.type === "hear" && phase === "ask";
@@ -165,7 +173,7 @@ export function QuizRound({
         </button>
         <RecordStatus brief />
       </header>
-      <Deck session={session} reason={reason} />
+      <Deck session={session} reason={reason} cue={cue} />
       <div className="answer">
         {question.type === "type" ? (
           <TypeAnswer
@@ -195,6 +203,11 @@ export function QuizRound({
             정답이에요
             {reason && <small>{reason}</small>}
           </p>
+        )}
+        {leaps && (
+          <div className="leap" onClick={() => press(goOn)}>
+            <Tto key={question.number} cue={cue} slot="leap" />
+          </div>
         )}
         {phase === "wrong" && <GoOn onNext={() => press(goOn)} />}
       </div>

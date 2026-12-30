@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { RecordStatus } from "@/app/records";
+import { practiceCue } from "@/app/ttotto/logic";
 import { useWords } from "@/app/words/words-context";
 import { createWordFinder } from "@/lib/practice/link";
-import { RETRY_DAYS } from "@/lib/practice/config";
+import { GOAL_SECONDS, RETRY_DAYS } from "@/lib/practice/config";
 import type { PracticePick } from "@/lib/practice/plan";
 import { KIND_NAMES, LETTERS, partOf, type Question } from "@/lib/practice/rules";
 import {
@@ -172,6 +173,7 @@ export function PracticeRound({
         {result && (
           <Explanation
             key={index} question={question} result={result} find={find} isFirstMiss={isFirstMiss}
+            cue={practiceCue(session.answers, GOAL_SECONDS[question.kind] * 1000)}
             onCause={(cause) => press((current) => markCause(current, cause))}
           />
         )}

@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { headwordStyle } from "@/app/headword";
+import { Tto, useShown } from "@/app/ttotto/line";
+import type { Cue } from "@/app/ttotto/logic";
 import { runNow } from "@/lib/quiz/review";
 import type { Answer, Question, QuestionType, Session } from "@/lib/quiz/session";
 import { otherMeanings } from "@/lib/words/places";
@@ -21,8 +23,13 @@ const EDGES = 3;
 /** 이만큼 이어서 맞히면 알려 준다. */
 const RUN_SHOWN = 3;
 
-interface Left {
+interface Card {
   question: Question;
+  /** 이 카드가 나올 때 또또가 하는 말. 글의 자리가 달라져 카드가 떠날 때까지 기억한다. */
+  cue: Cue | null;
+}
+
+interface Left extends Card {
   answer: Answer;
 }
 
@@ -30,15 +37,16 @@ interface Left {
  * 단어 카드 묶음 (명세서 11장). 맞힌 카드는 묶음에서 빠져나가고, 틀린 카드는 뒤집혀
  * 답을 보여 준 뒤 묶음 속으로 다시 들어간다.
  */
-export function Deck({ session, reason }: { session: Session; reason: string | null }) {
+export function Deck({ session, reason, cue }: { session: Session; reason: string | null; cue: Cue | null }) {
   const { phase, answers, queue } = session;
   const question = session.question!;
-  const [top, setTop] = useState(question);
+  const shown = useShown(cue);
+  const [top, setTop] = useState<Card>({ question, cue: shown });
   /** 방금 넘긴 카드. 다음 문제를 막지 않게 새 카드 위에서 따로 움직인다. */
   const [left, setLeft] = useState<Left | null>(null);
-  if (top.number !== question.number) {
-    setTop(question);
-    setLeft({ question: top, answer: answers[top.number - 1] });
+  if (top.question.number !== question.number) {
+    setTop({ question, cue: shown });
+    setLeft({ ...top, answer: answers[top.question.number - 1] });
   }
   useEffect(() => {
     if (!left) return;
@@ -56,11 +64,12 @@ export function Deck({ session, reason }: { session: Session; reason: string | n
         <i key={index} className="edge" style={{ "--depth": index + 1 } as CSSProperties} />
       ))}
       <div key={question.number} className="card" data-flipped={flipped}>
-        <Front question={question} hidden={flipped} right={phase === "right"} />
+        <Front question={question} cue={top.cue} hidden={flipped} right={phase === "right"} />
         {flipped && (
           <Back
             id="wrong-answer"
             question={question}
+            cue={shown}
             userAnswer={answers.at(-1)?.user_answer ?? ""}
             reason={reason}
             again={next ? "바로 다음에 또 나와요" : "몇 문제 뒤에 또 나와요"}
@@ -76,7 +85,7 @@ export function Deck({ session, reason }: { session: Session; reason: string | n
           inert
         >
           {left.answer.correct ? (
-            <Front question={left.question} right still />
+            <Front question={left.question} cue={left.cue} right still />
           ) : (
             <Back question={left.question} userAnswer={left.answer.user_answer} reason={null} again={null} still />
           )}
@@ -92,9 +101,8 @@ export function Deck({ session, reason }: { session: Session; reason: string | n
 }
 
 function Front({
-  question: { word, type, again, isNew }, hidden = false, right = false, still = false,
-}: {
-  question: Question;
+  question: { word, type, again, isNew }, cue, hidden = false, right = false, still = false,
+}: Card & {
   hidden?: boolean;
   right?: boolean;
   /** 빠져나가는 카드. 초점을 받지 않고 동그라미를 다시 그리지 않는다. */
@@ -109,10 +117,14 @@ function Front({
   const text = english ? word.word : word.meaning;
   // 듣는 문제는 답하기 전에 글을 보여 주지 않는다.
   const heard = type === "hear" && !right;
+  const flag = again ? (
+    <strong className="flag">또 나왔어요</strong>
+  ) : isNew ? (
+    <strong className="flag" data-new="true">처음 보는 단어</strong>
+  ) : null;
   return (
-    <div className="face front" inert={hidden}>
-      {again && <strong className="flag">또 나왔어요</strong>}
-      {isNew && <strong className="flag" data-new="true">처음 보는 단어</strong>}
+    <div className="face front" data-scene={cue !== null} inert={hidden}>
+      {!cue && flag}
       <p className="kind">{LABELS[type]}</p>
       {heard ? (
         <>
@@ -125,6 +137,7 @@ function Front({
         </h1>
       )}
       {!heard && <p className="pos">{word.pos}</p>}
+      {!still && cue && <Tto cue={cue} slot="card" fallback={flag} />}
       {right && <Circle still={still} />}
     </div>
   );
@@ -135,11 +148,16 @@ function Circle({ still }: { still: boolean }) {
   const circle = useRef<SVGSVGElement>(null);
   // 단어의 길이가 제각각이라 글의 크기를 재서 두른다. 선이 글자를 지나지 않아야 한다.
   useLayoutEffect(() => {
-    const { style, parentElement: face } = circle.current!;
+    const { style, parentElement } = circle.current!;
+    const face = parentElement!;
     const text = document.createRange();
-    text.selectNodeContents(face!.querySelector("h1")!);
+    text.selectNodeContents(face.querySelector("h1")!);
     const { width, height } = text.getBoundingClientRect();
-    style.width = `calc(${width * 1.28}px + 3rem)`;
+    // 그림이 있으면 글이 카드의 가운데에 있지 않다. 카드가 기울거나 줄어든 채로 떠나도 맞게 카드 안의 자리로 잰다.
+    const heading = face.querySelector("h1")!;
+    style.top = `${heading.offsetTop + heading.offsetHeight / 2}px`;
+    // 짧은 단어에서도 위의 묻는 말을 지나지 않게 한다.
+    style.width = `max(12.5rem, calc(${width * 1.28}px + 3rem))`;
     style.height = `calc(${height * 1.25}px + 6rem)`;
   }, []);
   return (
@@ -153,9 +171,10 @@ function Circle({ still }: { still: boolean }) {
 }
 
 function Back({
-  id, question: { word, type, options, isNew }, userAnswer, reason, again, still = false,
+  id, cue = null, question: { word, type, options, isNew }, userAnswer, reason, again, still = false,
 }: {
   id?: string;
+  cue?: Cue | null;
   question: Question;
   userAnswer: string;
   reason: string | null;
@@ -167,7 +186,7 @@ function Back({
     (option) => (type === "ko2en" ? option.word : option.meaning) === userAnswer,
   );
   return (
-    <div className="face reverse">
+    <div className="face reverse" data-scene={cue !== null}>
       {again && <strong className="flag">{again}</strong>}
       <div id={id}>
         {/* 처음 본 단어를 모르는 것은 틀린 것이 아니라 배우는 것이다. */}
@@ -207,6 +226,7 @@ function Back({
           )}
         </dl>
       </div>
+      {cue && <Tto cue={cue} slot="back" />}
     </div>
   );
 }
