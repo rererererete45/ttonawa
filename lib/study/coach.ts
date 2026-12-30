@@ -5,6 +5,7 @@ import type { Word } from "@/lib/words/rules";
 import { shuffle, type Random } from "@/lib/quiz/random";
 import type { History } from "./history";
 import { levelOf } from "./memory";
+import { NO_PROOF, type Proof } from "./proof";
 
 /** 뜻이나 철자로 단어를 찾는 표. 기록에는 고른 보기의 글자만 남아 있다. */
 function byAnswer(words: readonly Word[]): ReadonlyMap<string, string> {
@@ -17,9 +18,10 @@ function byAnswer(words: readonly Word[]): ReadonlyMap<string, string> {
   return ids;
 }
 
-export function createCoach(history: History, words: readonly Word[]): Coach {
+export function createCoach(history: History, words: readonly Word[], { doubts }: Proof = NO_PROOF): Coach {
   let answers: ReadonlyMap<string, string> | null = null;
   return {
+    checking: (id) => doubts.get(id)?.type ?? null,
     stageOf: (id) => {
       const study = history.get(id);
       if (!study) return "new";

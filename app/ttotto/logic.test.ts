@@ -10,7 +10,7 @@ const p = (guessed: boolean, ms=800):PracticeAnswer =>
   ({correct:true, guessed, ms, picked:1, cause:null});
 function sample(answers:Answer[], phase:Session["phase"], change:Partial<Question> = {}) {
   const question: Question = {
-    type:"en2ko",again:false,isNew:false,number:answers.length+(phase==="ask"?1:0),options:[],needs:1,
+    type:"en2ko",again:false,isNew:false,isTrap:false,isCheck:false,doubted:false,number:answers.length+(phase==="ask"?1:0),options:[],needs:1,
     word: {word_id:"A",word:"apply",meaning:"지원하다",pos:"동사",book:"A",day:1,no:1,topic:"채용",
       memo:"",archived:false,updated_at:""}, ...change
   };

@@ -13,6 +13,13 @@ export const SPREAD = { from: 0.85, to: 1.25, least: 3 } as const;
 
 /** 처음 본 단어를 이 안에 맞히면 이미 아는 단어로 본다. */
 export const KNOWN_MS = 3_000;
+/** 보기를 가리고 냈을 때, 이 안에 떠올렸다고 하고 맞히면 이미 아는 단어로 본다. 보기를 읽는 시간이 들지 않아 더 짧다. */
+export const RECALLED_MS = 2_500;
+
+/** 오늘 이만큼 틀린 단어는 더 붙들지 않고 내일로 넘긴다. */
+export const TOO_HARD = 5;
+/** 외웠는지 확인할 단어는 한 묶음에 이만큼까지 섞는다. */
+export const CHECKS_IN_SET = 10;
 
 /** 우선순위 = 0.5 × 망각 + 0.3 × 오답 + 0.2 × 약점 */
 export const WEIGHTS = { forgetting: 0.5, misses: 0.3, topic: 0.2 } as const;

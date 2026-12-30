@@ -9,7 +9,7 @@ export interface Progress {
   recovered: number;
   /** 틀려서 다시 나올 카드 */
   returning: number;
-  /** 아직 답하지 않은 카드 */
+  /** 아직 답하지 않았거나, 맞혔지만 한 번 더 확인할 카드 */
   fresh: number;
 }
 
@@ -23,7 +23,7 @@ export function progressOf({ answers, roundStart, queue, question, phase }: Sess
   const count = (ids: Iterable<string>, test: (id: string) => boolean) => [...ids].filter(test).length;
   // 다시 맞혔어도 한 번 더 확인할 카드는 아직 끝난 것이 아니다.
   return {
-    clean: count(solved, (id) => !missed.has(id)),
+    clean: count(solved, (id) => !missed.has(id) && !waiting.has(id)),
     recovered: count(solved, (id) => missed.has(id) && !waiting.has(id)),
     returning: count(waiting, (id) => missed.has(id)),
     fresh: count(waiting, (id) => !missed.has(id)),

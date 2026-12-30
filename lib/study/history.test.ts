@@ -177,3 +177,14 @@ test("복습일은 단어마다 흩어지고, 같은 단어면 언제나 같다"
   for (const day of [7, 8, 9, 10]) expect(days.filter((each) => each === day).length).toBeLessThan(100);
   expect(spread(8, "A-01-001 1")).toBe(spread(8, "A-01-001 1"));
 });
+
+test("같은 날 또 맞힌 것은 복습일을 늦추지 않고, 또 틀린 것은 앞당긴다", () => {
+  const wrong = { correct: false } as const;
+  const schedule = (...logs: LogEntry[]) => only(historyOf(logs)).schedule;
+  const missed = log("20T09:00", wrong);
+  // 오늘 틀린 단어는 오늘 다시 맞혔어도 내일 본다.
+  expect(schedule(missed, log("20T10:00"), log("20T11:00"))).toEqual(schedule(missed));
+  expect(schedule(missed).due).toBe("2026-12-21");
+  expect(schedule(log("20T09:00"), log("20T10:00", wrong)).due).toBe("2026-12-21");
+  expect(schedule(missed, log("20T10:00"), log("21T09:00")).due > "2026-12-22").toBe(true);
+});

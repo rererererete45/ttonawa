@@ -506,6 +506,51 @@
   min-height: 3.5rem;
 }
 
+/* 떠올리기 전에는 보기를 가린다. 보기는 자리만 차지해서, 열어도 카드가 움직이지 않는다. */
+.choices {
+  position: relative;
+}
+
+.choices[data-hidden="true"] .options {
+  visibility: hidden;
+}
+
+.recall {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1rem;
+  border-radius: var(--corner-card);
+  background: var(--tint);
+  color: var(--accent);
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.recall b {
+  font-size: 1.1875rem;
+}
+
+.recall span {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.round .none {
+  background: var(--soft);
+  color: var(--text);
+}
+
+.front .gloss {
+  color: var(--right);
+}
+
 .round .give-up {
   background: none;
   color: var(--text-muted);
@@ -570,7 +615,9 @@
 /* 한 번에 맞힌 비율과 수 */
 .score {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 1.5rem;
   padding: 1.25rem;
   border-radius: var(--corner-card);
@@ -608,8 +655,9 @@
   font-weight: 700;
 }
 
+/* 글씨를 크게 해서 옆에 놓을 자리가 모자라면 아래로 내린다. */
 .score dl {
-  flex: 1;
+  flex: 1 1 7.5rem;
 }
 
 .score dl div {
@@ -732,7 +780,11 @@
   }
 
   .reverse > div {
-    padding-bottom: 1.5rem;
+    padding-bottom: 2rem;
+  }
+
+  .reverse .flag {
+    bottom: 0.625rem;
   }
 
   .reverse dl {

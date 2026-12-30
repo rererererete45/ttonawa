@@ -40,7 +40,7 @@ export function SettingsScreen() {
       )}
       {data && (
         <section aria-labelledby="extras-title">
-          <h2 id="extras-title">단어 시험에 섞을 문제</h2>
+          <h2 id="extras-title">단어 시험</h2>
           <ExtraTypes />
         </section>
       )}
@@ -83,7 +83,9 @@ function Shortcuts() {
   );
 }
 const SHORTCUTS = [
+  ["떠올렸으면 보기 열기", "Enter"],
   ["답 고르기", "1", "2", "3", "4"],
+  ["보기에 없어요", "5"],
   ["실전 문제와 듣기에서 답 고르기", "A", "B", "C", "D"],
   ["다음으로", "Enter"],
   ["발음 듣기 (단어 시험)", "P"],

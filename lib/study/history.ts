@@ -3,7 +3,7 @@ import { isAboutWord, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import { wrongNote, type WrongNoteItem } from "@/lib/logs/wrong-note";
 import { kstDay } from "@/lib/time";
 import { KNOWN_MS } from "./config";
-import { scheduleOf, type Schedule } from "./schedule";
+import { scheduleOf, type Review, type Schedule } from "./schedule";
 
 /** 첫 시도 하나 */
 export interface Try {
@@ -65,8 +65,13 @@ function studyWord(word_id: string, logs: ReadonlyMap<string, LogEntry>): WordSt
     isQuiz: entry.q_type !== "card" && entry.q_type !== "import" && !isSpelling(entry),
     isImport: entry.q_type === "import",
   }));
-  const reviews = inOrder.flatMap(({ entry }, index) =>
-    isSpelling(entry) ? [] : [{ day: tries[index].day, grade: gradeIn(entry) }]);
+  const reviews: Review[] = [];
+  for (const [index, { entry }] of inOrder.entries()) {
+    const { day } = tries[index];
+    // 같은 날 또 맞힌 것은 외웠는지 확인한 것이다. 하루도 지나지 않아 복습일을 늦출 까닭이 되지 않는다.
+    if (isSpelling(entry) || (entry.correct && reviews.at(-1)?.day === day)) continue;
+    reviews.push({ day, grade: gradeIn(entry) });
+  }
   // 처음 보자마자 맞힌 단어는 새로 외운 것이 아니라 이미 알던 것이다. 며칠 뒤가 아니라 한 주쯤 뒤에 확인한다.
   const first = inOrder[0].entry;
   if (isChoice(first) && first.correct && first.response_ms <= KNOWN_MS) reviews[0].grade = 4;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { choose, giveUp, NO_COACH, startSession, submitTyped, type Session } from "@/lib/quiz/session";
+import { choose, giveUp, NO_COACH, startSession, submitTyped, type Session, NONE, NONE_TEXT, reveal } from "@/lib/quiz/session";
 import type { Word } from "@/lib/words/rules";
 import { deviceOf, toLogEntry } from "./entry";
 import { readEntries } from "./input";
@@ -15,7 +15,7 @@ const words = ["가", "나", "다", "라", "마"].map((meaning, no) => word(no +
 function ask(type: string): Session {
   for (let seed = 1; ; seed++) {
     const session = startSession(words, words, seed, {
-      coach: { ...NO_COACH, stageOf: () => "known" }, extras: { hear: true, type: true },
+      coach: { ...NO_COACH, stageOf: () => "known" }, extras: { hear: true, type: true, recall: false },
     });
     if (session.question!.type === type) return session;
   }
@@ -30,7 +30,7 @@ test("시험에서 나온 답은 서버의 검사를 모두 통과한다", () =>
   const typing = ask("type");
   const entries = [
     // 등급이 갈리는 시간의 앞뒤에서도 기록된 시간과 등급이 맞아야 한다.
-    ...[5999.6, 6000, 6000.3, 6000.6, 9e9].map((ms) => log(choose(choice, right, ms))),
+    ...[6999.6, 7000, 7000.3, 7000.6, 9e9].map((ms) => log(choose(choice, right, ms))),
     log(choose(choice, (right + 1) % 4, 10)),
     log(giveUp(typing, 15000.4)),
     log(submitTyped(typing, typing.question!.word.word, 15000.4)),
@@ -38,6 +38,16 @@ test("시험에서 나온 답은 서버의 검사를 모두 통과한다", () =>
   ];
   expect(readEntries(entries)).toEqual({ entries, rejected: [] });
   expect(entries.map(({ grade }) => grade)).toEqual([3, 3, 3, 2, 2, 1, 1, 3, 1]);
+});
+
+test("보기를 가리고 낸 문제와 보기에 없다는 답도 서버가 받는다", () => {
+  const entries: ReturnType<typeof log>[] = [];
+  for (let seed = 1; entries.length < 40; seed++) {
+    const asked = startSession(words, words, seed, { coach: NO_COACH, extras: { hear: false, type: false, recall: true } });
+    entries.push(log(choose(reveal(asked, 900), seed % 2 ? NONE : 0, 2000)));
+  }
+  expect(readEntries(entries)).toEqual({ entries, rejected: [] });
+  expect(entries.some(({ user_answer }) => user_answer === NONE_TEXT)).toBe(true);
 });
 
 test("날짜는 한국 시간 자정에 바뀐다", () => {

@@ -17,7 +17,7 @@ import { KIND_NAMES, type Question } from "@/lib/practice/rules";
 import { RECENT_DAYS } from "@/lib/study/config";
 import type { History } from "@/lib/study/history";
 import { createTopicKey, topicStats, type TopicStat } from "@/lib/study/priority";
-import { dueDays, LEVELS, memoryOf } from "@/lib/study/memory";
+import { DAYS_TO_MASTER, dueDays, LEVELS, memoryOf } from "@/lib/study/memory";
 import { countByDay, depthOf, mostMissed } from "@/lib/study/stats";
 import { addDays, dayLabel, weekdayIndex, weekdayOf } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
@@ -88,7 +88,7 @@ export function StatsScreen() {
 const length = (value: number, most: number) =>
   ({ "--length": most > 0 ? value / most : 0 }) as CSSProperties;
 
-/** 푼 단어를 기억이 버티는 기간으로 나눈다. */
+/** 푼 단어를 외운 정도로 나눈다. */
 function MemoryState({ history, words }: { history: History; words: readonly Word[] }) {
   const { counts, seen, unseen } = useMemo(() => memoryOf(history, words), [history, words]);
   return (
@@ -108,6 +108,9 @@ function MemoryState({ history, words }: { history: History; words: readonly Wor
           </li>
         ))}
       </ul>
+      <p className="hint">
+        서로 다른 {DAYS_TO_MASTER}일에 틀리지 않고 떠올렸고, 3주 뒤에도 기억할 단어를 완전히 외운 것으로 세요.
+      </p>
     </Fold>
   );
 }

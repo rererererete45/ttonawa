@@ -1,7 +1,7 @@
 // 시험 한 번의 진행 (명세서 5.1). 모두 순수 함수라서 같은 씨앗과 같은 답이면 결과가 같다.
 import type { Word } from "@/lib/words/rules";
-import { KNOWN_MS } from "@/lib/study/config";
-import { createPool, isTypeable, judgeTyped, makeOptions, type Pool } from "./pool";
+import { KNOWN_MS, RECALLED_MS } from "@/lib/study/config";
+import { createPool, isTypeable, judgeTyped, makeOptions, makeTrap, type Pool } from "./pool";
 import { createRandom, pick, shuffle, type Random } from "./random";
 
 /** hear는 소리만 듣고 뜻을 고르는 문제다. */
@@ -15,15 +15,23 @@ export interface Coach {
   stageOf: (id: string) => Stage;
   /** 전에 이 단어 대신 골랐던 단어들. 최근 것부터 */
   confusedWith: (id: string) => readonly string[];
+  /** 오늘 봤지만 외웠는지 더 확인할 단어면 마지막으로 물은 유형, 아니면 null */
+  checking: (id: string) => QuestionType | null;
 }
-export const NO_COACH: Coach = { stageOf: () => "learning", confusedWith: () => [] };
+export const NO_COACH: Coach = { stageOf: () => "learning", confusedWith: () => [], checking: () => null };
 
 /** 섞어 낼 문제. 소리는 이어폰이 있을 때만, 쓰기는 원할 때만 켠다. 푸는 중에도 바꿀 수 있다. */
 export interface Extras {
   hear: boolean;
   type: boolean;
+  /** 보기를 가리고 먼저 떠올리게 한다. 보기를 보고 짐작해서 맞히지 못하게 하려는 것이다. */
+  recall: boolean;
 }
-export const NO_EXTRAS: Extras = { hear: false, type: false };
+export const NO_EXTRAS: Extras = { hear: false, type: false, recall: false };
+
+/** 정답이 보기에 없다고 답할 때 choose에 넘기는 자리와, 기록에 적는 글 */
+export const NONE = -1;
+export const NONE_TEXT = "보기에 없어요";
 
 /** 답 하나. 열 이름은 명세서 8장의 logs와 같다. */
 export interface Answer {
@@ -45,6 +53,8 @@ interface Item {
   missedAt: number | null;
   /** 몇 번 더 맞혀야 끝나는가 */
   needs: number;
+  /** 맞혔지만 미덥지 않아 한 번 더 내기로 했는가. 두 번 미루지는 않는다. */
+  doubted?: true;
 }
 
 export interface Question {
@@ -54,12 +64,17 @@ export interface Question {
   type: QuestionType;
   /** 쓰기면 비어 있다. */
   options: readonly Word[];
+  /** 정답이 보기에 없는가. 떠올리지 않고 그럴듯한 것을 고르면 틀린다. */
+  isTrap: boolean;
   /** 다시 나온 문제인가 */
   again: boolean;
   /** 처음 보는 단어인가 */
   isNew: boolean;
+  /** 오늘 앞에서 본 단어를 외웠는지 확인하는 문제인가 */
+  isCheck: boolean;
   /** 이번에 맞히면 몇 번을 더 맞혀야 하는가 */
   needs: number;
+  doubted: boolean;
 }
 
 export interface Session {
@@ -77,6 +92,8 @@ export interface Session {
   /** 끝나면 null */
   question: Question | null;
   phase: "ask" | "right" | "wrong" | "done";
+  /** 떠올리는 데 걸린 시간. 보기를 아직 가리고 있으면 null, 처음부터 보였으면 0이다. */
+  recalledMs: number | null;
   /** 기록하지 않고 다시 입력받을 때 알릴 이유 */
   notice: { reason: "other_word" | "not_english"; typed: string } | null;
   answers: readonly Answer[];
@@ -92,15 +109,26 @@ const TIRED = 3;
 /** 다시 맞힌 단어를 한 번 더 확인할 때까지 끼는 문제 수. 남은 문제가 CHECK_LEAST보다 적으면 확인하지 않는다. */
 const CHECK_GAP = { from: 6, to: 9 } as const;
 const CHECK_LEAST = 3;
+/** 정답이 보기에 없는 문제의 비율. 처음 보는 단어와 방금 틀린 단어에는 내지 않는다. */
+const TRAP_RATE = 1 / 6;
 
 /** 맞혔어도 이보다 오래 걸렸으면 겨우 떠올린 것이다. 시험에서는 읽는 속도로 떠올라야 한다. */
-export const SLOW_MS = { en2ko: 6_000, ko2en: 7_000, hear: 7_000, type: 15_000 } as const;
+export const SLOW_MS = { en2ko: 7_000, ko2en: 8_000, hear: 8_000, type: 15_000 } as const;
 
-/** FSRS 등급 (명세서 6.1). 처음 보자마자 맞힌 단어는 이미 알던 것이라 4다. */
-export function gradeOf(type: QuestionType, correct: boolean, responseMs: number, isNew = false): 1 | 2 | 3 | 4 {
+/** 겨우가 아니라 바로 떠올려 맞혔는가 */
+export const isPrompt = (type: QuestionType, responseMs: number): boolean => responseMs <= SLOW_MS[type];
+
+/**
+ * FSRS 등급 (명세서 6.1). 처음 보자마자 맞힌 단어는 이미 알던 것이라 4다.
+ * 보기를 가리고 냈으면 고른 시간이 아니라 떠올린 시간(recalledMs)으로 본다.
+ */
+export function gradeOf(
+  type: QuestionType, correct: boolean, responseMs: number, isNew = false, recalledMs = 0,
+): 1 | 2 | 3 | 4 {
   if (!correct) return 1;
-  if (isNew && type !== "type" && responseMs <= KNOWN_MS) return 4;
-  return responseMs > SLOW_MS[type] ? 2 : 3;
+  const isInstant = recalledMs > 0 ? recalledMs <= RECALLED_MS : responseMs <= KNOWN_MS;
+  if (isNew && type !== "type" && isInstant && isPrompt(type, responseMs)) return 4;
+  return isPrompt(type, responseMs) ? 3 : 2;
 }
 
 /**
@@ -129,20 +157,32 @@ function pickType(
 /** 줄의 맨 앞 단어로 문제를 만든다. 줄이 비었으면 끝난다. */
 function ask(session: Session): Session {
   const [item, ...queue] = session.queue;
-  if (!item) return { ...session, question: null, phase: "done", notice: null };
+  if (!item) return { ...session, question: null, phase: "done", notice: null, recalledMs: 0 };
   const random = createRandom(session.seed);
-  const { word, needs } = item;
+  const { word, needs, missedAt, doubted = false } = item;
   const last = session.answers.findLast(({ word_id }) => word_id === word.word_id)?.q_type;
+  const checking = session.coach.checking(word.word_id);
   const stage = session.coach.stageOf(word.word_id);
-  const type = pickType(word, last, stage, session.extras, random);
-  const options = type === "type" ? [] : makeOptions(session.pool, word, random, session.coach.confusedWith(word.word_id));
+  const isNew = stage === "new" && !last;
+  // 앞에서 뜻을 골랐으면 이번에는 단어를 고르게 한다. 양쪽으로 떠올라야 외운 것이다.
+  const type = pickType(word, last ?? checking ?? undefined, stage, session.extras, random);
+  const canHide = session.extras.recall && type !== "type";
+  const confused = session.coach.confusedWith(word.word_id);
+  const trap = canHide && !isNew && missedAt === null && random.next() < TRAP_RATE
+    ? makeTrap(session.pool, word, random, confused)
+    : null;
+  const options = type === "type" ? [] : trap ?? makeOptions(session.pool, word, random, confused);
   const number = session.answers.length + 1;
   return {
     ...session,
     seed: random.seed(),
     queue,
-    question: { number, word, type, options, again: last !== undefined, isNew: stage === "new" && !last, needs },
+    question: {
+      number, word, type, options, isTrap: trap !== null, again: last !== undefined, isNew,
+      isCheck: !last && checking !== null, needs, doubted,
+    },
     phase: "ask",
+    recalledMs: canHide ? null : 0,
     notice: null,
   };
 }
@@ -173,9 +213,16 @@ export function startSession(
     queue,
     question: null,
     phase: "done",
+    recalledMs: 0,
     notice: null,
     answers: [],
   });
+}
+
+/** 떠올렸다고 하면 보기를 보인다. */
+export function reveal(session: Session, recalledMs: number): Session {
+  if (session.phase !== "ask" || session.recalledMs !== null) return session;
+  return { ...session, recalledMs: Math.max(1, Math.round(recalledMs)) };
 }
 
 /** 푸는 중에 소리를 켜거나 끈다. 듣는 문제가 나와 있을 때 끄면 그 문제는 글로 바꿔 낸다. */
@@ -210,7 +257,7 @@ function checkLater(queue: readonly Item[], item: Item, random: Random): Item[] 
 }
 
 function record(session: Session, correct: boolean, userAnswer: string, responseMs: number): Session {
-  const { word, type, isNew, needs } = session.question!;
+  const { word, type, isNew, needs, doubted } = session.question!;
   const attempt = attemptsOf(session, word.word_id) + 1;
   // 등급은 기록에 적힌 시간으로 매긴다. 기록만 보고 다시 계산해도 같아야 한다.
   const response_ms = Math.round(responseMs);
@@ -223,13 +270,17 @@ function record(session: Session, correct: boolean, userAnswer: string, response
       correct,
       user_answer: userAnswer,
       response_ms,
-      grade: attempt === 1 ? gradeOf(type, correct, response_ms, isNew) : null,
+      grade: attempt === 1 ? gradeOf(type, correct, response_ms, isNew, session.recalledMs ?? 0) : null,
     },
   ];
   const random = createRandom(session.seed);
   if (correct) {
-    if (needs <= 1 || session.queue.length < CHECK_LEAST) return { ...session, answers, phase: "right", notice: null };
-    const queue = checkLater(session.queue, { word, missedAt: null, needs: needs - 1 }, random);
+    // 처음 보는 단어를 곧바로가 아니라 한참 만에 맞혔거나, 겨우 떠올렸으면 외운 것인지 알 수 없다.
+    const doubt = !doubted && type !== "type" && (isNew ? answers.at(-1)!.grade !== 4 : !isPrompt(type, response_ms));
+    const left = needs > 1 ? needs - 1 : doubt ? 1 : 0;
+    if (left === 0 || session.queue.length < CHECK_LEAST) return { ...session, answers, phase: "right", notice: null };
+    const item: Item = { word, missedAt: null, needs: left, ...((doubted || needs <= 1) && { doubted: true }) };
+    const queue = checkLater(session.queue, item, random);
     return { ...session, seed: random.seed(), answers, queue, phase: "right", notice: null };
   }
   const misses = answers.filter(({ word_id, correct: right }) => word_id === word.word_id && !right).length;
@@ -238,11 +289,14 @@ function record(session: Session, correct: boolean, userAnswer: string, response
   return { ...session, seed: random.seed(), answers, queue, phase: "wrong", notice: null };
 }
 
-/** 보기를 고른다. 이미 답했으면 아무 일도 없다. */
+/** 보기를 고른다. NONE은 정답이 보기에 없다는 답이다. 이미 답했으면 아무 일도 없다. */
 export function choose(session: Session, index: number, responseMs: number): Session {
-  const { question, phase } = session;
-  const option = question?.options[index];
-  if (phase !== "ask" || !question || !option) return session;
+  const { question, phase, recalledMs } = session;
+  // 가린 보기는 고를 수 없다.
+  if (phase !== "ask" || !question || recalledMs === null) return session;
+  if (index === NONE && recalledMs > 0) return record(session, question.isTrap, NONE_TEXT, responseMs);
+  const option = question.options[index];
+  if (!option) return session;
   const text = question.type === "ko2en" ? option.word : option.meaning;
   return record(session, option.word_id === question.word.word_id, text, responseMs);
 }
