@@ -5,9 +5,16 @@ import { useRecords } from "./records";
 import { RowBones, Skeleton } from "./skeleton";
 import type { PlanState } from "./study";
 
-/** 단어 하나에 드는 시간(초). 틀려서 다시 푸는 것까지 넣은, 실제 기록에서 잰 값이다. */
-const SECONDS = 6;
-export const minutesOf = (count: number): number => Math.max(1, Math.round((count * SECONDS) / 60));
+/** 단어 하나에 드는 시간(초). 외운 것이 확인될 때까지 다시 묻는 것까지 넣었다. */
+const SECONDS = { unseen: 10, check: 6 };
+export function minutesOf({ waiting, left }: Plan): number {
+  const checks = waiting.filter(({ reason }) => reason.kind === "check").length;
+  return Math.max(1, Math.round(((left - checks) * SECONDS.unseen + checks * SECONDS.check) / 60));
+}
+
+/** 오늘 외운 수. 자꾸 틀려 내일로 넘긴 것은 외운 것으로 세지 않는다. */
+export const memorizedText = ({ done, later }: Plan): string =>
+  `오늘 단어 ${done - later}개를 외웠어요.${later > 0 ? ` ${later}개는 자꾸 헷갈려서 내일 다시 물어볼게요.` : ""}`;
 
 /** 시작하는 단추의 이름. 한 묶음이 남은 것보다 적으면 몇 개인지 적는다. */
 export function startLabel({ left, done, picks }: Plan): string {
@@ -37,8 +44,8 @@ export function PlanSummary({ plan }: { plan: Plan }) {
       <h2>{finished ? "오늘 몫을 마쳤어요" : <>오늘 남은 단어 <strong>{left}개</strong></>}</h2>
       <p>
         {finished
-          ? `오늘 단어 ${done}개를 봤어요.`
-          : done > 0 ? `${goal}개 중 ${done}개를 봤어요. 약 ${minutesOf(left)}분 남았어요.` : `약 ${minutesOf(left)}분 걸려요.`}
+          ? memorizedText(plan)
+          : done > 0 ? `${goal}개 중 ${done}개를 외웠어요. 약 ${minutesOf(plan)}분 남았어요.` : `약 ${minutesOf(plan)}분 걸려요.`}
       </p>
       {picks.length === 0 ? (
         <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>

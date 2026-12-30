@@ -1,22 +1,37 @@
 // 추천에 쓰는 FSRS의 상태를 사람이 읽을 수 있는 말과 그림으로 바꾼다. 새로 추정하는 값은 없다.
 import { addDays, daysBetween } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
-import type { History } from "./history";
+import type { History, WordStudy } from "./history";
 import { recallAfter, type Schedule } from "./schedule";
 
 /**
- * 안정도는 기억할 확률이 90%로 떨어질 때까지의 날 수다.
- * 그래서 "며칠쯤 기억하는가"로 나눠도 뜻이 달라지지 않는다.
+ * 외운 정도. 안정도는 기억할 확률이 90%로 떨어질 때까지의 날 수라서 "며칠쯤 기억하는가"와 같은 말이다.
+ * 완전히 외웠다고 하려면 오래 기억할 뿐 아니라, 서로 다른 날에 틀리지 않고 떠올린 적이 있어야 한다.
  */
 export const LEVELS = [
-  { key: "long", from: 21, label: "3주 넘게 기억" },
-  { key: "middle", from: 7, label: "1주~3주 기억" },
-  { key: "short", from: 0, label: "1주 안에 잊음" },
+  { key: "long", from: 21, label: "완전히 외움" },
+  { key: "middle", from: 7, label: "굳히는 중" },
+  { key: "short", from: 0, label: "외우는 중" },
 ] as const;
 export type Level = (typeof LEVELS)[number]["key"];
 
+/** 완전히 외운 단어가 되려면 마지막으로 틀린 뒤 맞혀야 하는 날 수 */
+export const DAYS_TO_MASTER = 3;
+
 export const levelOf = ({ stability }: Schedule): Level =>
   LEVELS.find(({ from }) => stability >= from)!.key;
+
+/** 마지막으로 틀린 뒤 첫 시도에 맞힌 날의 수. 하루에 여러 번 맞혀도 하루다. */
+export function daysRight({ tries }: Pick<WordStudy, "tries">): number {
+  const asked = tries.filter(({ isQuiz }) => isQuiz);
+  const since = asked.slice(asked.findLastIndex(({ correct }) => !correct) + 1);
+  return new Set(since.map(({ day }) => day)).size;
+}
+
+export function masteryOf(study: Pick<WordStudy, "schedule" | "tries">): Level {
+  const level = levelOf(study.schedule);
+  return level === "long" && daysRight(study) < DAYS_TO_MASTER ? "middle" : level;
+}
 
 export interface Memory {
   counts: Record<Level, number>;
@@ -36,7 +51,7 @@ export function memoryOf(history: History, words: readonly Word[]): Memory {
     if (!study) unseen += 1;
     else {
       seen += 1;
-      counts[levelOf(study.schedule)] += 1;
+      counts[masteryOf(study)] += 1;
     }
   }
   return { counts, seen, unseen };

@@ -506,6 +506,47 @@
   min-height: 3.5rem;
 }
 
+/* 떠올리기 전에는 보기를 가린다. 보기는 자리만 차지해서, 열어도 카드가 움직이지 않는다. */
+.choices {
+  position: relative;
+}
+
+.choices[data-hidden="true"] .options {
+  visibility: hidden;
+}
+
+.recall {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  border-radius: var(--corner-card);
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.recall b {
+  font-size: 1.1875rem;
+}
+
+.recall span {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.round .none {
+  background: var(--soft);
+  color: var(--text);
+}
+
+.front .gloss {
+  color: var(--right);
+}
+
 .round .give-up {
   background: none;
   color: var(--text-muted);

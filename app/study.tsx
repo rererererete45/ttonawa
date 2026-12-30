@@ -7,6 +7,7 @@ import { clock } from "@/lib/clock";
 import { createWordFinder, missedInPractice } from "@/lib/practice/link";
 import { EMPTY_SETTINGS, type SettingsState, type SettingsStore } from "@/lib/settings/store";
 import { openSettings, openStudy } from "@/lib/study/browser";
+import { NO_PROOF, proofOn, type Proof } from "@/lib/study/proof";
 import { EMPTY_STUDY, type Study, type StudyState } from "@/lib/study/study";
 import { planToday, type Plan } from "@/lib/study/today";
 import { kstDay } from "@/lib/time";
@@ -89,6 +90,17 @@ export function useReadiness(): Readiness {
   return records.checked || !patient ? "ready" : "checking";
 }
 
+/** 오늘 본 단어를 외웠는지. 기록을 다 계산하기 전에는 빈 것이다. */
+export function useProof(): Proof {
+  const { records } = useRecords();
+  const { history, current } = useStudy();
+  const today = useToday();
+  return useMemo(
+    () => (current && today ? proofOn(records.entries, history, today) : NO_PROOF),
+    [records.entries, history, current, today],
+  );
+}
+
 export type PlanState = { plan: Plan; state: "ready" | "checking" } | { plan: null; state: "loading" | "unread" };
 
 /** 무거운 계산이라 한 화면에서 한 번만 부르고, 문제를 푸는 동안에는 부르지 않는다. */
@@ -99,6 +111,7 @@ export function usePlan(): PlanState {
   const practice = usePractice();
   const today = useToday();
   const readiness = useReadiness();
+  const proof = useProof();
 
   // 다 읽기 전에는 만들지 않는다. 단어 5천 개를 하나씩 보는 일이라 올 때마다 하면 화면이 늦게 열린다.
   const words = current && readiness !== "loading" && readiness !== "unread" ? data?.words : undefined;
@@ -108,8 +121,8 @@ export function usePlan(): PlanState {
     [practice.questions, practice.history, find],
   );
   const plan = useMemo(
-    () => (words && today ? planToday({ words, topics, history, settings, today, missed }) : null),
-    [words, topics, history, settings, today, missed],
+    () => (words && today ? planToday({ words, topics, history, settings, today, missed, proof }) : null),
+    [words, topics, history, settings, today, missed, proof],
   );
   if (readiness === "unread") return { plan: null, state: "unread" };
   return plan && readiness !== "loading" ? { plan, state: readiness } : { plan: null, state: "loading" };

@@ -7,7 +7,7 @@ import { isLateNight, Tto, useReadyPictures, useShown } from "@/app/ttotto/line"
 import { wordCue } from "@/app/ttotto/logic";
 import { runNow } from "@/lib/quiz/review";
 import {
-  choose, giveUp, goOn, setExtras, submitTyped, type Answer, type Question, type Session,
+  choose, giveUp, goOn, isPrompt, NONE, NONE_TEXT, reveal, setExtras, submitTyped, type Answer, type Question, type Session,
 } from "@/lib/quiz/session";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import type { Word } from "@/lib/words/rules";
@@ -27,6 +27,8 @@ const NEXT_MS = 750;
 const NEXT_WITH_SOUND_MS = 1300;
 /** 또또가 솟으면 말을 읽을 때까지 기다린다. 누르면 바로 넘어간다. */
 const NEXT_WITH_TTOTTO_MS = 1700;
+/** 보기에 없다고 맞혔으면 카드에 나온 답을 읽을 때까지 기다린다. */
+const NEXT_WITH_ANSWER_MS = 2200;
 /** 화면이 바뀐 직후의 입력은 앞 화면을 두 번 누른 것으로 보고 받지 않는다. */
 const SETTLE_MS = 300;
 
@@ -52,7 +54,8 @@ export function QuizRound({
   onAnswer: (answer: Answer, word: Word) => void;
   onQuit: () => void;
 }) {
-  const { phase, notice, extras } = session;
+  const { phase, notice, extras, recalledMs } = session;
+  const hidden = recalledMs === null;
   const question = session.question!;
   const canSpeak = useCanSpeak();
   const spoken = extras.hear && canSpeak;
@@ -72,7 +75,7 @@ export function QuizRound({
       const after = step(before);
       if (after === before) return;
       latest.current = after;
-      if (after.phase !== before.phase) changedAt.current = performance.now();
+      if (after.phase !== before.phase || after.recalledMs !== before.recalledMs) changedAt.current = performance.now();
       if (after.answers.length > before.answers.length) {
         onAnswer(after.answers.at(-1)!, before.question!.word);
       }
@@ -106,9 +109,10 @@ export function QuizRound({
 
   useEffect(() => {
     if (phase !== "right") return;
-    const timer = setTimeout(() => apply(goOn), leaps ? NEXT_WITH_TTOTTO_MS : spoken ? NEXT_WITH_SOUND_MS : NEXT_MS);
+    const wait = question.isTrap ? NEXT_WITH_ANSWER_MS : leaps ? NEXT_WITH_TTOTTO_MS : spoken ? NEXT_WITH_SOUND_MS : NEXT_MS;
+    const timer = setTimeout(() => apply(goOn), wait);
     return () => clearTimeout(timer);
-  }, [phase, question.number, apply, spoken, leaps]);
+  }, [phase, question.number, question.isTrap, apply, spoken, leaps]);
 
   // 듣는 문제는 나오자마자, 나머지는 답한 뒤에 들려준다. 뜻을 고르기 전에 들려주면 글이 아니라 소리로 맞힌다.
   const asksBySound = question.type === "hear" && phase === "ask";
@@ -123,11 +127,14 @@ export function QuizRound({
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
       const target = event.target as HTMLElement;
       if (target.closest("dialog")) return;
-      if (event.key === "Enter") {
-        // 누르고 있는 Enter가 다음 화면까지 넘기지 않게 한다.
+      if (event.key === "Enter" || event.key === " ") {
+        // 누르고 있는 키가 다음 화면까지 넘기지 않게 한다.
         if (event.repeat) event.preventDefault();
-        // 버튼, 링크, 입력 칸의 Enter는 브라우저가 처리한다.
-        else if (!target.closest("a, button, input")) press(goOn);
+        // 버튼, 링크, 입력 칸에서는 브라우저가 처리한다.
+        else if (!target.closest("a, button, input")) {
+          event.preventDefault();
+          press((current) => (current.phase === "ask" ? reveal(current, watch.read()) : goOn(current)));
+        }
         return;
       }
       // 한글 입력 상태에서도 같도록 글자가 아니라 자판의 자리로 본다 (명세서 10.2).
@@ -137,10 +144,10 @@ export function QuizRound({
         if (now && (at !== "ask" || now.type === "hear")) speak(now.word.word);
         return;
       }
-      const digit = /^(?:Digit|Numpad)([1-4])$/.exec(event.code);
+      const digit = /^(?:Digit|Numpad)([1-5])$/.exec(event.code);
       if (!digit || event.repeat || event.shiftKey || target.closest("input")) return;
       event.preventDefault();
-      press((current) => choose(current, Number(digit[1]) - 1, watch.read()));
+      press((current) => choose(current, digit[1] === "5" ? NONE : Number(digit[1]) - 1, watch.read()));
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -148,6 +155,7 @@ export function QuizRound({
 
   const last = session.answers.at(-1);
   const reason = reasons?.get(question.word.word_id) ?? null;
+  const comesBack = session.queue.some(({ word }) => word.word_id === question.word.word_id);
   const onGiveUp = () => press((current) => giveUp(current, watch.read()));
   return (
     <main className="quiz round" data-phase={phase}>
@@ -185,23 +193,36 @@ export function QuizRound({
             onGiveUp={onGiveUp}
           />
         ) : (
-          <Options
-            question={question}
-            phase={phase}
-            picked={phase === "ask" ? null : (last?.user_answer ?? null)}
-            onChoose={(index) => press((current) => choose(current, index, watch.read()))}
-          />
+          <div className="choices" data-hidden={hidden}>
+            <Options
+              question={question}
+              phase={phase}
+              picked={phase === "ask" ? null : (last?.user_answer ?? null)}
+              onChoose={(index) => press((current) => choose(current, index, watch.read()))}
+            />
+            {/* 보기는 자리만 차지한 채 보이지 않는다. 열어도 카드가 움직이지 않는다. */}
+            {hidden && phase === "ask" && (
+              <button type="button" className="recall" onClick={() => press((current) => reveal(current, watch.read()))}>
+                <b>{question.type === "ko2en" ? "단어가 떠오르면 누르세요" : "뜻이 떠오르면 누르세요"}</b>
+                <span>보기는 떠올린 다음에 보여요</span>
+              </button>
+            )}
+          </div>
         )}
         {/* 답한 뒤에도 보기가 밀리지 않게, 같은 자리에서 내용만 바꾼다. */}
-        {phase === "ask" && question.type !== "type" && (
+        {phase === "ask" && question.type !== "type" && (recalledMs === 0 || hidden ? (
           <button type="button" className="give-up" onClick={onGiveUp}>
             {question.isNew ? "처음 봐요" : "모르겠어요"}
           </button>
-        )}
+        ) : (
+          <button type="button" className="none" onClick={() => press((current) => choose(current, NONE, watch.read()))}>
+            {NONE_TEXT}
+          </button>
+        ))}
         {phase === "right" && (
           <p className="verdict" role="status">
-            정답이에요
-            {reason && <small>{reason}</small>}
+            {question.isTrap ? "맞아요. 보기에 없었어요" : isPrompt(question.type, last!.response_ms) ? "정답이에요" : "맞았지만 오래 걸렸어요"}
+            {comesBack ? <small>외웠는지 조금 뒤에 한 번 더 물어요</small> : reason && <small>{reason}</small>}
           </p>
         )}
         {leaps && (

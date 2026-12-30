@@ -9,7 +9,7 @@ import { summarize, type Plan } from "@/lib/study/today";
 import { dayLabel, weekdayOf } from "@/lib/time";
 import { NewVersion, OfflineStatus } from "./offline";
 import { PLACES, SETTINGS_ICON } from "./places";
-import { minutesOf, PaceNotice, PlanWaiting, startLabel } from "./plan-summary";
+import { memorizedText, minutesOf, PaceNotice, PlanWaiting, startLabel } from "./plan-summary";
 import { usePractice } from "./practice";
 import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
@@ -134,7 +134,7 @@ function TodayDeck({ plan }: { plan: Plan }) {
               <h2>
                 <Tto cue={done > 0 ? DONE : null} slot="hero" fallback="오늘 몫을 마쳤어요" />
               </h2>
-              <p>오늘 단어 {done}개를 봤어요.</p>
+              <p>{memorizedText(plan)}</p>
             </>
           ) : (
             <>
@@ -143,7 +143,7 @@ function TodayDeck({ plan }: { plan: Plan }) {
                 <strong>{left}</strong>
               </Ring>
               <p>
-                {done > 0 && `${goal}개 중 ${done}개를 봤어요. `}약 {minutesOf(left)}분 {done > 0 ? "남았어요." : "걸려요."}
+                {done > 0 && `${goal}개 중 ${done}개를 외웠어요. `}약 {minutesOf(plan)}분 {done > 0 ? "남았어요." : "걸려요."}
               </p>
             </>
           )}

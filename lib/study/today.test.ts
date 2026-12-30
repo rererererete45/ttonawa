@@ -7,11 +7,12 @@ import { addDays } from "@/lib/time";
 import { foldWords } from "@/lib/words/places";
 import { formatWordId, type Book, type Word } from "@/lib/words/rules";
 import { topicsByDay } from "@/lib/words/view";
-import { REVIEW_TIMES, SET_SIZE } from "./config";
+import { CHECKS_IN_SET, REVIEW_TIMES, SET_SIZE, TOO_HARD } from "./config";
 import { historyOf } from "./history";
 import {
   createTopicKey, reasonOf, reasonText, scoreOf, topicStats, type Reason,
 } from "./priority";
+import { proofOn } from "./proof";
 import { planToday, summarize, type Plan } from "./today";
 
 const TODAY = "2026-12-28";
@@ -340,5 +341,47 @@ describe("실전 문제에서 틀린 단어 (명세서 6.5)", () => {
   test("틀린 뒤에 단어 시험으로 답했으면 원래 순서로 돌아간다", () => {
     const missed = new Map([missedAt(seen, 2)]);
     expect(ids(plan(words, known, {}, TODAY, missed))).toEqual(ids(plan(words, known)));
+  });
+});
+
+describe("외운 것이 확인돼야 오늘 몫이 끝난다", () => {
+  const words = makeBook("A", 3, 40);
+  const day = `${TODAY}T13:00:00.000+09:00`;
+  const make = (logs: readonly LogEntry[], dailyWords = 40) => {
+    const history = historyOf(logs);
+    return planToday({
+      words, topics: topicsByDay(words), history, settings: { ...DEFAULT_SETTINGS, dailyWords }, today: TODAY,
+      proof: proofOn(logs, history, TODAY),
+    });
+  };
+  /** 바로 안 것(grade 4)과 겨우 맞힌 것(3) */
+  const seen = (count: number, sure: number) => words.slice(0, count).map((word, at) =>
+    sampleLog({ word_id: word.word_id, word: word.word, answered_at: day, scope: "today", grade: at < sure ? 4 : 3 }));
+
+  test("맞히기만 한 단어는 몫에 남고, 남은 수와 외운 수의 합은 그대로다", () => {
+    expect(make([])).toMatchObject({ goal: 40, done: 0, left: 40 });
+    expect(make(seen(30, 18))).toMatchObject({ goal: 40, done: 18, left: 22, later: 0 });
+    expect(summarize(make(seen(30, 18)).waiting)).toEqual([
+      { kind: "check", label: "외웠는지 확인할 단어", count: 12 }, { kind: "new", label: "새 단어", count: 10 },
+    ]);
+    expect(make(seen(40, 40))).toMatchObject({ goal: 40, done: 40, left: 0 });
+  });
+
+  test("확인할 단어는 묶음의 3분의 1이 지난 뒤부터 섞고, 볼 단어가 모자라면 더 넣는다", () => {
+    const kinds = ({ picks }: Plan) => picks.map(({ reason }) => reason.kind);
+    const plenty = kinds(make(seen(30, 10), 100));
+    expect([plenty.length, plenty.filter((kind) => kind === "check").length]).toEqual([SET_SIZE, CHECKS_IN_SET]);
+    expect(plenty.indexOf("check")).toBeGreaterThanOrEqual(6);
+    const few = kinds(make(seen(38, 0)));
+    expect([few.length, few.filter((kind) => kind === "new").length]).toEqual([SET_SIZE, 2]);
+    expect(kinds(make(seen(40, 35)))).toEqual(Array.from({ length: 5 }, () => "check"));
+  });
+
+  test("너무 많이 틀린 단어는 내일로 넘겨 몫을 끝낼 수 있게 한다", () => {
+    const [word] = words;
+    const misses = Array.from({ length: TOO_HARD }, (_, at) => sampleLog({
+      word_id: word.word_id, word: word.word, answered_at: day.replace("13:00", `13:0${at}`), attempt: at + 1, correct: false,
+    }));
+    expect(make([...seen(40, 40).slice(1), ...misses])).toMatchObject({ goal: 40, done: 40, left: 0, later: 1 });
   });
 });

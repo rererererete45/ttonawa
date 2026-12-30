@@ -6,7 +6,7 @@ import { Fold } from "@/app/fold";
 import { FinishLine } from "@/app/ttotto/finish";
 import { RecordStatus } from "@/app/records";
 import { startLabel } from "@/app/plan-summary";
-import { usePlan, useStudy, useToday } from "@/app/study";
+import { usePlan, useProof, useStudy, useToday } from "@/app/study";
 import { countFirstTry, missedWords, type QuestionType, type Session } from "@/lib/quiz/session";
 import { reviewOf, type Review } from "@/lib/quiz/review";
 import { nextDays } from "@/lib/study/memory";
@@ -43,10 +43,13 @@ export function QuizResult({
   const review = useMemo(() => reviewOf(session), [session]);
   const clean = countFirstTry(session);
   const { plan, state } = usePlan();
+  const proof = useProof();
   const more = reasons && state === "ready" && plan.left > 0 ? plan : null;
   const first = session.answers.filter(({ attempt }) => attempt === 1);
   const fresh = first.filter(({ word_id }) => session.coach.stageOf(word_id) === "new");
   const learned = fresh.filter(({ correct }) => !correct).length;
+  const doubted = first.filter(({ word_id }) => proof.doubts.has(word_id)).length;
+  const memorized = first.filter(({ word_id }) => proof.memorized.has(word_id)).length;
   return (
     <main className="result">
       <section className="desk">
@@ -54,6 +57,12 @@ export function QuizResult({
           <FinishLine sessionId={sessionId} perfect={session.total >= 5 && clean === session.total} />
         </h1>
         <Score clean={clean} missed={session.total - clean - learned} learned={learned} />
+        {memorized + doubted > 0 && (
+          <p>
+            {first.length}개 중 <b>{memorized}개</b>를 외웠어요.
+            {doubted > 0 && ` ${doubted}개는 외웠는지 ${reasons ? "다음 묶음에서" : "오늘의 추천에서"} 다시 물어요.`}
+          </p>
+        )}
         {session.round > 1 && (
           <p>
             {again > 0
@@ -62,7 +71,7 @@ export function QuizResult({
           </p>
         )}
         {reasons && plan && (
-          <p>{plan.left === 0 ? "오늘 볼 단어를 모두 봤어요." : `오늘 몫이 ${plan.left}개 남았어요.`}</p>
+          <p>{plan.left === 0 ? "오늘 몫을 모두 외웠어요." : `오늘 몫이 ${plan.left}개 남았어요.`}</p>
         )}
         <div className="actions">
           {more && (

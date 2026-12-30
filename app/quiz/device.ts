@@ -21,9 +21,16 @@ export const setSound = (on: boolean) => keep(SOUND, on ? "on" : "off");
 
 const HEAR = "ttonawa.quiz.hear";
 const TYPE = "ttonawa.quiz.type";
-/** 섞어 낼 문제. 둘 다 켠 기기에서만 낸다. 소리는 회사에서 갑자기 나지 않게, 쓰기는 토익이 철자를 묻지 않아서다. */
-export const extrasOn = (): Extras => ({ hear: readKept(HEAR) === "on", type: readKept(TYPE) === "on" });
-export const setExtrasOn = ({ hear, type }: Extras) => {
+const RECALL = "ttonawa.quiz.recall";
+/**
+ * 섞어 낼 문제. 소리와 쓰기는 켠 기기에서만 낸다. 소리는 회사에서 갑자기 나지 않게, 쓰기는 토익이 철자를 묻지 않아서다.
+ * 보기를 가리는 것은 끄지 않은 기기에서 모두 한다.
+ */
+export const extrasOn = (): Extras => ({
+  hear: readKept(HEAR) === "on", type: readKept(TYPE) === "on", recall: readKept(RECALL) !== "off",
+});
+export const setExtrasOn = ({ hear, type, recall }: Extras) => {
+  keep(RECALL, recall ? "on" : "off");
   keep(HEAR, hear ? "on" : "off");
   keep(TYPE, type ? "on" : "off");
 };

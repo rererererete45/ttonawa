@@ -4,7 +4,7 @@ import type { LogEntry } from "@/lib/logs/rules";
 import { addDays, weekdayOf } from "@/lib/time";
 import type { Word } from "@/lib/words/rules";
 import { historyOf } from "./history";
-import { curveOf, dueDays, levelOf, memoryOf, nextDays } from "./memory";
+import { curveOf, daysRight, dueDays, levelOf, masteryOf, memoryOf, nextDays } from "./memory";
 import { scheduleOf, type Schedule } from "./schedule";
 
 const log = (day: string, word_id: string, changes: Partial<LogEntry> = {}) =>
@@ -16,6 +16,18 @@ test("외운 정도는 1주와 3주에서 나뉜다", () => {
   expect([0, 6.9, 7, 20.9, 21, 300].map((days) => levelOf(stable(days)))).toEqual([
     "short", "short", "middle", "middle", "long", "long",
   ]);
+});
+
+test("완전히 외운 단어는 오래 기억할 뿐 아니라 서로 다른 세 날에 틀리지 않고 떠올린 것이다", () => {
+  const only = (...days: [string, Partial<LogEntry>?][]) =>
+    [...historyOf(days.map(([day, changes]) => log(day, "A-01-001", changes))).values()][0];
+  // 처음부터 알던 단어는 두 번만 맞혀도 기억이 3주를 넘지만, 아직 굳히는 중이다.
+  const twice = only(["2026-11-01", { grade: 4 }], ["2026-11-10"]);
+  expect([levelOf(twice.schedule), daysRight(twice), masteryOf(twice)]).toEqual(["long", 2, "middle"]);
+  expect(masteryOf(only(["2026-11-01", { grade: 4 }], ["2026-11-10"], ["2026-12-20"]))).toBe("long");
+  // 같은 날 여러 번 맞힌 것은 하루로 세고, 틀리면 처음부터 다시 센다.
+  expect(daysRight(only(["2026-11-01"], ["2026-11-01"], ["2026-11-10"]))).toBe(2);
+  expect(daysRight(only(["2026-11-01"], ["2026-11-10", { correct: false }], ["2026-11-11"]))).toBe(1);
 });
 
 describe("단어장 전체", () => {

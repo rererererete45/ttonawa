@@ -5,7 +5,7 @@ import { headwordStyle } from "@/app/headword";
 import { Tto, useShown } from "@/app/ttotto/line";
 import type { Cue } from "@/app/ttotto/logic";
 import { runNow } from "@/lib/quiz/review";
-import type { Answer, Question, QuestionType, Session } from "@/lib/quiz/session";
+import { NONE_TEXT, type Answer, type Question, type QuestionType, type Session } from "@/lib/quiz/session";
 import { otherMeanings } from "@/lib/words/places";
 import { BOOK_NAMES } from "@/lib/words/view";
 import { SpeakButton } from "./speak-button";
@@ -101,7 +101,7 @@ export function Deck({ session, reason, cue }: { session: Session; reason: strin
 }
 
 function Front({
-  question: { word, type, again, isNew }, cue, hidden = false, right = false, still = false,
+  question: { word, type, again, isNew, isCheck, isTrap }, cue, hidden = false, right = false, still = false,
 }: Card & {
   hidden?: boolean;
   right?: boolean;
@@ -121,6 +121,8 @@ function Front({
     <strong className="flag">또 나왔어요</strong>
   ) : isNew ? (
     <strong className="flag" data-new="true">처음 보는 단어</strong>
+  ) : isCheck ? (
+    <strong className="flag" data-new="true">외웠는지 확인</strong>
   ) : null;
   return (
     <div className="face front" data-scene={cue !== null} inert={hidden}>
@@ -136,7 +138,12 @@ function Front({
           {text}
         </h1>
       )}
-      {!heard && <p className="pos">{word.pos}</p>}
+      {right && isTrap ? (
+        // 보기에 정답이 없었으니 여기서 알려 준다.
+        <p className="gloss" lang={english ? undefined : "en"}>{english ? word.meaning : word.word}</p>
+      ) : (
+        !heard && <p className="pos">{word.pos}</p>
+      )}
       {!still && cue && <Tto cue={cue} slot="card" fallback={flag} />}
       {right && <Circle still={still} />}
     </div>
@@ -171,7 +178,7 @@ function Circle({ still }: { still: boolean }) {
 }
 
 function Back({
-  id, cue = null, question: { word, type, options, isNew }, userAnswer, reason, again, still = false,
+  id, cue = null, question: { word, type, options, isNew, isTrap }, userAnswer, reason, again, still = false,
 }: {
   id?: string;
   cue?: Cue | null;
@@ -210,6 +217,18 @@ function Back({
               <dd>
                 <b lang="en">{picked.word}</b> {picked.meaning}
               </dd>
+            </div>
+          )}
+          {userAnswer === NONE_TEXT && (
+            <div>
+              <dt>고른 답</dt>
+              <dd>{NONE_TEXT}</dd>
+            </div>
+          )}
+          {isTrap && (
+            <div>
+              <dt>보기</dt>
+              <dd>정답이 없었어요</dd>
             </div>
           )}
           {type === "type" && userAnswer && (
