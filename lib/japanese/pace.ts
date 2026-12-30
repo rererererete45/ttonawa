@@ -14,6 +14,9 @@ export type CoursePlan = Readonly<Record<Deck, number>>;
 /** 추천하는 날수. 어느 급수에서도 새 단어가 하루 20개 안팎이라 10~20분이면 된다 (명세서 6.6). */
 export const DEFAULT_PLAN: CoursePlan = { N5: 30, N4: 30, N3: 90, N2: 90, N1: 150, kanji: 0 };
 
+/** jlpt 탭을 넣기 전에 한자만 할 때의 날수. 한 달에 하면 하루 1시간이 넘는다. */
+export const LONE_PACE = 90;
+
 export interface Stage {
   deck: Deck;
   pace: number;
@@ -23,7 +26,7 @@ export interface Stage {
 export function stagesIn(plan: CoursePlan, available: readonly Deck[]): readonly Stage[] {
   const stages = available.flatMap((deck): Stage[] => (plan[deck] === 0 ? [] : [{ deck, pace: plan[deck] }]))
     .sort((a, b) => DECKS.indexOf(a.deck) - DECKS.indexOf(b.deck));
-  return stages.length > 0 ? stages : available.slice(0, 1).map((deck) => ({ deck, pace: PACES[0] }));
+  return stages.length > 0 ? stages : available.slice(0, 1).map((deck) => ({ deck, pace: LONE_PACE }));
 }
 
 /** 이보다 많으면 하루에 다 보기 어렵다고 알린다. */

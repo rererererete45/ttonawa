@@ -102,8 +102,8 @@ describe("하는 단계", () => {
       .toEqual([{ deck: "N5", pace: 30 }, { deck: "N3", pace: 90 }, { deck: "kanji", pace: 60 }]);
   });
 
-  test("고른 것이 시트에 하나도 없으면 있는 것의 첫째를 30일로 한다", () => {
-    expect(stagesIn(DEFAULT_PLAN, ["kanji"])).toEqual([{ deck: "kanji", pace: 30 }]);
+  test("고른 것이 시트에 하나도 없으면 있는 것의 첫째를 90일로 한다", () => {
+    expect(stagesIn(DEFAULT_PLAN, ["kanji"])).toEqual([{ deck: "kanji", pace: 90 }]);
     expect(stagesIn(DEFAULT_PLAN, [])).toEqual([]);
   });
 });

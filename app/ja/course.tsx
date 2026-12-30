@@ -7,7 +7,7 @@ import { useSettings, useStudy } from "@/app/study";
 import { useWords } from "@/app/words/words-context";
 import { dayName } from "@/lib/japanese/calendar";
 import { curriculumOf, paceToEnd, type Curriculum, type DayState, type StageState } from "@/lib/japanese/curriculum";
-import { DEFAULT_PLAN, MAX_PACE, minutesFor, PACES, TOO_MANY, type CoursePlan } from "@/lib/japanese/pace";
+import { DEFAULT_PLAN, LONE_PACE, MAX_PACE, minutesFor, PACES, TOO_MANY, type CoursePlan } from "@/lib/japanese/pace";
 import { DECK_NAMES, type Deck } from "@/lib/japanese/rules";
 import { addDays, dateLabel } from "@/lib/time";
 import { useJapanese } from "./japanese-context";
@@ -79,7 +79,7 @@ export function CourseStages({ today, hasMap = false }: { today: string; hasMap?
                     <label key={pace}>
                       <input
                         type="radio" name={`pace-${deck}`} className="hidden"
-                        checked={pace === (stage ? plan[deck] || PACES[0] : 0)} disabled={pace === 0 && stage !== undefined && !canSkip}
+                        checked={pace === (stage ? plan[deck] || LONE_PACE : 0)} disabled={pace === 0 && stage !== undefined && !canSkip}
                         onChange={() => onPick(deck, pace)}
                       />
                       {pace === 0 ? "안 함" : `${pace}일`}
