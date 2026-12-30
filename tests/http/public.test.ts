@@ -39,18 +39,41 @@ function get(path: string, method = "GET"): Promise<Answer> {
   });
 }
 
+describe("모든 답에 붙는 보안 머리글", () => {
+  test.each(["/signin", "/words", "/api/words", "/icons/icon-192.png", "/serwist/sw.js"])("%s", async (path) => {
+    const { headers } = await fetch(server.url + path, { redirect: "manual" });
+    const policy = headers.get("content-security-policy")!;
+    // 다른 곳의 코드를 부르지도, 다른 사이트의 틀 안에 들어가지도 않는다.
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).not.toMatch(/https?:|\*|unsafe-eval/);
+    expect([headers.get("x-content-type-options"), headers.get("x-frame-options"), headers.get("referrer-policy")])
+      .toEqual(["nosniff", "DENY", "same-origin"]);
+    expect(headers.get("permissions-policy")).toContain("microphone=()");
+    expect(headers.get("x-powered-by")).toBeNull();
+  });
+});
+
 async function expectSignIn(path: string) {
   const { status, location } = await get(path);
   expect([path, status, location.split("?")[0]]).toEqual([path, 307, "/signin"]);
 }
 
 describe("로그인하지 않아도 열리는 파일", () => {
-  test("목록이 승인된 다섯 개와 같고 모두 열린다", async () => {
+  test("목록이 적어 둔 것과 같고 모두 열린다", async () => {
     expect(PUBLIC_FILES).toEqual([
       "/manifest.webmanifest",
       "/icons/icon-192.png",
       "/icons/icon-512.png",
       "/icons/maskable-512.png",
+      "/icons/shortcut-words.png",
+      "/icons/shortcut-practice.png",
+      "/icons/shortcut-listen.png",
+      "/icons/shortcut-wrong.png",
+      "/screens/today.png",
+      "/screens/quiz.png",
+      "/screens/stats.png",
+      "/screens/today-wide.png",
       "/serwist/sw.js",
     ]);
     for (const path of PUBLIC_FILES) {
@@ -126,7 +149,7 @@ test("app과 public 폴더의 모든 화면, API, 파일은 목록에 없으면 
   const assets = globSync("public/**/*.*").map((file) => file.replaceAll("\\", "/").replace(/^public/, ""));
   // 찾는 방법이 틀려 아무것도 보지 않고 지나가지 않게 한다.
   expect(files).toEqual(expect.arrayContaining(["/", "/quiz", "/quiz/practice", "/listen", "/listen/x", "/words/x", "/stats", "/settings", "/api/words", "/api/logs", "/api/states", "/api/settings", "/api/questions", "/api/listening", "/api/listening/audio/x", "/manifest.webmanifest", "/icon.svg"]));
-  expect(assets).toHaveLength(3);
+  expect(assets).toHaveLength(11);
 
   const opened: string[] = [];
   for (const path of [...files, ...assets]) {

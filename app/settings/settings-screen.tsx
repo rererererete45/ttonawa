@@ -1,11 +1,15 @@
 "use client";
 
-import { useId, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect, useEffectEvent, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent,
+} from "react";
 import { OfflineStatus } from "@/app/offline";
 import { Effects, ExtraTypes } from "@/app/quiz/effects";
 import { RecordStatus, useRecords } from "@/app/records";
 import { SignOutButton } from "@/app/sign-out-button";
+import { Bone, Skeleton } from "@/app/skeleton";
 import { useSettings, useStudy } from "@/app/study";
+import { CopyDiagnosis } from "@/app/trouble";
 import { LoadStatus, SignInLink } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import type { ApiFailure } from "@/lib/logs/client";
@@ -27,14 +31,12 @@ export function SettingsScreen() {
   return (
     <main className="page settings">
       <h1>설정</h1>
-      <LoadStatus />
+      <LoadStatus waiting={<FormSkeleton />} />
       {data && store && (known || problem) && (
         <SettingsForm settings={settings} words={data.words} store={store} offline={offline} />
       )}
       {data && store && !known && !problem && (
-        <p className="status" role="status">
-          설정을 읽는 중이에요…
-        </p>
+        <FormSkeleton />
       )}
       {data && (
         <section aria-labelledby="extras-title">
@@ -53,10 +55,87 @@ export function SettingsScreen() {
         <SyncStatus />
         <Rebuild offline={offline} />
       </section>
+      <Shortcuts />
+      <About />
       <SignOutButton />
     </main>
   );
 }
+
+/** 자판으로 푸는 방법. 자판과 마우스를 쓰는 기기에서만 보인다. */
+function Shortcuts() {
+  return (
+    <section className="shortcuts" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title">자판으로 풀기</h2>
+      <dl className="panel facts">
+        {SHORTCUTS.map(([what, ...keys]) => (
+          <div key={what}>
+            <dt>{what}</dt>
+            <dd>
+              {keys.map((key) => (
+                <kbd key={key}>{key}</kbd>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+const SHORTCUTS = [
+  ["답 고르기", "1", "2", "3", "4"],
+  ["실전 문제와 듣기에서 답 고르기", "A", "B", "C", "D"],
+  ["다음으로", "Enter"],
+  ["발음 듣기 (단어 시험)", "P"],
+  ["다시 듣기 (듣기)", "R"],
+] as const;
+
+/** 문제가 생겼을 때 알려 줄 것과, 빌려 쓴 것의 출처 */
+function About() {
+  return (
+    <section aria-labelledby="about-title">
+      <h2 id="about-title">앱 정보</h2>
+      <div className="panel about">
+        <dl className="facts">
+          <div>
+            <dt>버전</dt>
+            <dd>{process.env.APP_BUILD}</dd>
+          </div>
+          <div>
+            <dt>글꼴</dt>
+            <dd>
+              Pretendard
+              <br />
+              Atkinson Hyperlegible Next
+            </dd>
+          </div>
+          <div>
+            <dt>그림</dt>
+            <dd>이라스토야</dd>
+          </div>
+        </dl>
+        <CopyDiagnosis />
+        <p className="hint">문제를 알릴 때 붙여 넣으세요. 단어, 기록, 이메일은 들어 있지 않아요.</p>
+      </div>
+    </section>
+  );
+}
+
+const FormSkeleton = () => (
+  <Skeleton label="설정을 읽는 중이에요" className="form-skeleton">
+    <Bone width={6} />
+    <div className="cells">
+      {[0, 1].map((index) => (
+        <div key={index} className="cell form-bone">
+          <Bone width={5} height={1.25} />
+          <Bone width={8.5} height={2.75} />
+        </div>
+      ))}
+    </div>
+    <Bone height={2.75} />
+    <Bone height={2.75} />
+  </Skeleton>
+);
 
 function problemText(problem: ApiFailure): string {
   switch (problem.kind) {
@@ -213,8 +292,10 @@ function SettingsFields({
 }
 
 const STEP = 5;
+const HOLD_MS = 400;
+const REPEAT_MS = 90;
 
-/** 다섯씩 올리고 내리는 수. 가운데를 눌러 바로 적을 수도 있다. */
+/** 다섯씩 올리고 내리는 수. 누르고 있으면 이어서 바뀌고, 가운데를 눌러 바로 적을 수도 있다. */
 function Stepper({
   label, value, least, most, hint, problem, onChange,
 }: {
@@ -233,6 +314,40 @@ function Stepper({
     const next = by > 0 ? Math.floor(now / STEP) * STEP + STEP : Math.ceil(now / STEP) * STEP - STEP;
     onChange(`${Math.min(most, Math.max(least, next))}`);
   };
+
+  const [held, setHeld] = useState<1 | -1 | null>(null);
+  // 누르고 있는 동안 바뀐 뒤에 손을 떼면 click이 한 번 더 온다.
+  const repeated = useRef(false);
+  const repeat = useEffectEvent((by: 1 | -1) => {
+    // 끝에 닿으면 단추가 꺼져 손을 뗀 것도, click도 오지 않는다.
+    const ended = by > 0 ? now >= most : now <= least;
+    repeated.current = !ended;
+    if (ended) setHeld(null);
+    else move(by);
+  });
+  useEffect(() => {
+    if (held === null) return;
+    let timer = setTimeout(function again() {
+      repeat(held);
+      timer = setTimeout(again, REPEAT_MS);
+    }, HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+  const release = () => setHeld(null);
+  const hold = (by: 1 | -1) => ({
+    onPointerDown: (event: PointerEvent) => {
+      repeated.current = false;
+      if (event.button === 0) setHeld(by);
+    },
+    onPointerUp: release,
+    onPointerLeave: release,
+    onPointerCancel: release,
+    onContextMenu: (event: MouseEvent) => event.preventDefault(),
+    onClick: () => {
+      if (!repeated.current) move(by);
+      repeated.current = false;
+    },
+  });
   return (
     <div className="cell">
       <label htmlFor={id}>
@@ -242,7 +357,7 @@ function Stepper({
         </small>
       </label>
       <div className="stepper">
-        <button type="button" aria-label={`${label} 줄이기`} disabled={now <= least} onClick={() => move(-1)}>
+        <button type="button" aria-label={`${label} 줄이기`} disabled={now <= least} {...hold(-1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h14" />
           </svg>
@@ -252,7 +367,7 @@ function Stepper({
           aria-invalid={problem ? true : undefined} aria-describedby={`${id}-hint`}
           onChange={(event) => onChange(event.target.value)}
         />
-        <button type="button" aria-label={`${label} 늘리기`} disabled={now >= most} onClick={() => move(1)}>
+        <button type="button" aria-label={`${label} 늘리기`} disabled={now >= most} {...hold(1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h14M12 5v14" />
           </svg>

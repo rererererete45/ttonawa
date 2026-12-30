@@ -14,6 +14,9 @@ export interface Place {
 /** 톱니바퀴 대신 iOS의 조절 막대 */
 export const SETTINGS_ICON =
   "M4 8h9M19 8h1M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M4 16h1M11 16h9M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0";
+/** 채워도 막대가 보이게 선 대신 얇은 네모로 그렸다. */
+const SETTINGS_SOLID =
+  "M3 7v2h10.2V7zM18.6 7v2H21V7zM12.6 8a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0M3 15v2h2.4v-2zM10.8 15v2H21v-2zM4.6 16a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0";
 const HOUSE = "M3.5 11.3a1.7 1.7 0 0 1 .6-1.3l6.8-5.8a1.7 1.7 0 0 1 2.2 0L19.9 10a1.7 1.7 0 0 1 .6 1.3V19a1.7 1.7 0 0 1-1.7 1.7H15.2V15.5a1 1 0 0 0-1-1h-4.4a1 1 0 0 0-1 1v5.2H5.2A1.7 1.7 0 0 1 3.5 19z";
 const FRONT_CARD = "M5.5 8.5h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z";
 const SHEET = "M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z";
@@ -40,7 +43,7 @@ export const PLACES: readonly Place[] = [
   { href: "/words", label: "단어장", icon: PAGES, solid: PAGES },
   { href: "/stats", label: "기록", icon: BARS, solid: BARS },
   // 좁은 화면에서는 탭이 6개다. 설정은 오늘 화면에서 들어간다.
-  { href: "/settings", label: "설정", icon: SETTINGS_ICON, solid: SETTINGS_ICON, wideOnly: true },
+  { href: "/settings", label: "설정", icon: SETTINGS_ICON, solid: SETTINGS_SOLID, wideOnly: true },
 ];
 
 const contains = (href: string, pathname: string): boolean =>

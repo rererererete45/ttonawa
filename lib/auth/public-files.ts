@@ -8,5 +8,13 @@ export const PUBLIC_FILES: readonly string[] = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
+  "/icons/shortcut-words.png",
+  "/icons/shortcut-practice.png",
+  "/icons/shortcut-listen.png",
+  "/icons/shortcut-wrong.png",
+  "/screens/today.png",
+  "/screens/quiz.png",
+  "/screens/stats.png",
+  "/screens/today-wide.png",
   "/serwist/sw.js",
 ];

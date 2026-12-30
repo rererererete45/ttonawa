@@ -2,6 +2,7 @@
 
 import { summarize, type Plan } from "@/lib/study/today";
 import { useRecords } from "./records";
+import { RowBones, Skeleton } from "./skeleton";
 import type { PlanState } from "./study";
 
 /** 단어 하나에 드는 시간(초). 틀려서 다시 푸는 것까지 넣은, 실제 기록에서 잰 값이다. */
@@ -60,9 +61,9 @@ export function PlanWaiting({ state }: { state: PlanState["state"] }) {
   const { recorder } = useRecords();
   if (state === "ready" || state === "checking") return null;
   return state === "loading" ? (
-    <p className="status" role="status">
-      오늘의 추천을 준비하는 중이에요…
-    </p>
+    <Skeleton label="오늘의 추천을 준비하는 중이에요">
+      <RowBones count={4} />
+    </Skeleton>
   ) : (
     <div className="plan panel">
       <h2>아직 기록을 읽지 못했어요</h2>

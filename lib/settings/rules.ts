@@ -14,7 +14,7 @@ export interface Settings {
 export type SettingChanges = Partial<Settings>;
 
 export const MIN_DAILY = 10;
-export const MAX_DAILY = 100;
+export const MAX_DAILY = 200;
 export const MIN_QUESTIONS = 5;
 export const MAX_QUESTIONS = 60;
 /** 실전 문제는 한 Day가 24~25문제라, 25문제면 하루에 한 Day다. */

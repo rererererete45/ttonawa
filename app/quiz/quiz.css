@@ -270,6 +270,11 @@
   font-size: 0.875rem;
 }
 
+/* 카드가 낮아도 표와 묻는 말이 겹치지 않게 */
+.front:has(> .flag) {
+  padding-top: 3.25rem;
+}
+
 .flag[data-new="true"] {
   background: var(--tint);
   color: var(--accent);
