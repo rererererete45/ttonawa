@@ -1,4 +1,5 @@
 // 오늘 본 단어를 정말 외웠는지 기록으로 가린다 (명세서 6.3). 맞혔다고 외운 것으로 보지 않는다.
+import { isKana } from "@/lib/japanese/rules";
 import { languageOfId } from "@/lib/languages";
 import { isAboutWord, JAPANESE_TYPES, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import { isPrompt, type QuestionType } from "@/lib/quiz/session";
@@ -60,9 +61,9 @@ function isMemorized(answers: readonly Seen[], isNew: boolean, unread: boolean):
   return answers[0].grade === 4 || (since.length >= 2 && new Set(since.map(({ type }) => type)).size >= 2);
 }
 
-/** 처음 보는 낱말이면 오늘, 틀린 낱말이면 마지막으로 틀린 뒤에 읽기를 맞힌 적이 없는가 */
-function isUnread(id: string, answers: readonly Seen[], isNew: boolean): boolean {
-  if (languageOfId(id) !== "ja") return false;
+/** 처음 보는 낱말이면 오늘, 틀린 낱말이면 마지막으로 틀린 뒤에 읽기를 맞힌 적이 없는가. 가나로만 쓰면 묻지 않는다. */
+function isUnread(id: string, word: string, answers: readonly Seen[], isNew: boolean): boolean {
+  if (languageOfId(id) !== "ja" || isKana(word)) return false;
   const lastMiss = answers.findLastIndex(({ correct }) => !correct);
   return (isNew || lastMiss >= 0) && !answers.slice(lastMiss + 1).some(({ type }) => type === "ja_read");
 }
@@ -98,7 +99,7 @@ export function proofOn(entries: readonly LogEntry[], history: History, today: s
     answers.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
     const isNew = !history.get(id)?.tries.some(({ day }) => day < today);
     const { type, time } = answers.at(-1)!;
-    const unread = isUnread(id, answers, isNew);
+    const unread = isUnread(id, history.get(id)!.word, answers, isNew);
     if (isMemorized(answers, isNew, unread)) memorized.add(id);
     else if (answers.filter(({ correct }) => !correct).length >= TOO_HARD) later.add(id);
     else doubts.set(id, { type, time, unread });

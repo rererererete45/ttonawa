@@ -64,12 +64,12 @@ button,
 }
 
 .back,
-.course-level a,
+.course-days a,
 .kanji-grid a {
   transition: opacity 240ms ease-out;
 }
 
-:is(.back, .course-level a, .kanji-grid a):active {
+:is(.back, .course-days a, .kanji-grid a):active {
   opacity: 0.45;
   transition-duration: 0s;
 }

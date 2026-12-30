@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { sampleLog } from "@/lib/logs/fixture";
 import { historyIn, historyOf } from "@/lib/study/history";
-import { KANJI, WORDS } from "./fixture";
-import { alsoIn, levelOfKanji, searchKanji, wordsByHead } from "./search";
+import { spotIn } from "./example";
+import { KANJI, sampleWord, WORDS } from "./fixture";
+import { alsoIn, levelOfKanji, searchKanji, searchWords, wordsByHead } from "./search";
 import { levelStats, typeStats } from "./stats";
 
 const byHead = wordsByHead(WORDS);
@@ -48,7 +49,29 @@ test("유형과 급수마다 센다", () => {
     log("J-01-001"), log("J-01-002", { correct: false, grade: 1 }), log("J-01-003", { q_type: "ja2ko" }),
   ]);
   expect(typeStats(history)).toEqual([{ type: "ja_read", solved: 2, wrongs: 1 }, { type: "ja2ko", solved: 1, wrongs: 0 }]);
-  expect(levelStats(history, WORDS, (day) => (day === 1 ? "N5" : "N3"))).toEqual([
-    { level: "N5", words: 12, seen: 3 }, { level: "N3", words: 2, seen: 0 },
+  const table = KANJI.map((each) => ({ ...each, level: each.day === 1 ? "N5·N4" : "N3·N2" }));
+  // 첫 단어는 JLPT 단어장에도 있다. 양쪽에서 센다.
+  const words = WORDS.map((word, index) => (index === 0 ? { ...word, ja: { ...word.ja!, jlpt: { level: "N5" as const, no: 1 } } } : word));
+  expect(levelStats(history, words, table)).toEqual([
+    { level: "한자 N5·N4", words: 12, seen: 3 }, { level: "한자 N3·N2", words: 2, seen: 0 }, { level: "JLPT N5", words: 1, seen: 1 },
   ]);
+});
+
+test("단어는 그대로 맞은 것, 시작하는 것, 뜻에 든 것 순서로 찾는다", () => {
+  const found = (text: string) => searchWords(WORDS, text).map(({ word }) => word);
+  expect(found("やま")).toEqual(["山"]);
+  expect(found("ヤマ")).toEqual(["山"]);
+  expect(found("天")).toEqual(["天才", "天地"]);
+  expect(found("산")).toEqual(["山", "火山", "富"]);
+  expect(found("재산")).toEqual(["富"]);
+  expect(found("토지")).toEqual(["土地"]);
+  expect(found(" ")).toEqual([]);
+});
+
+test("예문에서 그 단어를 찾는다. 끝이 바뀌어도 찾고, 못 찾으면 문장을 그대로 둔다", () => {
+  const spot = (sentence: string, ruby: string) => spotIn(sentence, sampleWord(1, ruby, "뜻", ""));
+  expect(spot("赤くなった。", "赤[あか]い")).toEqual(["", "赤", "くなった。"]);
+  expect(spot("新しいペンです。", "ペン")).toEqual(["新しい", "ペン", "です。"]);
+  expect(spot("やまに登る。", "山[やま]")).toEqual(["", "やま", "に登る。"]);
+  expect(spot("川へ行く。", "山[やま]")).toEqual(["川へ行く。", "", ""]);
 });

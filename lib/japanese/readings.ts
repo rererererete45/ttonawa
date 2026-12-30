@@ -119,7 +119,7 @@ export function misreadings(
     const at = spots[0];
     const alike = source.kanji.get(segments[at].text)?.alike ?? "";
     const peers = shuffle(source.frames.get(frameOf(segments)) ?? [], random).filter(
-      ({ word_id, ja }) => word_id !== word.word_id && ja!.kanji !== kanji && isNear(ja!.reading, reading),
+      ({ word_id, ja }) => word_id !== word.word_id && (!kanji || ja!.kanji !== kanji) && isNear(ja!.reading, reading),
     );
     const looks = (each: Word) => [...each.word].some((letter) => alike.includes(letter));
     peers.filter(looks).slice(0, 2).forEach(({ ja }) => add(ja!.reading));
@@ -155,6 +155,12 @@ export function misreadings(
   for (const { ja } of [...peers.filter(shares), ...peers]) {
     if (found.size === count) break;
     add(ja!.reading);
+  }
+  // 표에 없는 한자로만 된 낱말(馴れ馴れしい)은 바꿀 것도 틀이 같은 낱말도 없다. 끝이 같은 낱말의 읽기를 쓴다.
+  if (found.size < count) {
+    const ending = reading.slice(-2);
+    const endings = [...source.frames.values()].flat().filter(({ ja }) => ja!.reading.endsWith(ending) && isNear(ja!.reading, reading));
+    shuffle(endings, random).forEach(({ ja }) => add(ja!.reading));
   }
   return [...found];
 }

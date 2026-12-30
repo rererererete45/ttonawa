@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { headwordStyle } from "@/app/headword";
+import { Example } from "@/app/ja/example";
 import { KanjiNames } from "@/app/ja/kanji-names";
 import { Ruby } from "@/app/ja/ruby";
 import { Tto, useShown } from "@/app/ttotto/line";
@@ -260,6 +261,7 @@ function Back({
         </p>
         {!still && <SpeakButton word={word} />}
         {word.ja && <KanjiNames word={word.word} />}
+        {word.ja && <Example word={word} />}
         {otherMeanings(word).map(({ book, meaning }) => (
           <p key={meaning} className="also">
             {BOOK_NAMES[book]}: {meaning}

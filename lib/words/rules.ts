@@ -1,4 +1,5 @@
 // 단어의 모양과 키 규칙 (명세서 3장, 8장). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
+import type { JlptLevel } from "@/lib/japanese/rules";
 
 /** A 기본, B 800점, C 900점, D 내 단어장, E 비밀과외, J 일본어 */
 export type Book = "A" | "B" | "C" | "D" | "E" | "J";
@@ -20,8 +21,11 @@ export interface JapanesePart {
   ruby: string;
   /** 같은 글자를 읽는 다른 올바른 방법. 틀린 보기로 내지 않는다. */
   also: readonly string[];
-  /** 이 낱말로 배우는 한자 */
+  /** 이 낱말로 배우는 한자. JLPT 단어장에만 있는 낱말이면 비어 있다. */
   kanji: string;
+  /** JLPT 단어장의 자리. 거기 없는 낱말이면 없다. */
+  jlpt?: { level: JlptLevel; no: number };
+  example?: { ja: string; ko: string };
 }
 
 export interface Word {

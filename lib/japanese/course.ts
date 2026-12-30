@@ -3,7 +3,7 @@ import { OPTION_COUNT, type Entry, type Pool } from "@/lib/quiz/pool";
 import { shuffle, type Random } from "@/lib/quiz/random";
 import { pickFrom, type Coach, type Course, type QuestionType, type Stage } from "@/lib/quiz/session";
 import type { Word } from "@/lib/words/rules";
-import { hanjaReading, kanjiIn, type Kanji } from "./rules";
+import { hanjaReading, isKana, kanjiIn, type Kanji } from "./rules";
 import { createReadingSource, misreadings } from "./readings";
 
 /**
@@ -66,7 +66,9 @@ export function createJapaneseCourse(words: readonly Word[], table: readonly Kan
     const target = pool.entries.get(answer.word_id)!;
     const own = kanjiIn(answer.word);
     const near = (letters: readonly string[]) => letters.flatMap((each) => byKanji.get(each) ?? []);
-    const isPeer = ({ word }: Entry) => word.word.length === answer.word.length || Math.abs(word.word.length - answer.word.length) === 1;
+    // 가나로만 쓰는 낱말 사이에 한자가 섞이면 모양만 보고 고른다.
+    const isPeer = ({ word }: Entry) =>
+      Math.abs(word.word.length - answer.word.length) <= 1 && isKana(word.word) === isKana(answer.word);
     const samePos = (entry: Entry) => intersects(entry.pos, target.pos);
     const chosen: Entry[] = [];
     const groups: { most: number; list: () => readonly Entry[] }[] = [
@@ -97,7 +99,11 @@ export function createJapaneseCourse(words: readonly Word[], table: readonly Kan
 
   return {
     pickType({ word, stage, extras, said, checking, unread }, random) {
-      if (said.length === 0) {
+      // 가나로만 쓰는 낱말에는 물어볼 읽기가 없다. 뜻부터 묻는다.
+      const isPlain = isKana(word.word);
+      if (isPlain) {
+        if (stage === "new" && said.length === 0 && !checking) return "ja2ko";
+      } else if (said.length === 0) {
         if (stage === "new" || (checking && unread)) return "ja_read";
       } else {
         const since = said.slice(said.findLastIndex(({ correct }) => !correct) + 1);
@@ -108,7 +114,10 @@ export function createJapaneseCourse(words: readonly Word[], table: readonly Kan
       const mix = { ...MIX[last || stage === "new" ? "learning" : stage] };
       if (last) delete mix[last];
       if (!extras.hear) delete mix.ja_hear;
-      if (isSameInKorean(word, kanji)) delete mix.ja2ko;
+      if (isPlain) {
+        delete mix.ja_read;
+        delete mix.ja_write;
+      } else if (isSameInKorean(word, kanji)) delete mix.ja2ko;
       return pickFrom(mix, random);
     },
     options: (pool, word, type, random, coach) => shuffle(

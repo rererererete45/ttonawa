@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DayOptions } from "@/app/ja/day-options";
 import { useLanguage } from "@/app/language";
 import { PlanSummary, PlanWaiting, startLabel } from "@/app/plan-summary";
 import { usePlan, useStudy } from "@/app/study";
@@ -29,7 +30,6 @@ export function QuizSetup({
 }) {
   const language = useLanguage();
   const isJapanese = language === "ja";
-  const nameOf = (day: number) => (isJapanese ? `${day}일차` : `Day ${day}`);
   const unit = isJapanese ? "일차" : "Day";
   const days = [...topics].sort(([a], [b]) => a - b);
   const [setup, setSetup] = useState(() => {
@@ -76,9 +76,9 @@ export function QuizSetup({
           setSetup((before) => ({ ...before, ...change(Number(event.target.value)) }))
         }
       >
-        {days.map(([day, topic]) => (
+        {isJapanese ? <DayOptions days={days} /> : days.map(([day, topic]) => (
           <option key={day} value={day}>
-            {nameOf(day)} {showTopics && topic}
+            Day {day} {showTopics && topic}
           </option>
         ))}
       </select>

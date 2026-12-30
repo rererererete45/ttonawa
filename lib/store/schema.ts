@@ -34,6 +34,10 @@ export const TAB_COLUMNS = {
     "word_id", "day", "no", "kanji", "word", "reading", "ruby", "pos", "meaning", "also", "memo",
     "archived", "updated_at",
   ],
+  jlpt: [
+    "word_id", "level", "no", "word", "reading", "ruby", "pos", "meaning", "also", "example", "translation", "memo",
+    "archived", "updated_at",
+  ],
   kanji: ["kanji", "day", "no", "level", "topic", "hun", "eum", "kun", "on", "alike", "note", "updated_at"],
 } as const;
 

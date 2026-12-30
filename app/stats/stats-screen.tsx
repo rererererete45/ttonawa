@@ -4,6 +4,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { Fold } from "@/app/fold";
 import { MoveLink } from "@/app/move-link";
 import { JapaneseStats } from "@/app/ja/japanese-stats";
+import { pathOf } from "@/app/ja/links";
 import { useLanguage } from "@/app/language";
 import { usePractice, type PracticeState } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
@@ -25,7 +26,7 @@ import { createTopicKey, topicStats, type TopicStat } from "@/lib/study/priority
 import { DAYS_TO_MASTER, dueDays, LEVELS, memoryOf } from "@/lib/study/memory";
 import { countByDay, depthOf, mostMissed } from "@/lib/study/stats";
 import { addDays, dayLabel, weekdayIndex, weekdayOf } from "@/lib/time";
-import type { Word } from "@/lib/words/rules";
+import { parseWordId, type Word } from "@/lib/words/rules";
 import type { Topics } from "@/lib/words/view";
 
 const MISSED = 20;
@@ -301,8 +302,12 @@ function TopicList({
   }, [history, words, topics, today]);
   const weak = list.filter(({ isWeak }) => isWeak).length;
   const isJapanese = useLanguage() === "ja";
+  const japaneseTopics = useMemo(
+    () => new Map(isJapanese ? words.map(({ word_id, topic }) => [`${parseWordId(word_id)!.day}`, topic]) : []), [words, isJapanese],
+  );
   const name = (key: string) => {
-    if (isJapanese) return `${key}일차 ${topics.get(Number(key)) ?? ""}`.trim();
+    // 일본어의 일차는 고른 날수에 따라 바뀐다. 주제로만 부른다.
+    if (isJapanese) return japaneseTopics.get(key) ?? "주제 없는 단어";
     if (key.startsWith("D ")) return key.slice(2) || "주제 없는 단어";
     return `Day ${key} ${topics.get(Number(key)) ?? ""}`.trim();
   };
@@ -353,7 +358,7 @@ function Missed({ history, words }: { history: History; words: readonly Word[] }
           {missed.map(({ word, study: { attempts, wrongs } }) => (
             <li key={word.word_id}>
               {word.ja ? (
-                <MoveLink href={`/ja/words/${encodeURIComponent(word.ja.kanji)}`} prefetch={false} lang="ja">
+                <MoveLink href={pathOf(word.ja.kanji || word.word_id)} prefetch={false} lang="ja">
                   {word.word} <small>{word.ja.reading}</small>
                 </MoveLink>
               ) : (

@@ -29,7 +29,7 @@ export type Topics = ReadonlyMap<number, string>;
 export function topicsByDay(words: readonly Word[]): Topics {
   const topics = new Map<number, string>();
   for (const { book, day, topic } of words) {
-    if ((book === "A" || book === "J") && topic && !topics.has(day)) topics.set(day, topic);
+    if (book === "A" && topic && !topics.has(day)) topics.set(day, topic);
   }
   return topics;
 }
@@ -38,6 +38,8 @@ export function topicsByDay(words: readonly Word[]): Topics {
 export function topicOf({ word_id, topic }: Word, topics: Topics): string {
   // 비밀과외에서 본 단어도 주제는 원래 책의 것이다.
   const key = parseWordId(word_id)!;
+  // 일본어의 일차는 고른 날수에 따라 바뀐다. 주제는 단어에 적혀 있다.
+  if (key.book === "J") return topic;
   return hasDayTopic(key.book) ? (topics.get(key.day) ?? topic) : topic;
 }
 
