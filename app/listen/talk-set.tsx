@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { vibrateWrong } from "@/app/quiz/device";
 import { Mark } from "@/app/quiz/mark";
@@ -29,14 +29,21 @@ const LEAVE = {
  * 문제를 먼저 읽고, 들으면서 고르고, 채점한 뒤 답을 알려 준 문장을 다시 듣는다.
  */
 export function TalkSet({
-  article, part, player, onClose, onScript,
+  article, part, player, onClose, onScript, onNext, nextLabel = "다음", session, children,
 }: {
   article: Article;
   part: 3 | 4;
-  player: Player;
+  /** 음원을 받는 동안에는 null. 그동안 문제를 읽을 수 있다. */
+  player: Player | null;
   onClose: () => void;
-  /** 대본을 보며 듣는 화면으로 */
-  onScript: () => void;
+  /** 대본을 보며 듣는 화면으로. 이어서 풀 때는 없다. */
+  onScript?: () => void;
+  /** 여러 세트를 이어서 풀 때, 채점한 뒤 다음으로 넘어간다. */
+  onNext?: (picks: Picks) => void;
+  nextLabel?: string;
+  session?: string;
+  /** 맨 위에 보일 진행 */
+  children?: ReactNode;
 }) {
   const { questions, title } = article;
   const { recorder } = useRecords();
@@ -44,7 +51,7 @@ export function TalkSet({
   const [step, setStep] = useState<"read" | "listen" | "done">("read");
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   const [run] = useState(() => ({
-    session_id: crypto.randomUUID(), scope: "range" as const, device: deviceOf(navigator.userAgent),
+    session_id: session ?? crypto.randomUUID(), scope: "range" as const, device: deviceOf(navigator.userAgent),
   }));
   const { dialog, leave } = useLeaveGuard(step === "listen", LEAVE, onClose);
   const screen = useRef<HTMLElement>(null);
@@ -59,13 +66,13 @@ export function TalkSet({
       void recorder?.sync();
     };
   }, [step, recorder]);
-  useEffect(() => () => player.stop(), [player]);
+  useEffect(() => () => player?.stop(), [player]);
 
   const done = step === "done";
   const right = questions.filter(({ answer }, at) => picks[at] === answer).length;
   const hear = () => {
-    player.setRate(1);
-    void player.play(0, last);
+    player?.setRate(1);
+    void player?.play(0, last);
   };
   const start = () => {
     watch.restart();
@@ -73,7 +80,7 @@ export function TalkSet({
     hear();
   };
   const grade = () => {
-    player.stop();
+    player?.stop();
     const entries = setEntries(part, questions, picks, watch.read(), run, clock.now(), () => crypto.randomUUID());
     entries.forEach((entry) => recorder?.record(entry));
     if (entries.every(({ correct }) => correct)) playRight(entries.length);
@@ -89,6 +96,7 @@ export function TalkSet({
   return (
     <main ref={screen} className="quiz talk-set" data-step={step}>
       <header>
+        {children}
         <button type="button" onClick={() => leave(onClose)}>
           끝내기
         </button>
@@ -108,12 +116,13 @@ export function TalkSet({
             key={question.line_id} question={question} at={at} article={article} picked={picks[at]} done={done}
             now={playing.line} onPick={(choice) => setPicks(picks.map((each, slot) => (slot === at ? choice : each)))}
             onPlay={(index) => {
-              player.setRate(1);
-              void player.play(index, index);
+              player?.setRate(1);
+              void player?.play(index, index);
             }}
           />
         ))}
       </ol>
+      {done && onNext && <WholeScript article={article} last={last} now={playing.line} player={player} />}
       <footer>
         {step !== "read" && (
           <div className="hearing" role="img" aria-label={playing.playing ? "듣는 중" : "멈춤"}>
@@ -121,13 +130,13 @@ export function TalkSet({
           </div>
         )}
         {step === "read" && (
-          <button type="button" className="primary" onClick={start}>
-            다 읽었어요, 듣기 시작
+          <button type="button" className="primary" disabled={!player} onClick={start}>
+            {player ? "다 읽었어요, 듣기 시작" : "음원을 받는 중이에요…"}
           </button>
         )}
         {step === "listen" && (
           <div className="actions">
-            <button type="button" onClick={() => (playing.playing ? player.stop() : hear())}>
+            <button type="button" onClick={() => (playing.playing ? player?.stop() : hear())}>
               {playing.playing ? "멈추기" : "처음부터 다시 듣기"}
             </button>
             <button type="button" className="primary" disabled={!recorder} onClick={grade}>
@@ -137,11 +146,13 @@ export function TalkSet({
         )}
         {done && (
           <div className="actions">
-            <button type="button" onClick={onScript}>
-              대본 보며 듣기
-            </button>
-            <button type="button" className="primary" onClick={onClose}>
-              마치기
+            {onScript && (
+              <button type="button" onClick={onScript}>
+                대본 보며 듣기
+              </button>
+            )}
+            <button type="button" className="primary" onClick={() => (onNext ? onNext(picks) : onClose())}>
+              {onNext ? nextLabel : "마치기"}
             </button>
           </div>
         )}
@@ -151,7 +162,34 @@ export function TalkSet({
   );
 }
 
-function Asked({
+/** 이어서 풀 때는 다른 화면으로 가지 않고 그 자리에서 대본을 펼쳐 한 줄씩 다시 듣는다. */
+export function WholeScript({
+  article: { lines }, last, now, player,
+}: {
+  article: Article;
+  last: number;
+  now: number;
+  player: Player | null;
+}) {
+  return (
+    <details className="whole-script">
+      <summary>대본 전체 보기</summary>
+      <ol className="heard-lines">
+        {lines.slice(0, last + 1).map((line, at) => (
+          <HeardLine
+            key={line.line_id} line={line} now={now === at} mark={null}
+            onPlay={() => {
+              player?.setRate(1);
+              void player?.play(at, at);
+            }}
+          />
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+export function Asked({
   question: { line_id, choices, answer, evidence, graphic, note }, at, article: { lines }, picked, done, now, onPick, onPlay,
 }: {
   question: ListenQuestion;

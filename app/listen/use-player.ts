@@ -3,23 +3,38 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Player, SILENT, type Playing } from "@/lib/listening/player";
 import type { Article } from "@/lib/listening/rules";
-import type { Listening, Problem } from "./use-listening";
+import type { Task } from "@/lib/listening/tasks";
+import type { Listening, Problem, Sound } from "./use-listening";
 
 const nothing = () => () => undefined;
 const silent = () => SILENT;
 
-/** 음원을 받아 틀 준비를 한다. */
+/** 한 편의 음원 전체를 받아 틀 준비를 한다. */
 export function usePlayer(article: Article, audioOf: Listening["audioOf"]) {
+  const load = useCallback(async () => {
+    const audio = await audioOf(article.track);
+    return audio instanceof Blob ? { audio, offset: 0 } : audio;
+  }, [article, audioOf]);
+  return useSound(article, load);
+}
+
+/** from줄부터 to줄까지의 소리만 받아 틀 준비를 한다. */
+export function useClip({ article, from, to }: Pick<Task, "article" | "from" | "to">, clipOf: Listening["clipOf"]) {
+  const load = useCallback(() => clipOf(article, from, to), [article, from, to, clipOf]);
+  return useSound(article, load);
+}
+
+function useSound(article: Article, load: () => Promise<Sound | Problem>) {
   const [player, setPlayer] = useState<Player | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let opened: Player | null = null;
     let closed = false;
-    void audioOf(article.track).then((audio) => {
+    void load().then((sound) => {
       if (closed) return;
-      if (!(audio instanceof Blob)) return setProblem(audio);
-      const next = new Player(audio, article.lines);
+      if (!("audio" in sound)) return setProblem(sound);
+      const next = new Player(sound.audio, article.lines, sound.offset);
       opened = next;
       setPlayer(next);
       // 잠금 화면에 무엇을 듣는지 적는다.
@@ -39,7 +54,7 @@ export function usePlayer(article: Article, audioOf: Listening["audioOf"]) {
       }
       setPlayer(null);
     };
-  }, [article, audioOf, attempt]);
+  }, [article, load, attempt]);
   const retry = useCallback(() => {
     setProblem(null);
     setAttempt((before) => before + 1);

@@ -15,12 +15,16 @@ export interface HeardItem {
   /** 틀 줄들. 자리로 적는다. */
   from: number;
   to: number;
-  /** Part 1의 뜻 넷. Part 2의 보기는 소리로만 나오므로 비어 있다. */
+  /** Part 1의 뜻들. Part 2의 보기는 소리로만 나오므로 비어 있다. */
   options: readonly string[];
+  /** 문장 여럿을 듣고 맞는 것을 고르는 Part 1이면 사진 대신 보여 줄 장면, 아니면 빈 글 */
+  scene: string;
   answer: number;
   /** answer가 아닌 다른 정답 */
   also: readonly number[];
   note: string;
+  /** 틀렸을 때 대신 다시 낼 문제. 같은 네 문장을 또 들려주면 답의 글자를 외우므로, 그 문장만 듣고 뜻을 고르게 한다. */
+  again?: HeardItem;
 }
 
 const OPTIONS = 4;
@@ -45,8 +49,28 @@ function meaningsOf(article: Article, random: Random): HeardItem[] {
     const options = shuffle([line.ko, ...others], random);
     return [{
       article, part: 1 as const, line_id: line.line_id, from: index, to: index,
-      options, answer: options.indexOf(line.ko), also: [], note: "",
+      options, scene: "", answer: options.indexOf(line.ko), also: [], note: "",
     }];
+  });
+}
+
+/**
+ * 실제 시험의 Part 1처럼 한 사진에 딸린 문장(보기 A부터 셋이나 넷)을 모두 듣고 하나를 고르는 문제. 음원에는 사진이
+ * 없어서 장면을 글로 알려 준다. 어느 문장이든 그 뜻을 장면으로 내면 문제가 되므로 사진 하나에서 네 문제가 나온다.
+ */
+export function scenesOf(article: Article): HeardItem[] {
+  const { lines } = article;
+  return lines.flatMap(({ role }, from) => {
+    if (role !== "A") return [];
+    const end = lines.findIndex((line, at) => at > from && line.role !== LETTERS[at - from]);
+    const to = (end < 0 ? lines.length : end) - 1;
+    if (to - from < 2) return [];
+    const options = lines.slice(from, to + 1).map(({ ko }) => ko);
+    return options.flatMap((scene, answer) =>
+      // 뜻이 똑같은 문장이 둘이면 답도 둘이라 내지 않는다.
+      scene && options.indexOf(scene) === options.lastIndexOf(scene)
+        ? [{ article, part: 1 as const, line_id: lines[from + answer].line_id, from, to, options, scene, answer, also: [], note: "" }]
+        : []);
   });
 }
 
@@ -56,7 +80,7 @@ function responsesOf(article: Article): HeardItem[] {
     const next = article.lines.findIndex(({ role }, at) => at > from && role === "Q");
     const to = (next < 0 ? article.lines.length : next) - 1;
     // 보기 셋이 모두 있어야 풀 수 있다.
-    return to - from === 3 ? [{ article, part: 2 as const, line_id, from, to, options: [], answer, also, note }] : [];
+    return to - from === 3 ? [{ article, part: 2 as const, line_id, from, to, options: [], scene: "", answer, also, note }] : [];
   });
 }
 
@@ -64,6 +88,14 @@ function responsesOf(article: Article): HeardItem[] {
 export function itemsOf(article: Article, random: Random): HeardItem[] {
   const part = toeicPartOf(article);
   return part === 1 ? meaningsOf(article, random) : part === 2 ? responsesOf(article) : [];
+}
+
+/** 정한 문장이나 물음 하나로 낸 문제. 사진에 딸린 문장이면 시험처럼 여럿을 듣고 고르게 한다. */
+export function itemOf(article: Article, line_id: string, random: Random): HeardItem | null {
+  const isIt = (item: HeardItem) => item.line_id === line_id;
+  const single = itemsOf(article, random).find(isIt);
+  const scene = toeicPartOf(article) === 1 ? scenesOf(article).find(isIt) : undefined;
+  return scene ? { ...scene, ...(single && { again: single }) } : single ?? null;
 }
 
 /** 편의 내용을 알려 주는 부제목. Part 3과 4는 무슨 이야기인지가 곧 답이라, 한 번 풀기 전에는 감춘다. */
@@ -119,12 +151,12 @@ export function answerHeard(round: HeardRound, picked: number | null, ms: number
 export function nextHeard(round: HeardRound): HeardRound {
   if (round.phase !== "answered") return round;
   const [item, ...rest] = round.queue;
-  const again = item.part === 1 && !round.answers.at(-1)!.correct;
-  const queue = again ? [...rest.slice(0, GAP), item, ...rest.slice(GAP)] : rest;
+  const isAgain = item.part === 1 && !round.answers.at(-1)!.correct;
+  const queue = isAgain ? [...rest.slice(0, GAP), item.again ?? item, ...rest.slice(GAP)] : rest;
   return { ...round, queue, phase: queue.length > 0 ? "ask" : "done" };
 }
 
-/** 하루에 풀 듣기 문제 수. 문제 480개를 30일에 한 번씩 푸는 속도다. 받아쓰기한 문장도 함께 센다. */
+/** 하루에 풀 듣기 문제 수. 20분쯤 걸린다. 받아쓰기한 문장도 함께 센다. */
 export const HEARD_GOAL = 16;
 
 /** 다시 풀 때가 된 문제인가. 간격은 실전 문제와 같다(RETRY_DAYS). */
