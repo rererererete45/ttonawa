@@ -51,12 +51,17 @@ export async function prepareFiles(
   return latest.has(active) ? "newer" : "update_failed";
 }
 
+/** 이 창이나 다른 창에서 문제를 풀고 있는가 */
+export async function isQuizOpen(): Promise<boolean> {
+  const { held = [] } = await navigator.locks.query();
+  return held.some(({ name }) => name === QUIZ_LOCK);
+}
+
 /** 시험이 끝나 바꿀 수 있게 됐는지 다시 본다. 더 기다려야 하면 거짓 */
 export async function retrySwitch({ waiting }: ServiceWorkerRegistration): Promise<boolean> {
   if (!waiting) return true;
   // 푸는 동안에는 서비스 워커를 깨우지 않는다.
-  const { held = [] } = await navigator.locks.query();
-  if (held.some(({ name }) => name === QUIZ_LOCK)) return false;
+  if (await isQuizOpen()) return false;
   return (await switchTo(waiting)) !== "held";
 }
 

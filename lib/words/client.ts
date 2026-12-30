@@ -1,4 +1,5 @@
 // 화면에서 단어 API를 부르는 곳. 무엇이 확실하고 무엇을 모르는지 나눠서 돌려준다.
+import { readJson, UNREADABLE } from "@/lib/packed";
 import type { NewWord, Word, WordChanges, WordsResponse } from "./rules";
 
 const LOAD_TIMEOUT_MS = 45_000;
@@ -45,7 +46,8 @@ export async function loadWords(knownEtag: string | null): Promise<LoadResult> {
     const etag = response.headers.get("etag") ?? "";
     if (response.ok && etag && etag === knownEtag) return { kind: "same" };
     if (response.ok) {
-      return { kind: "ok", etag, body: (await response.json()) as WordsResponse };
+      const body = await readJson<WordsResponse>(response);
+      return body ? { kind: "ok", etag, body } : { kind: "error", message: UNREADABLE };
     }
     const { error } = await readBody(response);
     return {
