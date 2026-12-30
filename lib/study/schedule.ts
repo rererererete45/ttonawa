@@ -2,6 +2,7 @@
 import {
   checkFSRS7Parameters, clipFSRS7Parameters, FSRS7_DEFAULT_WEIGHTS, FSRS7_MODEL_BOUNDS, FSRS7Algorithm,
 } from "ts-fsrs/models/fsrs-7";
+import { languageOfId } from "@/lib/languages";
 import { addDays, daysBetween, kstDay } from "@/lib/time";
 import { KNOWN_LONGEST, LONGEST, SPREAD, TARGET_RETENTION } from "./config";
 
@@ -42,7 +43,7 @@ export interface Schedule {
   due: string;
   /** 마지막으로 답한 날 */
   day: string;
-  /** 다음 복습까지 두어도 되는 날 수. 기억할 확률이 90%로 떨어질 때까지이고, 확인한 날이 적으면 더 짧다. */
+  /** 다음 복습까지 두어도 되는 날 수. 기억할 확률이 목표(TARGET_RETENTION)로 떨어질 때까지이고, 확인한 날이 적으면 더 짧다. */
   wait: number;
   stability: number;
   stabilityFast: number;
@@ -95,7 +96,7 @@ export function scheduleOf(reviews: readonly Review[], key = "", weights: Weight
   const steps = reviews[0].grade === 4 && lapses === 0 ? KNOWN_LONGEST : LONGEST;
   const longest = steps[Math.min(Math.max(rights.size, 1), steps.length) - 1];
   // 복습일은 날짜로 센다. 하루가 지나기 전에 잊을 단어도 오늘은 확인을 마쳤으므로 내일 본다.
-  const wait = Math.min(longest, Math.max(1, Math.round(model.next_interval(memory!, TARGET_RETENTION))));
+  const wait = Math.min(longest, Math.max(1, Math.round(model.next_interval(memory!, TARGET_RETENTION[languageOfId(key)]))));
   return {
     due: addDays(day, key === "" ? wait : spread(wait, `${key} ${reviews.length}`)),
     day, wait, ...memory!, reps: reviews.length, lapses, state: 2, weights,

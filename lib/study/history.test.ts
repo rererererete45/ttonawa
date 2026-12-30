@@ -208,6 +208,16 @@ test("오늘 틀린 단어는 오늘 다시 맞혔어도 내일 본다", () => {
   expect(due(log("20T09:00"), log("20T10:00", wrong))).toBe("2026-12-21");
 });
 
+test("일본어는 조금 더 잊은 뒤에 다시 본다. 가장 긴 간격은 영어와 같다", () => {
+  const days = ["01T09:00", "02T09:00", "05T09:00", "12T09:00"];
+  const waits = (key: string) => days.map((_, index) =>
+    scheduleOf([at("01T08:00", 1), ...days.slice(0, index + 1).map((when) => at(when, 3))], key).wait);
+  const [english, japanese] = [waits("A-01-001"), waits("J-01-001")];
+  expect(japanese.every((wait, index) => wait >= english[index])).toBe(true);
+  expect(japanese).not.toEqual(english);
+  expect(japanese[0]).toBeLessThanOrEqual(3);
+});
+
 test("서로 다른 날에 떠올리기 전에는 멀리 미루지 않는다", () => {
   const waits = (...days: string[]) =>
     days.map((_, index) => only(historyOf(days.slice(0, index + 1).map((day) => log(`${day}T10:00`)))).schedule.wait);
