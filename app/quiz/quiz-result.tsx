@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { Fold } from "@/app/fold";
+import { FinishLine } from "@/app/ttotto/finish";
 import { RecordStatus } from "@/app/records";
 import { startLabel } from "@/app/plan-summary";
 import { usePlan, useStudy, useToday } from "@/app/study";
@@ -24,9 +25,10 @@ const FLOW_MOST = 100;
 const DAYS_SHOWN = 4;
 
 export function QuizResult({
-  session, reasons, onRetry, onNew, onStartPlan,
+  session, sessionId, reasons, onRetry, onNew, onStartPlan,
 }: {
   session: Session;
+  sessionId: string;
   /** 오늘의 추천이면 단어마다 추천한 이유 */
   reasons: ReadonlyMap<string, string> | null;
   onRetry: () => void;
@@ -49,7 +51,7 @@ export function QuizResult({
     <main className="result">
       <section className="desk">
         <h1 ref={heading} tabIndex={-1}>
-          시험을 마쳤어요
+          <FinishLine sessionId={sessionId} perfect={session.total >= 5 && clean === session.total} />
         </h1>
         <Score clean={clean} missed={session.total - clean - learned} learned={learned} />
         {session.round > 1 && (

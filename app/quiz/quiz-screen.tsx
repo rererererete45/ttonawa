@@ -90,6 +90,7 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
     return (
       <QuizResult
         session={session}
+        sessionId={run!.session_id}
         reasons={reasons}
         onRetry={() => setSession(retryMissed(session))}
         onNew={() => setSession(null)}

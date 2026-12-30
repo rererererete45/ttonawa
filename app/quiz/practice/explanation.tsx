@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Tto } from "@/app/ttotto/line";
+import type { Cue } from "@/app/ttotto/logic";
 import { useWords } from "@/app/words/words-context";
 import { GOAL_SECONDS } from "@/lib/practice/config";
 import { CAUSES, type Cause } from "@/lib/practice/history";
@@ -15,10 +17,11 @@ import type { NewWord } from "@/lib/words/rules";
 
 /** 답한 뒤에 보여 주는 해설지. 맞혔어도 까닭이 맞았는지 볼 수 있게 늘 보인다. */
 export function Explanation({
-  question, result, find, isFirstMiss, onCause,
+  question, result, cue, find, isFirstMiss, onCause,
 }: {
   question: Question;
   result: PracticeAnswer;
+  cue: Cue | null;
   find: WordFinder;
   /** 이번 시험에서 이 유형을 처음 틀렸는가 */
   isFirstMiss: boolean;
@@ -40,6 +43,7 @@ export function Explanation({
   return (
     <section className="explanation" aria-label="해설">
       <div>
+        <Tto cue={cue} slot="note" />
         <p ref={line} className="outcome" role="status" data-correct={result.correct}>
           <b>{result.correct ? "정답이에요" : `정답은 (${LETTERS[answer]})예요`}</b>
           <span data-slow={seconds > goal}>
