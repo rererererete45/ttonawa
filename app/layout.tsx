@@ -23,10 +23,17 @@ export const viewport: Viewport = {
   ],
 };
 
+/**
+ * 앱을 열면 마지막에 공부하던 언어로 간다. 화면을 그리기 전에 옮겨야 다른 언어가 번쩍이지 않는다.
+ * 이름은 app/language.tsx의 LAST_LANGUAGE와 같다.
+ */
+const REOPEN = `try{if(location.pathname==="/"&&localStorage.getItem("ttonawa.language")==="ja")location.replace("/ja")}catch{}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
       <body>
+        <script dangerouslySetInnerHTML={{ __html: REOPEN }} />
         <ServiceWorkerProvider>{children}</ServiceWorkerProvider>
         <ExitNote />
       </body>

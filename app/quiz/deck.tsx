@@ -2,11 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { headwordStyle } from "@/app/headword";
+import { KanjiNames } from "@/app/ja/kanji-names";
+import { Ruby } from "@/app/ja/ruby";
 import { Tto, useShown } from "@/app/ttotto/line";
 import type { Cue } from "@/app/ttotto/logic";
 import { runNow } from "@/lib/quiz/review";
-import { NONE_TEXT, type Answer, type Question, type QuestionType, type Session } from "@/lib/quiz/session";
+import { isHeard, NONE_TEXT, optionText, type Answer, type Question, type QuestionType, type Session } from "@/lib/quiz/session";
 import { otherMeanings } from "@/lib/words/places";
+import type { Word } from "@/lib/words/rules";
 import { BOOK_NAMES } from "@/lib/words/view";
 import { SpeakButton } from "./speak-button";
 
@@ -15,7 +18,41 @@ const LABELS: Record<QuestionType, string> = {
   ko2en: "알맞은 단어 고르기",
   hear: "듣고 알맞은 뜻 고르기",
   type: "영어로 쓰기",
+  ja_read: "알맞은 읽기 고르기",
+  ja2ko: "알맞은 뜻 고르기",
+  ko2ja: "알맞은 단어 고르기",
+  ja_write: "알맞은 한자 고르기",
+  ja_hear: "듣고 알맞은 뜻 고르기",
 };
+
+/** 카드에 크게 적는 글. clue는 답이 하나로 정해지게 함께 적는 뜻이다. */
+function promptOf(type: QuestionType, { word, meaning, ja }: Word): { text: string; lang?: "en" | "ja"; clue?: string } {
+  switch (type) {
+    case "en2ko": case "hear": return { text: word, lang: "en" };
+    // 읽는 방법이 여럿인 낱말은 뜻을 함께 적어야 어느 쪽을 묻는지 안다. 町는 뜻에 따라 まち나 ちょう다.
+    case "ja_read": return { text: word, lang: "ja", clue: ja!.also.length > 0 ? meaning : undefined };
+    case "ja2ko": case "ja_hear": return { text: word, lang: "ja" };
+    // 소리가 같은 낱말이 많아 읽기만으로는 정해지지 않는다.
+    case "ja_write": return { text: ja!.reading, lang: "ja", clue: meaning };
+    default: return { text: meaning };
+  }
+}
+
+/** 맞힌 카드에 덧붙일 것. 정답이 보기에 없었으면 그 답을, 일본어면 묻지 않은 읽기나 뜻도 적는다. */
+export function noteOf({ type, word, isTrap }: Question): { text: string; lang?: "en" | "ja" }[] {
+  const answer = { text: optionText(type, word), lang: langOf(type) };
+  const { ja, meaning } = word;
+  const rest = !ja ? [] : type === "ja_read"
+    ? ja.also.length > 0 ? [] : [{ text: meaning }]
+    : type === "ja_write" ? [] : [{ text: ja.reading, lang: "ja" as const }];
+  return [...(isTrap ? [answer] : []), ...rest];
+}
+
+/** 보기에 적는 글의 언어 */
+export function langOf(type: QuestionType): "en" | "ja" | undefined {
+  if (type === "ko2en") return "en";
+  return type === "ja_read" || type === "ko2ja" || type === "ja_write" ? "ja" : undefined;
+}
 /** quiz.css의 card-off와 card-back보다 조금 길다. */
 const LEAVE_MS = 520;
 /** 뒤에 겹쳐 보이는 카드의 수 */
@@ -101,22 +138,23 @@ export function Deck({ session, reason, cue }: { session: Session; reason: strin
 }
 
 function Front({
-  question: { word, type, again, isNew, isCheck, isTrap }, cue, hidden = false, right = false, still = false,
+  question, cue, hidden = false, right = false, still = false,
 }: Card & {
   hidden?: boolean;
   right?: boolean;
   /** 빠져나가는 카드. 초점을 받지 않고 동그라미를 다시 그리지 않는다. */
   still?: boolean;
 }) {
+  const { word, type, again, isNew, isCheck } = question;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // 쓰기는 입력 칸이 초점을 받는다.
     if (!still && type !== "type") heading.current?.focus();
   }, [still, type]);
-  const english = type === "en2ko" || type === "hear";
-  const text = english ? word.word : word.meaning;
+  const { text, lang, clue } = promptOf(type, word);
   // 듣는 문제는 답하기 전에 글을 보여 주지 않는다.
-  const heard = type === "hear" && !right;
+  const heard = isHeard(type) && !right;
+  const notes = right ? noteOf(question) : [];
   const flag = again ? (
     <strong className="flag">또 나왔어요</strong>
   ) : isNew ? (
@@ -131,16 +169,20 @@ function Front({
       {heard ? (
         <>
           <h1 ref={heading} tabIndex={-1} className="hidden">소리를 듣고 뜻을 고르세요</h1>
-          <SpeakButton text={word.word} className="speak-again" />
+          <SpeakButton word={word} className="speak-again" />
         </>
       ) : (
-        <h1 ref={heading} tabIndex={-1} lang={english ? "en" : undefined} style={headwordStyle(text)}>
+        <h1 ref={heading} tabIndex={-1} lang={lang} style={headwordStyle(text)}>
           {text}
         </h1>
       )}
-      {right && isTrap ? (
-        // 보기에 정답이 없었으니 여기서 알려 준다.
-        <p className="gloss" lang={english ? undefined : "en"}>{english ? word.meaning : word.word}</p>
+      {!heard && clue && <p className="clue">{clue}</p>}
+      {notes.length > 0 ? (
+        <p className="gloss">
+          {notes.map((note) => (
+            <span key={note.text} lang={note.lang}>{note.text}</span>
+          ))}
+        </p>
       ) : (
         !heard && <p className="pos">{word.pos}</p>
       )}
@@ -172,7 +214,7 @@ function Circle({ still }: { still: boolean }) {
     const middle = heading.offsetTop + heading.offsetHeight / 2;
     let [wide, tall] = [Math.max(12.5 * rem, width * 1.28 + 3 * rem), height * 1.25 + 6 * rem];
     // 위의 묻는 말과 아래의 답도 안에 든다. 타원은 위아래로 갈수록 좁아서, 글이 놓인 높이에서의 너비로 따진다.
-    for (const line of face.querySelectorAll<HTMLElement>(":scope > .kind, :scope > .pos, :scope > .gloss")) {
+    for (const line of face.querySelectorAll<HTMLElement>(":scope > .kind, :scope > .pos, :scope > .gloss, :scope > .clue")) {
       const far = Math.max(middle - line.offsetTop, line.offsetTop + line.offsetHeight - middle);
       const half = sizeOf(line).width / 2 + 0.5 * rem;
       const most = (face.clientWidth * INSIDE) / 2;
@@ -203,22 +245,21 @@ function Back({
   /** 묶음 속으로 들어가는 카드 */
   still?: boolean;
 }) {
-  const picked = options.find(
-    (option) => (type === "ko2en" ? option.word : option.meaning) === userAnswer,
-  );
+  const picked = options.find((option) => optionText(type, option) === userAnswer);
   return (
     <div className="face reverse" data-scene={cue !== null}>
       {again && <strong className="flag">{again}</strong>}
       <div id={id}>
         {/* 처음 본 단어를 모르는 것은 틀린 것이 아니라 배우는 것이다. */}
         <p className="kind" data-new={isNew}>{isNew ? "새 단어" : "정답"}</p>
-        <p className="headword" lang="en" style={headwordStyle(word.word)}>
-          {word.word}
+        <p className="headword" lang={word.ja ? "ja" : "en"} style={headwordStyle(word.word)}>
+          <Ruby word={word} />
         </p>
         <p className="gloss">
           {word.meaning} <small>{word.pos}</small>
         </p>
-        {!still && <SpeakButton text={word.word} />}
+        {!still && <SpeakButton word={word} />}
+        {word.ja && <KanjiNames word={word.word} />}
         {otherMeanings(word).map(({ book, meaning }) => (
           <p key={meaning} className="also">
             {BOOK_NAMES[book]}: {meaning}
@@ -229,7 +270,13 @@ function Back({
             <div>
               <dt>고른 답</dt>
               <dd>
-                <b lang="en">{picked.word}</b> {picked.meaning}
+                {type === "ja_read" ? (
+                  <b lang="ja">{userAnswer}</b>
+                ) : (
+                  <>
+                    <b lang={picked.ja ? "ja" : "en"}>{picked.word}</b> {picked.meaning}
+                  </>
+                )}
               </dd>
             </div>
           )}

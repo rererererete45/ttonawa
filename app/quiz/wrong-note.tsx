@@ -2,9 +2,11 @@
 
 import { useMemo } from "react";
 import { Fold } from "@/app/fold";
+import { useLanguage } from "@/app/language";
 import { useRecords } from "@/app/records";
 import { wrongNote, type WrongNoteItem } from "@/lib/logs/wrong-note";
 import type { Word } from "@/lib/words/rules";
+import { WordName } from "./word-name";
 
 export type WrongWord = WrongNoteItem & { word: Word };
 
@@ -22,6 +24,7 @@ export function useWrongWords(words: readonly Word[]): WrongWord[] {
 
 export function WrongNote({ items, onLeave }: { items: readonly WrongWord[]; onLeave: () => void }) {
   const { ready, hasRead, sync } = useRecords().records;
+  const unit = useLanguage() === "ja" ? "일차" : "Day";
   if (items.length === 0 && !hasRead && (!ready || ["idle", "reading", "sending"].includes(sync.kind))) {
     return (
       <p className="status" role="status">
@@ -39,7 +42,7 @@ export function WrongNote({ items, onLeave }: { items: readonly WrongWord[]; onL
             : "시트의 기록을 한 번 읽어야 오답노트를 만들 수 있어요."}
         </p>
         <button type="button" className="primary" onClick={onLeave}>
-          Day 범위로 시험 보기
+          {unit} 범위로 시험 보기
         </button>
       </div>
     );
@@ -51,7 +54,7 @@ export function WrongNote({ items, onLeave }: { items: readonly WrongWord[]; onL
         <ul className="word-rows">
           {items.map(({ word, misses, rightDay }) => (
             <li key={word.word_id}>
-              <b lang="en">{word.word}</b>
+              <WordName word={word} />
               <span>{word.meaning}</span>
               <em>{misses}번 틀림</em>
               {rightDay && <small>다른 날 한 번 더 맞히면 빠져요</small>}

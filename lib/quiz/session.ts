@@ -1,11 +1,29 @@
 // 시험 한 번의 진행 (명세서 5.1). 모두 순수 함수라서 같은 씨앗과 같은 답이면 결과가 같다.
+import type { JAPANESE_TYPES } from "@/lib/logs/rules";
 import type { Word } from "@/lib/words/rules";
 import { KNOWN_MS, RECALLED_MS } from "@/lib/study/config";
 import { createPool, isTypeable, judgeTyped, makeOptions, makeTrap, type Pool } from "./pool";
 import { createRandom, pick, shuffle, type Random } from "./random";
 
+/**
+ * 일본어 문제. 차례로 읽기 고르기, 뜻 고르기, 뜻을 보고 낱말 고르기, 읽기를 보고 한자 고르기,
+ * 소리만 듣고 뜻 고르기다 (명세서 5.9).
+ */
+export type JapaneseType = (typeof JAPANESE_TYPES)[number];
 /** hear는 소리만 듣고 뜻을 고르는 문제다. */
-export type QuestionType = "en2ko" | "ko2en" | "hear" | "type";
+export type QuestionType = "en2ko" | "ko2en" | "hear" | "type" | JapaneseType;
+
+/** 소리만 듣고 답하는 문제인가 */
+export const isHeard = (type: QuestionType): boolean => type === "hear" || type === "ja_hear";
+
+/** 보기에 적는 글. 기록의 user_answer에도 이대로 남는다. */
+export function optionText(type: QuestionType, word: Word): string {
+  switch (type) {
+    case "ja_read": return word.ja!.reading;
+    case "ko2en": case "ko2ja": case "ja_write": return word.word;
+    default: return word.meaning;
+  }
+}
 
 /** 처음 보는 단어 / 배우는 중(기억이 1주를 못 버팀) / 익힌 단어 */
 export type Stage = "new" | "learning" | "known";
@@ -17,8 +35,14 @@ export interface Coach {
   confusedWith: (id: string) => readonly string[];
   /** 오늘 봤지만 외웠는지 더 확인할 단어면 마지막으로 물은 유형, 아니면 null */
   checking: (id: string) => QuestionType | null;
+  /** 오늘 아직 읽기를 떠올리지 못한 일본어 낱말인가 */
+  unread: (id: string) => boolean;
+  /** 읽기 문제에서 잘못 골랐던 읽기들. 최근 것부터 */
+  misread: (id: string) => readonly string[];
 }
-export const NO_COACH: Coach = { stageOf: () => "learning", confusedWith: () => [], checking: () => null };
+export const NO_COACH: Coach = {
+  stageOf: () => "learning", confusedWith: () => [], checking: () => null, unread: () => false, misread: () => [],
+};
 
 /** 섞어 낼 문제. 소리는 이어폰이 있을 때만, 쓰기는 원할 때만 켠다. 푸는 중에도 바꿀 수 있다. */
 export interface Extras {
@@ -28,6 +52,26 @@ export interface Extras {
   recall: boolean;
 }
 export const NO_EXTRAS: Extras = { hear: false, type: false, recall: false };
+
+/** 유형을 고를 때 보는 것 */
+export interface Asking {
+  word: Word;
+  stage: Stage;
+  extras: Extras;
+  /** 이 시험에서 이 단어에 한 답. 처음 나왔으면 비어 있다. */
+  said: readonly Answer[];
+  /** 오늘 앞의 시험에서 마지막으로 물은 유형. 확인하는 문제가 아니면 null */
+  checking: QuestionType | null;
+  unread: boolean;
+}
+
+/** 언어마다 다른 것. 언제 다시 내고 무엇을 외운 것으로 볼지는 같다. */
+export interface Course {
+  pickType: (asking: Asking, random: Random) => QuestionType;
+  options: (pool: Pool, word: Word, type: QuestionType, random: Random, coach: Coach) => readonly Word[];
+  /** 정답이 없는 보기. 만들 수 없으면 null */
+  trap: (pool: Pool, word: Word, type: QuestionType, random: Random, coach: Coach) => readonly Word[] | null;
+}
 
 /** 정답이 보기에 없다고 답할 때 choose에 넘기는 자리와, 기록에 적는 글 */
 export const NONE = -1;
@@ -79,6 +123,7 @@ export interface Question {
 
 export interface Session {
   pool: Pool;
+  course: Course;
   coach: Coach;
   extras: Extras;
   seed: number;
@@ -113,7 +158,10 @@ const CHECK_LEAST = 3;
 const TRAP_RATE = 1 / 6;
 
 /** 맞혔어도 이보다 오래 걸렸으면 겨우 떠올린 것이다. 시험에서는 읽는 속도로 떠올라야 한다. */
-export const SLOW_MS = { en2ko: 7_000, ko2en: 8_000, hear: 8_000, type: 15_000 } as const;
+export const SLOW_MS: Record<QuestionType, number> = {
+  en2ko: 7_000, ko2en: 8_000, hear: 8_000, type: 15_000,
+  ja_read: 8_000, ja2ko: 7_000, ko2ja: 8_000, ja_write: 8_000, ja_hear: 8_000,
+};
 
 /** 겨우가 아니라 바로 떠올려 맞혔는가 */
 export const isPrompt = (type: QuestionType, responseMs: number): boolean => responseMs <= SLOW_MS[type];
@@ -135,24 +183,32 @@ export function gradeOf(
  * 기억의 단계마다 섞는 비율. 처음에는 뜻을 아는지부터 보고, 익을수록 떠올리기 어려운 쪽으로 옮긴다.
  * 쓰기는 익힌 단어에만 낸다. 뜻도 모르는 단어의 철자부터 외우지 않게 한다.
  */
-const MIX: Record<Stage, Record<QuestionType, number>> = {
+const MIX = {
   new: { en2ko: 1, ko2en: 0, hear: 0, type: 0 },
   learning: { en2ko: 1, ko2en: 1, hear: 1, type: 0 },
   known: { en2ko: 1, ko2en: 2, hear: 2, type: 1 },
-};
+} as const satisfies Record<Stage, Partial<Record<QuestionType, number>>>;
 
-function pickType(
-  word: Word, last: QuestionType | undefined, stage: Stage, extras: Extras, random: Random,
-): QuestionType {
-  // 다시 나온 단어는 아는 단계와 관계없이 고르기로, 앞에서와 다른 모양으로 낸다.
-  const mix = MIX[last ? "learning" : stage];
-  const types = (Object.keys(mix) as QuestionType[]).flatMap((type) => {
-    if (type === last || (type === "hear" && !extras.hear)) return [];
-    if (type === "type" && (!extras.type || !isTypeable(word))) return [];
-    return Array.from({ length: mix[type] }, () => type);
-  });
-  return pick(types, random);
+/** 비율대로 하나를 뽑는다. */
+export function pickFrom(mix: Partial<Record<QuestionType, number>>, random: Random): QuestionType {
+  return pick(Object.entries(mix).flatMap(([type, share]) => Array.from({ length: share }, () => type as QuestionType)), random);
 }
+
+export const ENGLISH: Course = {
+  pickType({ word, stage, extras, said, checking }, random) {
+    // 앞에서 뜻을 골랐으면 이번에는 단어를 고르게 한다. 양쪽으로 떠올라야 외운 것이다.
+    const last = said.at(-1)?.q_type ?? checking;
+    // 다시 나온 단어는 아는 단계와 관계없이 고르기로, 앞에서와 다른 모양으로 낸다.
+    const mix: Partial<Record<QuestionType, number>> = { ...MIX[last ? "learning" : stage] };
+    if (last) delete mix[last];
+    if (!extras.hear) delete mix.hear;
+    if (!extras.type || !isTypeable(word)) delete mix.type;
+    return pickFrom(mix, random);
+  },
+  options: (pool, word, type, random, coach) =>
+    type === "type" ? [] : makeOptions(pool, word, random, coach.confusedWith(word.word_id)),
+  trap: (pool, word, _type, random, coach) => makeTrap(pool, word, random, coach.confusedWith(word.word_id)),
+};
 
 /** 줄의 맨 앞 단어로 문제를 만든다. 줄이 비었으면 끝난다. */
 function ask(session: Session): Session {
@@ -160,26 +216,26 @@ function ask(session: Session): Session {
   if (!item) return { ...session, question: null, phase: "done", notice: null, recalledMs: 0 };
   const random = createRandom(session.seed);
   const { word, needs, missedAt, doubted = false } = item;
-  const last = session.answers.findLast(({ word_id }) => word_id === word.word_id)?.q_type;
-  const checking = session.coach.checking(word.word_id);
-  const stage = session.coach.stageOf(word.word_id);
-  const isNew = stage === "new" && !last;
-  // 앞에서 뜻을 골랐으면 이번에는 단어를 고르게 한다. 양쪽으로 떠올라야 외운 것이다.
-  const type = pickType(word, last ?? checking ?? undefined, stage, session.extras, random);
-  const canHide = session.extras.recall && type !== "type";
-  const confused = session.coach.confusedWith(word.word_id);
+  const { pool, course, coach, extras } = session;
+  const said = session.answers.filter(({ word_id }) => word_id === word.word_id);
+  const checking = coach.checking(word.word_id);
+  const stage = coach.stageOf(word.word_id);
+  const again = said.length > 0;
+  const isNew = stage === "new" && !again;
+  const type = course.pickType({ word, stage, extras, said, checking, unread: coach.unread(word.word_id) }, random);
+  const canHide = extras.recall && type !== "type";
   const trap = canHide && !isNew && missedAt === null && random.next() < TRAP_RATE
-    ? makeTrap(session.pool, word, random, confused)
+    ? course.trap(pool, word, type, random, coach)
     : null;
-  const options = type === "type" ? [] : trap ?? makeOptions(session.pool, word, random, confused);
+  const options = trap ?? course.options(pool, word, type, random, coach);
   const number = session.answers.length + 1;
   return {
     ...session,
     seed: random.seed(),
     queue,
     question: {
-      number, word, type, options, isTrap: trap !== null, again: last !== undefined, isNew,
-      isCheck: !last && checking !== null, needs, doubted,
+      number, word, type, options, isTrap: trap !== null, again, isNew,
+      isCheck: !again && checking !== null, needs, doubted,
     },
     phase: "ask",
     recalledMs: canHide ? null : 0,
@@ -195,8 +251,8 @@ export function startSession(
   words: readonly Word[],
   chosen: readonly Word[],
   seed: number,
-  { order = "mixed", coach = NO_COACH, extras = NO_EXTRAS }: {
-    order?: "mixed" | "given"; coach?: Coach; extras?: Extras;
+  { order = "mixed", course = ENGLISH, coach = NO_COACH, extras = NO_EXTRAS }: {
+    order?: "mixed" | "given"; course?: Course; coach?: Coach; extras?: Extras;
   } = {},
 ): Session {
   const random = createRandom(seed);
@@ -204,6 +260,7 @@ export function startSession(
   const queue = (order === "mixed" ? shuffle(usable, random) : usable).map((word) => ({ word, missedAt: null, needs: 1 }));
   return ask({
     pool: createPool(words, chosen),
+    course,
     coach,
     extras,
     seed: random.seed(),
@@ -228,8 +285,11 @@ export function reveal(session: Session, recalledMs: number): Session {
 /** 푸는 중에 소리를 켜거나 끈다. 듣는 문제가 나와 있을 때 끄면 그 문제는 글로 바꿔 낸다. */
 export function setExtras(session: Session, extras: Extras): Session {
   const { question, phase } = session;
-  const muted = question?.type === "hear" && phase === "ask" && !extras.hear;
-  return { ...session, extras, question: muted ? { ...question, type: "en2ko" } : question };
+  const muted = question && isHeard(question.type) && phase === "ask" && !extras.hear;
+  return {
+    ...session, extras,
+    question: muted ? { ...question, type: question.type === "hear" ? "en2ko" : "ja2ko" } : question,
+  };
 }
 
 /**
@@ -297,8 +357,7 @@ export function choose(session: Session, index: number, responseMs: number): Ses
   if (index === NONE && recalledMs > 0) return record(session, question.isTrap, NONE_TEXT, responseMs);
   const option = question.options[index];
   if (!option) return session;
-  const text = question.type === "ko2en" ? option.word : option.meaning;
-  return record(session, option.word_id === question.word.word_id, text, responseMs);
+  return record(session, option.word_id === question.word.word_id, optionText(question.type, option), responseMs);
 }
 
 /** 쓰기의 답을 낸다. 뜻이 같은 다른 단어이거나 영어가 아니면 기록하지 않고 다시 받는다. */

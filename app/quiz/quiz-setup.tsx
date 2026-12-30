@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "@/app/language";
 import { PlanSummary, PlanWaiting, startLabel } from "@/app/plan-summary";
 import { usePlan, useStudy } from "@/app/study";
-import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
+import { COUNTS, DEFAULT_SETUP, JAPANESE_SETUP, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
 import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOK_NAMES, BOOKS, booksIn, hasDayTopic, type Topics } from "@/lib/words/view";
@@ -26,10 +27,17 @@ export function QuizSetup({
   /** 오늘의 추천을 시작한다. */
   onStartPlan: (plan: Plan) => void;
 }) {
+  const language = useLanguage();
+  const isJapanese = language === "ja";
+  const nameOf = (day: number) => (isJapanese ? `${day}일차` : `Day ${day}`);
+  const unit = isJapanese ? "일차" : "Day";
   const days = [...topics].sort(([a], [b]) => a - b);
-  const [setup, setSetup] = useState(() =>
-    parseSetup(readSetupText(), days.map(([day]) => day)),
-  );
+  const [setup, setSetup] = useState(() => {
+    const kept = parseSetup(readSetupText(language), days.map(([day]) => day), isJapanese ? JAPANESE_SETUP : DEFAULT_SETUP);
+    // 한자 화면에서 그날의 시험을 보러 왔다.
+    const asked = Number(new URLSearchParams(window.location.search).get("day"));
+    return topics.has(asked) ? { ...kept, from: asked, to: asked, count: 0 } : kept;
+  });
   const available = booksIn(words);
   const wrongWords = useWrongWords(words);
   const { plan, state } = usePlan();
@@ -39,7 +47,7 @@ export function QuizSetup({
     const timer = setTimeout(() => {
       if (!new URLSearchParams(window.location.search).has("start")) return;
       // 새로 고치거나 돌아왔을 때 또 시작하지 않게 한다.
-      window.history.replaceState(null, "", "/quiz?scope=today");
+      window.history.replaceState(null, "", `${window.location.pathname}?scope=today`);
       if (plan.picks.length > 0) onStartPlan(plan);
     }, 0);
     return () => clearTimeout(timer);
@@ -70,7 +78,7 @@ export function QuizSetup({
       >
         {days.map(([day, topic]) => (
           <option key={day} value={day}>
-            Day {day} {showTopics && topic}
+            {nameOf(day)} {showTopics && topic}
           </option>
         ))}
       </select>
@@ -102,7 +110,7 @@ export function QuizSetup({
               {each === "today"
                 ? "오늘의 추천"
                 : each === "range"
-                  ? "Day 범위"
+                  ? `${unit} 범위`
                   : `오답노트 ${number.format(wrongWords.length)}`}
             </label>
           ))}
@@ -120,26 +128,28 @@ export function QuizSetup({
         <WrongNote items={wrongWords} onLeave={() => onScope("range")} />
       ) : (
         <>
-          <fieldset className="choice">
-            <legend>책</legend>
-            <div className="picks many">
-              {available.map((book) => (
-                <label key={book}>
-                  <input
-                    type="checkbox"
-                    className="hidden"
-                    checked={setup.books.includes(book)}
-                    onChange={() => toggle(book)}
-                  />
-                  {BOOK_NAMES[book]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          {!isJapanese && (
+            <fieldset className="choice">
+              <legend>책</legend>
+              <div className="picks many">
+                {available.map((book) => (
+                  <label key={book}>
+                    <input
+                      type="checkbox"
+                      className="hidden"
+                      checked={setup.books.includes(book)}
+                      onChange={() => toggle(book)}
+                    />
+                    {BOOK_NAMES[book]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {days.length > 0 && (
             <div className="cells">
-              {daySelect("처음 Day", setup.from, (from) => ({ from, to: Math.max(from, setup.to) }))}
-              {daySelect("마지막 Day", setup.to, (to) => ({ to, from: Math.min(to, setup.from) }))}
+              {daySelect(`처음 ${unit}`, setup.from, (from) => ({ from, to: Math.max(from, setup.to) }))}
+              {daySelect(`마지막 ${unit}`, setup.to, (to) => ({ to, from: Math.min(to, setup.from) }))}
             </div>
           )}
         </>

@@ -1,4 +1,5 @@
 // 설정의 모양과 검사 (명세서 8장 settings). 화면과 서버가 함께 쓴다.
+import { DEFAULT_PACE, isPace, PACES, type Pace } from "@/lib/japanese/pace";
 import { InputError } from "@/lib/words/input";
 import type { Book } from "@/lib/words/rules";
 import { BOOKS } from "@/lib/words/view";
@@ -10,6 +11,8 @@ export interface Settings {
   books: readonly Book[] | null;
   /** 하루에 새로 푸는 실전 문제 수 */
   dailyQuestions: number;
+  /** 일본어 커리큘럼을 며칠에 끝낼지 */
+  japanesePace: Pace;
 }
 export type SettingChanges = Partial<Settings>;
 
@@ -18,11 +21,13 @@ export const MAX_DAILY = 200;
 export const MIN_QUESTIONS = 5;
 export const MAX_QUESTIONS = 60;
 /** 실전 문제는 한 Day가 24~25문제라, 25문제면 하루에 한 Day다. */
-export const DEFAULT_SETTINGS: Settings = { dailyWords: 20, books: null, dailyQuestions: 25 };
+export const DEFAULT_SETTINGS: Settings = {
+  dailyWords: 20, books: null, dailyQuestions: 25, japanesePace: DEFAULT_PACE,
+};
 
 /** 시트의 key 칸에 적는 이름 */
 export const SETTING_KEYS = {
-  dailyWords: "daily_words", books: "books", dailyQuestions: "daily_questions",
+  dailyWords: "daily_words", books: "books", dailyQuestions: "daily_questions", japanesePace: "japanese_pace",
 } as const;
 const ALL_BOOKS = "all";
 
@@ -54,7 +59,10 @@ export function readSettingChanges(body: Record<string, unknown>): SettingChange
     } else if (name === "dailyQuestions") {
       if (isQuestions(value)) changes.dailyQuestions = value as number;
       else problems.dailyQuestions = `${MIN_QUESTIONS}부터 ${MAX_QUESTIONS}까지의 수를 적어 주세요.`;
-    } else problems._ = "dailyWords, books, dailyQuestions만 보낼 수 있어요.";
+    } else if (name === "japanesePace") {
+      if (isPace(value)) changes.japanesePace = value;
+      else problems.japanesePace = `${PACES.join(", ")} 가운데 골라 주세요.`;
+    } else problems._ = "dailyWords, books, dailyQuestions, japanesePace만 보낼 수 있어요.";
   }
   if (Object.keys(body).length === 0) problems._ = "바꿀 내용이 없어요.";
   if (Object.keys(problems).length > 0) throw new InputError(problems);
@@ -62,11 +70,12 @@ export function readSettingChanges(body: Record<string, unknown>): SettingChange
 }
 
 /** 시트에 적을 key와 value */
-export function toSettingRows({ dailyWords, books, dailyQuestions }: SettingChanges): [string, string | number][] {
+export function toSettingRows({ dailyWords, books, dailyQuestions, japanesePace }: SettingChanges): [string, string | number][] {
   return [
     ...(dailyWords === undefined ? [] : [[SETTING_KEYS.dailyWords, dailyWords] as [string, number]]),
     ...(books === undefined ? [] : [[SETTING_KEYS.books, books?.join(",") ?? ALL_BOOKS] as [string, string]]),
     ...(dailyQuestions === undefined ? [] : [[SETTING_KEYS.dailyQuestions, dailyQuestions] as [string, number]]),
+    ...(japanesePace === undefined ? [] : [[SETTING_KEYS.japanesePace, japanesePace] as [string, number]]),
   ];
 }
 
@@ -75,17 +84,20 @@ export function parseSettings(values: ReadonlyMap<string, string>): Settings {
   const numberOf = (key: string) => Number(values.get(key)?.trim() || NaN);
   const daily = numberOf(SETTING_KEYS.dailyWords);
   const questions = numberOf(SETTING_KEYS.dailyQuestions);
+  const pace = numberOf(SETTING_KEYS.japanesePace);
   const text = values.get(SETTING_KEYS.books)?.trim() || ALL_BOOKS;
   const books = text === ALL_BOOKS ? null : readBooks(text.split(",").map((each) => each.trim()));
   return {
     dailyWords: isDaily(daily) ? daily : DEFAULT_SETTINGS.dailyWords,
     books: books ?? DEFAULT_SETTINGS.books,
     dailyQuestions: isQuestions(questions) ? questions : DEFAULT_SETTINGS.dailyQuestions,
+    japanesePace: isPace(pace) ? pace : DEFAULT_SETTINGS.japanesePace,
   };
 }
 
 /** 응답이나 기기에서 읽은 것이 설정의 모양인가 */
 export function isSettings(value: unknown): value is Settings {
-  const { dailyWords, books, dailyQuestions } = (value ?? {}) as Partial<Record<keyof Settings, unknown>>;
-  return isDaily(dailyWords) && books !== undefined && readBooks(books) !== undefined && isQuestions(dailyQuestions);
+  const { dailyWords, books, dailyQuestions, japanesePace } = (value ?? {}) as Partial<Record<keyof Settings, unknown>>;
+  return isDaily(dailyWords) && books !== undefined && readBooks(books) !== undefined && isQuestions(dailyQuestions)
+    && isPace(japanesePace);
 }

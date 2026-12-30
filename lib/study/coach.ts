@@ -20,22 +20,29 @@ function byAnswer(words: readonly Word[]): ReadonlyMap<string, string> {
 
 export function createCoach(history: History, words: readonly Word[], { doubts }: Proof = NO_PROOF): Coach {
   let answers: ReadonlyMap<string, string> | null = null;
+  /** 이 단어를 틀렸을 때 고른 보기들. 최근 것부터 */
+  const picked = (id: string, test: (q_type: string) => boolean): string[] => {
+    const study = history.get(id);
+    if (!study || study.wrongs === 0) return [];
+    return [...study.logs.values()]
+      .filter(({ correct, q_type, user_answer }) => !correct && test(q_type) && user_answer !== "")
+      .sort((a, b) => (a.answered_at < b.answered_at ? 1 : -1))
+      .map(({ user_answer }) => user_answer);
+  };
   return {
     checking: (id) => doubts.get(id)?.type ?? null,
+    unread: (id) => doubts.get(id)?.unread ?? false,
+    misread: (id) => [...new Set(picked(id, (q_type) => q_type === "ja_read"))],
     stageOf: (id) => {
       const study = history.get(id);
       if (!study) return "new";
       return levelOf(study.schedule) === "short" ? "learning" : "known";
     },
     confusedWith: (id) => {
-      const study = history.get(id);
-      if (!study || study.wrongs === 0) return [];
+      const texts = picked(id, (q_type) => q_type !== "type" && q_type !== "ja_read");
+      if (texts.length === 0) return [];
       answers ??= byAnswer(words);
-      const picked = [...study.logs.values()]
-        .filter(({ correct, q_type, user_answer }) => !correct && q_type !== "type" && user_answer !== "")
-        .sort((a, b) => (a.answered_at < b.answered_at ? 1 : -1))
-        .flatMap(({ user_answer }) => answers!.get(user_answer) ?? []);
-      return [...new Set(picked)].filter((each) => each !== id);
+      return [...new Set(texts.flatMap((text) => answers!.get(text) ?? []))].filter((each) => each !== id);
     },
   };
 }

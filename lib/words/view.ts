@@ -9,11 +9,12 @@ export const BOOK_NAMES: Record<Book, string> = {
   C: "900점",
   E: "비밀과외",
   D: "내 단어장",
+  J: "일본어",
 };
-/** 화면에 늘어놓는 순서 */
-export const BOOKS = Object.keys(BOOK_NAMES) as Book[];
+/** 영어 화면에 늘어놓는 순서. 일본어는 화면이 따로 있다. */
+export const BOOKS: readonly Book[] = ["A", "B", "C", "E", "D"];
 /** Day마다 주제가 있고 책끼리 같은 책. 내 단어장은 단어마다 적고, 비밀과외에는 주제가 없다. */
-const WITH_TOPICS: readonly Book[] = ["A", "B", "C"];
+const WITH_TOPICS: readonly Book[] = ["A", "B", "C", "J"];
 export const hasDayTopic = (book: Book): boolean => WITH_TOPICS.includes(book);
 
 /** 시험에 낼 수 있는 단어가 있는 책 */
@@ -28,7 +29,7 @@ export type Topics = ReadonlyMap<number, string>;
 export function topicsByDay(words: readonly Word[]): Topics {
   const topics = new Map<number, string>();
   for (const { book, day, topic } of words) {
-    if (book === "A" && topic && !topics.has(day)) topics.set(day, topic);
+    if ((book === "A" || book === "J") && topic && !topics.has(day)) topics.set(day, topic);
   }
   return topics;
 }

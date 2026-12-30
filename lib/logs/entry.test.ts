@@ -63,3 +63,12 @@ test.each([
   ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140", "mac"],
   ["Mozilla/5.0 (X11; Linux x86_64) Chrome/140", "other"],
 ])("기기를 알아본다: %s", (agent, device) => expect(deviceOf(agent)).toBe(device));
+
+test("일본어 유형은 일본어 번호에만, 영어 유형은 영어 번호에만 받는다", () => {
+  const at = (word_id: string, q_type: "ja_read" | "en2ko", grade: 3 | null = 3) => ({
+    ...log(choose(ask("en2ko"), 0, 1)), word_id, q_type, correct: true, grade, log_id: crypto.randomUUID(),
+  });
+  const [ja, en] = [at("J-01-001", "ja_read"), at("A-01-001", "en2ko")];
+  expect(readEntries([ja, en]).entries).toHaveLength(2);
+  expect(readEntries([at("A-01-001", "ja_read"), at("J-01-001", "en2ko"), at("J-01-001", "ja_read", null)])).toMatchObject({ entries: [] });
+});

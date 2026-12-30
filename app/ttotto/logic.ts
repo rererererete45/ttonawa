@@ -1,5 +1,5 @@
 import data from "./lines.json";
-import type { Session } from "@/lib/quiz/session";
+import { isHeard, type Session } from "@/lib/quiz/session";
 import type { PracticeAnswer } from "@/lib/practice/session";
 
 export type Mode = "quiet" | "always" | "off";
@@ -47,7 +47,7 @@ export function wordCue(session: Pick<Session, "answers" | "phase" | "question" 
       return {image:"again", group:Math.min(2,Math.max(0,previous-1)), show:previous <= 2};
     }
     if (q.isNew) return {image:"new_word", show:q.number === 1};
-    if (q.type === "hear") return {image:"hear", show:!answers.some(a => a.q_type === "hear")};
+    if (isHeard(q.type)) return {image:"hear", show:!answers.some(a => isHeard(a.q_type))};
     return {image:"ready", show:false};
   }
   if (phase === "wrong" && q.isNew) return {image:"new_word", show:false};
@@ -68,10 +68,10 @@ export function wordCue(session: Pick<Session, "answers" | "phase" | "question" 
     if (past.length >= 3 && past.every(a=>!a.correct)) return bonus("comeback");
     if (past.at(-1)?.correct === false) return {image:"recovered",show:true};
   }
-  if (q.type === "hear") {
+  if (isHeard(q.type)) {
     let heard = 0;
     for (let i = answers.length-1; i >= 0; --i) {
-      if (answers[i].q_type !== "hear") continue;
+      if (!isHeard(answers[i].q_type)) continue;
       if (!answers[i].correct) break;
       if (++heard > 3) break;
     }

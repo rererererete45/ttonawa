@@ -22,6 +22,14 @@ test.each([
   ["/words/new", "/words/new"],
   ["/words/A-01-001", "/words/word"],
   ["/words/A-01-001/more", null],
+  ["/ja", "/ja"],
+  ["/ja/quiz?day=3", "/ja/quiz"],
+  ["/ja/quiz?scope=today&start=1", "/ja/quiz?scope=today"],
+  ["/ja/words?day=3", "/ja/words"],
+  ["/ja/words/%E5%B1%B1", "/ja/words/kanji"],
+  ["/ja/stats", "/ja/stats"],
+  ["/ja/settings", "/ja/settings"],
+  ["/ja/listen", null],
   ["/signin", null],
   ["/signin?callbackUrl=%2Fquiz", null],
   ["/api/words", null],
@@ -37,6 +45,7 @@ test("푸는 중인지 알 수 없는 예전 버전의 시험 화면이 있으�
   expect(knowsEveryQuiz(at("/quiz"), [QUIZ_SCREEN_LOCK])).toBe(true);
   expect(knowsEveryQuiz(at("/", "/quiz?scope=today"), ["ttonawa.logs", undefined])).toBe(false);
   expect(knowsEveryQuiz(at("/quiz", "/quiz?scope=wrong"), [QUIZ_SCREEN_LOCK])).toBe(false);
+  expect(knowsEveryQuiz(at("/quiz", "/ja/quiz"), [QUIZ_SCREEN_LOCK])).toBe(false);
 });
 
 test("시험을 푸는 창이 하나라도 있으면 바꾸는 잠금을 얻지 못한다", async () => {

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Fold } from "@/app/fold";
+import { JapaneseStats } from "@/app/ja/japanese-stats";
+import { useLanguage } from "@/app/language";
 import { usePractice, type PracticeState } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { SetupSkeleton } from "@/app/skeleton";
@@ -11,9 +13,10 @@ import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
 import { partStats } from "@/lib/listening/heard";
 import type { LogEntry } from "@/lib/logs/rules";
-import { CAUSES, causesOf, type Cause, type PracticeHistory } from "@/lib/practice/history";
+import { CAUSES, causesOf, NO_PRACTICE, type Cause, type PracticeHistory } from "@/lib/practice/history";
 import { kindStats } from "@/lib/practice/kinds";
 import { KIND_NAMES, type Question } from "@/lib/practice/rules";
+import { NO_QUESTIONS } from "@/lib/practice/store";
 import { RECENT_DAYS } from "@/lib/study/config";
 import type { History } from "@/lib/study/history";
 import { createTopicKey, topicStats, type TopicStat } from "@/lib/study/priority";
@@ -35,7 +38,10 @@ export function StatsScreen() {
   const { data, topics } = useWords();
   const { records } = useRecords();
   const { history, current } = useStudy();
-  const practice = usePractice();
+  const isJapanese = useLanguage() === "ja";
+  const english = usePractice();
+  // 실전 문제와 듣기는 영어에만 있다.
+  const practice = isJapanese ? NO_ENGLISH : english;
   const today = useToday();
   const waiting = !records.hasRead && !records.checked;
   const shown = data && today && !waiting && (current || history.size > 0);
@@ -43,7 +49,7 @@ export function StatsScreen() {
   const hasListened = practice.listened.size > 0 || practice.heard.size > 0;
   return (
     <main className="page stats">
-      <h1>기록</h1>
+      <h1>{isJapanese ? "일본어 기록" : "기록"}</h1>
       <LoadStatus />
       <RecordStatus onlyLeft />
       {data && !shown && (
@@ -58,6 +64,7 @@ export function StatsScreen() {
                 <Coming history={history} words={data.words} today={today} />
               </>
             )}
+            {isJapanese && <JapaneseStats history={history} words={data.words} />}
             <Days history={history} practice={practice} today={today} />
             {hasPractice && practice.questions && (
               <PracticeKinds questions={practice.questions} history={practice.history} />
@@ -84,8 +91,10 @@ export function StatsScreen() {
   );
 }
 
+const NO_ENGLISH: PracticeState = { ...NO_QUESTIONS, history: NO_PRACTICE, listened: NO_PRACTICE, heard: NO_PRACTICE };
+
 /** 막대의 길이. 색과 길이로만 알리지 않고 옆에 수를 함께 적는다. */
-const length = (value: number, most: number) =>
+export const length = (value: number, most: number) =>
   ({ "--length": most > 0 ? value / most : 0 }) as CSSProperties;
 
 /** 푼 단어를 외운 정도로 나눈다. */
@@ -284,7 +293,9 @@ function TopicList({
     };
   }, [history, words, topics, today]);
   const weak = list.filter(({ isWeak }) => isWeak).length;
+  const isJapanese = useLanguage() === "ja";
   const name = (key: string) => {
+    if (isJapanese) return `${key}일차 ${topics.get(Number(key)) ?? ""}`.trim();
     if (key.startsWith("D ")) return key.slice(2) || "주제 없는 단어";
     return `Day ${key} ${topics.get(Number(key)) ?? ""}`.trim();
   };
@@ -309,7 +320,7 @@ function TopicList({
         <>
           <p className="hint">
             최근 {RECENT_DAYS}일의 첫 시도로 낸 약점 점수예요. 100에 가까울수록 약해요. 내 평균은{" "}
-            {percent(average)}점이고, 평균보다 약한 주제의 새 단어를 먼저 내요.
+            {percent(average)}점{isJapanese ? "이에요." : "이고, 평균보다 약한 주제의 새 단어를 먼저 내요."}
           </p>
           <ul className="topics">{list.slice(0, TOPICS).map(row)}</ul>
           {list.length > TOPICS && (
@@ -334,9 +345,15 @@ function Missed({ history, words }: { history: History; words: readonly Word[] }
         <ol className="word-rows">
           {missed.map(({ word, study: { attempts, wrongs } }) => (
             <li key={word.word_id}>
-              <Link href={`/words/${word.word_id}`} prefetch={false} lang="en">
-                {word.word}
-              </Link>
+              {word.ja ? (
+                <Link href={`/ja/words/${encodeURIComponent(word.ja.kanji)}`} prefetch={false} lang="ja">
+                  {word.word} <small>{word.ja.reading}</small>
+                </Link>
+              ) : (
+                <Link href={`/words/${word.word_id}`} prefetch={false} lang="en">
+                  {word.word}
+                </Link>
+              )}
               <span>{word.meaning}</span>
               <em>
                 {attempts}번 중 {wrongs}번 틀림

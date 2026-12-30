@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { currentPlace, PLACES } from "./places";
+import { languageOfPath } from "@/lib/languages";
+import { LanguageSwitch } from "./language";
+import { currentPlace, placesOf } from "./places";
 
 /** 좁은 화면에서는 아래쪽 탭, 넓은 화면에서는 왼쪽 메뉴다 (명세서 10장). */
 export function AppNav() {
-  const here = currentPlace(usePathname() ?? "");
+  const pathname = usePathname() ?? "";
+  const here = currentPlace(pathname);
   return (
     <nav className="app-nav" aria-label="메뉴">
       <b className="wide-only">슬쩍</b>
-      {PLACES.map(({ href, label, icon, solid, cut, wideOnly }) => (
+      <LanguageSwitch className="wide-only" />
+      {placesOf(languageOfPath(pathname)).map(({ href, label, icon, solid, cut, wideOnly }) => (
         <Link
           key={href}
           href={href}

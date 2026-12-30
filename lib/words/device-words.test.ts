@@ -88,7 +88,7 @@ test("이미 있던 기록 저장소는 단어를 저장하고 지워도 버전�
 
 test("설정은 계정마다 따로 보고, 계정이 바뀌거나 로그아웃하면 지운다", async () => {
   const kept = openDeviceWords(crypto.randomUUID());
-  const settings = { dailyWords: 30, books: ["A"], dailyQuestions: 25 } as const;
+  const settings = { dailyWords: 30, books: ["A"], dailyQuestions: 25, japanesePace: 30 } as const;
   // 로그인한 계정의 기기가 되기 전에는 저장하지 않는다.
   await kept.saveSettings("me", settings);
   expect(await kept.loadSettings("me")).toBeNull();
@@ -109,7 +109,7 @@ test("예전 버전이 저장한 설정은 없는 칸만 기본값으로 채워 
   const kept = openDeviceWords(name);
   await kept.claim("me");
   await kept.saveSettings("me", { dailyWords: 30, books: null } as never);
-  expect(await kept.loadSettings("me")).toEqual({ dailyWords: 30, books: null, dailyQuestions: 25 });
+  expect(await kept.loadSettings("me")).toEqual({ dailyWords: 30, books: null, dailyQuestions: 25, japanesePace: 30 });
 });
 
 test("실전 문제도 계정마다 따로 보고, 계정이 바뀌거나 로그아웃하면 지운다", async () => {

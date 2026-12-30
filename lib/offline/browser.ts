@@ -1,6 +1,6 @@
 // 이 기기에 저장한 것(단어, 실전 문제와 화면)을 지금 로그인한 계정에 맞춘다.
 import type { Settings } from "@/lib/settings/rules";
-import { openDeviceWords, type KeptListening, type KeptQuestions, type KeptWords } from "@/lib/words/device-words";
+import { openDeviceWords, type KeptJapanese, type KeptListening, type KeptQuestions, type KeptWords } from "@/lib/words/device-words";
 import { deletePages, withPagesLock } from "./pages";
 
 const deviceWords = openDeviceWords();
@@ -49,6 +49,16 @@ export async function loadKeptQuestions(account: string): Promise<KeptQuestions 
 export async function keepQuestions(account: string, questions: KeptQuestions): Promise<void> {
   await claimDevice(account);
   await deviceWords.saveQuestions(account, questions);
+}
+
+export async function loadKeptJapanese(account: string): Promise<KeptJapanese | null> {
+  await claimDevice(account);
+  return deviceWords.loadJapanese(account);
+}
+
+export async function keepJapanese(account: string, japanese: KeptJapanese): Promise<void> {
+  await claimDevice(account);
+  await deviceWords.saveJapanese(account, japanese);
 }
 
 /** 듣기의 글과 음원. 계정을 확인한 뒤에만 읽고 쓴다. */

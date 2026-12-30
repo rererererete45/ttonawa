@@ -1,22 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/app/language";
 import { useLeaveGuard } from "@/app/leave-guard";
 import { RecordStatus } from "@/app/records";
 import { isLateNight, Tto, useReadyPictures, useShown } from "@/app/ttotto/line";
 import { wordCue } from "@/app/ttotto/logic";
 import { runNow } from "@/lib/quiz/review";
 import {
-  choose, giveUp, goOn, isPrompt, NONE, NONE_TEXT, reveal, setExtras, submitTyped, type Answer, type Question, type Session,
+  choose, giveUp, goOn, isHeard, isPrompt, NONE, NONE_TEXT, optionText, reveal, setExtras, submitTyped, type Answer, type Question, type QuestionType, type Session,
 } from "@/lib/quiz/session";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import type { Word } from "@/lib/words/rules";
-import { Deck } from "./deck";
+import { Deck, langOf, noteOf } from "./deck";
 import { setExtrasOn, vibrateWrong } from "./device";
 import { Mark } from "./mark";
 import { playRight, playWrong } from "./sound";
 import { SPEAKER } from "./speak-button";
-import { hush, speak, useCanSpeak } from "./speech";
+import { hush, speakWord, useCanSpeak } from "./speech";
 import { Track } from "./track";
 
 const MUTED = "M4.5 9.5v5h3l4.5 3.8V5.7L7.5 9.5zM16 9.8l4.4 4.4M20.4 9.8L16 14.2";
@@ -29,6 +30,8 @@ const NEXT_WITH_SOUND_MS = 1300;
 const NEXT_WITH_TTOTTO_MS = 1700;
 /** 보기에 없다고 맞혔으면 카드에 나온 답을 읽을 때까지 기다린다. */
 const NEXT_WITH_ANSWER_MS = 2200;
+/** 일본어는 맞힌 카드에 읽기나 뜻을 덧붙인다. 한 번 읽을 만큼 기다린다. */
+const NEXT_WITH_NOTE_MS = 1200;
 /** 화면이 바뀐 직후의 입력은 앞 화면을 두 번 누른 것으로 보고 받지 않는다. */
 const SETTLE_MS = 300;
 
@@ -36,6 +39,8 @@ const NOTICES = {
   other_word: (typed: string) => `${typed}: 뜻은 맞지만 다른 단어예요. 다시 적어 주세요.`,
   not_english: () => "영어로 적어 주세요. 한글 입력 상태인지 확인해 주세요.",
 };
+/** 보기를 열기 전에 떠올릴 것 */
+const RECALLS: Partial<Record<QuestionType, string>> = { ko2en: "단어가", ja_read: "읽기가", ko2ja: "단어가", ja_write: "한자가" };
 const LEAVE = {
   title: "시험을 끝낼까요?",
   text: "지금까지 푼 답은 기록에 남아요. 못 본 단어는 다음 시험에 다시 나와요.",
@@ -57,7 +62,7 @@ export function QuizRound({
   const { phase, notice, extras, recalledMs } = session;
   const hidden = recalledMs === null;
   const question = session.question!;
-  const canSpeak = useCanSpeak();
+  const canSpeak = useCanSpeak(useLanguage());
   const spoken = extras.hear && canSpeak;
   const { dialog, leave } = useLeaveGuard(true, LEAVE, onQuit);
   const [greets] = useState(isLateNight);
@@ -107,19 +112,20 @@ export function QuizRound({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [question.number, watch]);
 
+  const hasNote = noteOf(question).length > 0;
   useEffect(() => {
     if (phase !== "right") return;
-    const wait = question.isTrap ? NEXT_WITH_ANSWER_MS : leaps ? NEXT_WITH_TTOTTO_MS : spoken ? NEXT_WITH_SOUND_MS : NEXT_MS;
+    const wait = question.isTrap ? NEXT_WITH_ANSWER_MS : leaps ? NEXT_WITH_TTOTTO_MS : spoken ? NEXT_WITH_SOUND_MS : hasNote ? NEXT_WITH_NOTE_MS : NEXT_MS;
     const timer = setTimeout(() => apply(goOn), wait);
     return () => clearTimeout(timer);
-  }, [phase, question.number, question.isTrap, apply, spoken, leaps]);
+  }, [phase, question.number, question.isTrap, hasNote, apply, spoken, leaps]);
 
   // 듣는 문제는 나오자마자, 나머지는 답한 뒤에 들려준다. 뜻을 고르기 전에 들려주면 글이 아니라 소리로 맞힌다.
-  const asksBySound = question.type === "hear" && phase === "ask";
+  const asksBySound = isHeard(question.type) && phase === "ask";
   const answered = phase !== "ask";
   useEffect(() => {
-    if (spoken && (asksBySound || answered)) speak(question.word.word);
-  }, [spoken, asksBySound, answered, question.number, question.word.word]);
+    if (spoken && (asksBySound || answered)) speakWord(question.word);
+  }, [spoken, asksBySound, answered, question.number, question.word]);
   useEffect(() => hush, []);
 
   useEffect(() => {
@@ -141,7 +147,7 @@ export function QuizRound({
       if (event.code === "KeyP" && !event.repeat && !target.closest("input")) {
         const { question: now, phase: at } = latest.current;
         // 글로 묻는 문제에서 답하기 전에 들으면 힌트가 된다.
-        if (now && (at !== "ask" || now.type === "hear")) speak(now.word.word);
+        if (now && (at !== "ask" || isHeard(now.type))) speakWord(now.word);
         return;
       }
       const digit = /^(?:Digit|Numpad)([1-5])$/.exec(event.code);
@@ -204,7 +210,7 @@ export function QuizRound({
             {/* 보기는 자리만 차지한 채 보이지 않는다. 열어도 카드가 움직이지 않는다. */}
             {hidden && phase === "ask" && (
               <button type="button" className="recall" onClick={() => press((current) => reveal(current, watch.read()))}>
-                <b>{question.type === "ko2en" ? "단어가 떠오르면 누르세요" : "뜻이 떠오르면 누르세요"}</b>
+                <b>{RECALLS[question.type] ?? "뜻이"} 떠오르면 누르세요</b>
                 <span>보기는 떠올린 다음에 보여요</span>
               </button>
             )}
@@ -273,7 +279,7 @@ function Options({
   return (
     <ol ref={list} tabIndex={-1} className="options">
       {options.map((option, index) => {
-        const text = type === "ko2en" ? option.word : option.meaning;
+        const text = optionText(type, option);
         const isAnswer = option.word_id === word.word_id;
         const isPicked = picked === text;
         const mark = phase === "ask" ? null : isAnswer ? "O" : isPicked ? "X" : null;
@@ -288,7 +294,7 @@ function Options({
               onClick={() => onChoose(index)}
             >
               <span className="number">{index + 1}</span>
-              <span lang={type === "ko2en" ? "en" : undefined}>{text}</span>
+              <span lang={langOf(type)}>{text}</span>
               {mark && <Mark mark={mark} />}
             </button>
           </li>

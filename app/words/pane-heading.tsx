@@ -4,9 +4,9 @@ import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { ShallowLink } from "./shallow-link";
 
 /** 좁은 화면에서는 목록이 가려지므로 돌아가는 링크를 보인다. */
-export function BackToList() {
+export function BackToList({ href = "/words" }: { href?: string }) {
   return (
-    <ShallowLink className="back" href="/words">
+    <ShallowLink className="back" href={href}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M14 6l-6 6 6 6" />
       </svg>

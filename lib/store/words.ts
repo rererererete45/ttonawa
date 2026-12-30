@@ -82,7 +82,8 @@ export function readWordTable(values: readonly Cell[][]): WordTable {
     rowsById.set(word_id, [row]);
 
     const key = parseWordId(word_id);
-    if (!key) {
+    // 일본어 낱말은 japanese 탭에 둔다.
+    if (!key || key.book === "J") {
       problems.push({ row, reason: "bad_id", problem: "word_id는 A-01-001 형식이어야 해요" });
       return;
     }
@@ -130,7 +131,7 @@ export async function loadWordTable(client: SheetsClient): Promise<WordTable> {
 /** 넘긴 열만 채운다. 나머지와 사용자가 만든 열은 null이라 그대로 남는다. */
 export function toWordRow(
   columns: WordTable["columns"],
-  values: Partial<Omit<Word, "also">>,
+  values: Partial<Omit<Word, "also" | "ja">>,
 ): RowValues {
   const row: RowValues = new Array(Math.max(...columns.values()) + 1).fill(null);
   for (const [name, value] of Object.entries(values)) {

@@ -1,7 +1,7 @@
 // 단어의 모양과 키 규칙 (명세서 3장, 8장). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
 
-/** A 기본, B 800점, C 900점, D 내 단어장, E 비밀과외 */
-export type Book = "A" | "B" | "C" | "D" | "E";
+/** A 기본, B 800점, C 900점, D 내 단어장, E 비밀과외, J 일본어 */
+export type Book = "A" | "B" | "C" | "D" | "E" | "J";
 
 /** 책에서 단어가 나오는 자리와 그 책에 적힌 뜻 */
 export interface Place {
@@ -10,6 +10,18 @@ export interface Place {
   no: number;
   pos: string;
   meaning: string;
+}
+
+/** 일본어 낱말에만 있는 것 */
+export interface JapanesePart {
+  /** 가나로 적은 읽기 */
+  reading: string;
+  /** 글자마다의 읽기. `発[はつ]言[げん]` */
+  ruby: string;
+  /** 같은 글자를 읽는 다른 올바른 방법. 틀린 보기로 내지 않는다. */
+  also: readonly string[];
+  /** 이 낱말로 배우는 한자 */
+  kanji: string;
 }
 
 export interface Word {
@@ -26,6 +38,7 @@ export interface Word {
   updated_at: string;
   /** 같은 단어가 나오는 다른 책의 자리. 시트에는 없고 화면에서 합칠 때 생긴다 (lib/words/places.ts). */
   also?: readonly Place[];
+  ja?: JapanesePart;
 }
 
 /** 시트에 있지만 읽지 못해 뺀 행 */
@@ -59,7 +72,7 @@ export function formatWordId({ book, day, no }: WordKey): string {
 
 /** 형식이 다르면 null */
 export function parseWordId(id: string): WordKey | null {
-  const match = /^([A-E])-(\d{2})-(\d{3,6})$/.exec(id);
+  const match = /^([A-EJ])-(\d{2})-(\d{3,6})$/.exec(id);
   if (!match) return null;
   const key = { book: match[1] as Book, day: Number(match[2]), no: Number(match[3]) };
   return key.no >= 1 && formatWordId(key) === id ? key : null;

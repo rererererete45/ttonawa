@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useJapanese } from "@/app/ja/japanese-context";
+import { NoSheet } from "@/app/ja/no-sheet";
+import { useCourse, useLanguage } from "@/app/language";
 import { RecordStatus, useRecords } from "@/app/records";
 import { useProof, useStudy } from "@/app/study";
 import { LoadStatus } from "@/app/words/load-status";
@@ -33,6 +36,10 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   const { recorder } = useRecords();
   const { study, history } = useStudy();
   const proof = useProof();
+  const course = useCourse();
+  const language = useLanguage();
+  // 영어에서는 언제나 null이다.
+  const { ready } = useJapanese();
   /** 시작할 때의 단어로 끝까지 푼다. 그사이 목록이 새로 와도 문제가 바뀌지 않는다. */
   const [session, setSession] = useState<Session | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -70,10 +77,10 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
       setReasons(new Map(picks.map(({ word, reason }) => [word.word_id, reasonText(reason)])));
       // 급한 단어부터 내서, 중간에 그만둬도 먼저 볼 것을 본다.
       setSession(startSession(words, picks.map(({ word }) => word), newSeed(), {
-        order: "given", coach: createCoach(history, words, proof), extras: extrasOn(),
+        order: "given", course, coach: createCoach(history, words, proof), extras: extrasOn(),
       }));
     },
-    [words, history, proof],
+    [words, history, proof, course],
   );
 
   if (session && solving) {
@@ -101,11 +108,12 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
   }
   return (
     <main className="quiz">
-      <h1>단어 시험</h1>
+      <h1>{language === "ja" ? "일본어 시험" : "단어 시험"}</h1>
       <LoadStatus />
       <RecordStatus onlyLeft />
       {/* 답을 남길 준비가 된 뒤에 시작할 수 있게 한다. */}
-      {data && recorder && (
+      {ready === false && <NoSheet />}
+      {data && recorder && ready !== false && (
         <QuizSetup
           words={data.words}
           topics={topics}
@@ -113,13 +121,13 @@ export function QuizScreen({ initialScope }: { initialScope: QuizScope }) {
           onScope={setScope}
           onStartPlan={startPlan}
           onStart={(setup, chosen: readonly Word[]) => {
-            saveSetup(setup);
+            saveSetup(language, setup);
             setRun(newRun(scope));
             setReasons(null);
             const random = createRandom(newSeed());
             const picked = chooseFrom(chosen, setup.count, history, kstDay(clock.now()), random);
             setSession(startSession(data.words, picked, newSeed(), {
-              coach: createCoach(history, data.words, proof), extras: extrasOn(),
+              course, coach: createCoach(history, data.words, proof), extras: extrasOn(),
             }));
           }}
         />
