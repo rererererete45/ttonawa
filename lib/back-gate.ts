@@ -43,6 +43,8 @@ export function openBackGate(isMenu: (pathname: string) => boolean): void {
 export function setBackGuard(next: Guard | null): void {
   guard = next;
 }
+/** 풀던 문제나 적던 내용이 있어 화면을 지켜야 하는가 */
+export const isGuarded = (): boolean => guard !== null;
 
 /** 휴대폰이 아니면 null */
 export const exitGate = (): ExitGate | null => exit;

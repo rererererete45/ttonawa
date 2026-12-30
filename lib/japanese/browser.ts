@@ -1,5 +1,6 @@
 // 일본어 자료에 브라우저의 기능을 이어 준다. 화면을 옮겨 다녀도 하나만 쓴다.
 import { keepJapanese, loadKeptJapanese } from "@/lib/offline/browser";
+import { readJson, UNREADABLE } from "@/lib/packed";
 import type { JapaneseResponse } from "./rules";
 import { JapaneseStore, type JapaneseResult } from "./store";
 
@@ -17,10 +18,9 @@ async function fetchJapanese(etag: string | null): Promise<JapaneseResult> {
     if (response.status === 401) return { kind: "signed_out" };
     if (response.status === 304) return { kind: "same" };
     if (response.ok) {
-      const body = (await response.json()) as JapaneseResponse;
-      if (Array.isArray(body.words) && Array.isArray(body.kanji)) {
-        return { kind: "ok", etag: response.headers.get("etag") ?? "", body };
-      }
+      const body = await readJson<JapaneseResponse>(response);
+      return Array.isArray(body?.words) && Array.isArray(body.kanji)
+        ? { kind: "ok", etag: response.headers.get("etag") ?? "", body } : { kind: "error", message: UNREADABLE };
     }
     const { error } = (await response.json().catch(() => ({}))) as { error?: unknown };
     return { kind: "error", message: typeof error === "string" ? error : "서버에서 문제가 생겼어요." };

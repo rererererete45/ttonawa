@@ -154,9 +154,10 @@ async function findTabs(client: SheetsClient): Promise<{ lines: string[]; questi
 export async function loadListeningTable(client: SheetsClient): Promise<ListeningTable | null> {
   const { lines, questions } = await findTabs(client);
   if (lines.length === 0) return null;
-  const names = [...lines, ...questions];
-  const values = await client.batchGet(names);
-  const pick = (tabs: readonly string[]) => new Map(tabs.map((tab) => [tab, values[names.indexOf(tab)]]));
+  // 교재가 늘면 한 번에 다 받기에는 크다. 탭마다 나눠 함께 받아서, 가장 큰 탭 하나의 시간만 걸리게 한다.
+  const values = await Promise.all([...lines, ...questions].map((tab) => client.batchGet([tab])));
+  const read = new Map([...lines, ...questions].map((tab, index) => [tab, values[index][0]]));
+  const pick = (tabs: readonly string[]) => new Map(tabs.map((tab) => [tab, read.get(tab)!]));
   return withQuestions(readListeningTable(pick(lines)), pick(questions));
 }
 

@@ -252,6 +252,8 @@ export class SheetsClient {
       valueRenderOption: "UNFORMATTED_VALUE",
       // 시트에서 직접 친 날짜가 46000 같은 숫자로 읽히지 않게 한다.
       dateTimeRenderOption: "FORMATTED_STRING",
+      // 사람이 보기 좋게 넣는 줄바꿈과 빈칸을 뺀다. 받는 양이 줄어 큰 탭도 제한 시간 안에 온다.
+      prettyPrint: "false",
     });
     for (const target of targets) {
       if (typeof target === "string") {

@@ -1,5 +1,6 @@
 // 실전 문제에 브라우저의 기능을 이어 준다. 화면을 옮겨 다녀도 하나만 쓴다.
 import { keepQuestions, loadKeptQuestions } from "@/lib/offline/browser";
+import { readJson, UNREADABLE } from "@/lib/packed";
 import type { QuestionsResponse } from "./rules";
 import { QuestionStore, type QuestionsResult } from "./store";
 
@@ -17,8 +18,9 @@ async function fetchQuestions(etag: string | null): Promise<QuestionsResult> {
     if (response.status === 401) return { kind: "signed_out" };
     if (response.status === 304) return { kind: "same" };
     if (response.ok) {
-      const body = (await response.json()) as QuestionsResponse;
-      if (Array.isArray(body.questions)) return { kind: "ok", etag: response.headers.get("etag") ?? "", body };
+      const body = await readJson<QuestionsResponse>(response);
+      return Array.isArray(body?.questions)
+        ? { kind: "ok", etag: response.headers.get("etag") ?? "", body } : { kind: "error", message: UNREADABLE };
     }
     const { error } = (await response.json().catch(() => ({}))) as { error?: unknown };
     return { kind: "error", message: typeof error === "string" ? error : "서버에서 문제가 생겼어요." };
