@@ -1,3 +1,53 @@
+/* 책장: 출판사마다 한 묶음이고, 교재는 폴더처럼 연다 */
+.shelf > h2 {
+  margin: 0 0.25rem 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.books {
+  border-radius: var(--corner-card);
+  background: var(--surface);
+}
+
+.book > summary h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.book > summary {
+  min-height: 3.5rem;
+}
+
+.book > summary .folder {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--accent);
+  fill: var(--tint);
+  stroke-width: 1.75;
+}
+
+.book[open] > summary .folder {
+  fill: currentColor;
+}
+
+.book > div {
+  gap: 0;
+  padding: 0 0 0.5rem;
+}
+
+.part > h4 {
+  margin: 0.5rem 1rem 0;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
 /* 듣기 (명세서 5.8). 문제의 틀은 quiz.css와 practice.css를 함께 쓴다. */
 
 /* 목록 */

@@ -30,6 +30,8 @@ export interface ListenQuestion {
   choices: readonly string[];
   /** 정답이 몇 번째 보기인지. 0부터 */
   answer: number;
+  /** Part 2의 연습에는 답이 둘인 문제가 있다. answer가 아닌 다른 정답 */
+  also: readonly number[];
   /** 답을 알려 주는 줄들의 번호 */
   evidence: readonly string[];
   /** 표나 지도를 보고 푸는 문제의 자료. 한 줄에 한 칸씩 `이름 | 값` */
@@ -70,8 +72,9 @@ export interface ListeningResponse {
 export const filled = <T extends ListeningResponse>(kept: T): T => ({
   ...kept,
   articles: kept.articles.map((article) => ({
-    ...{ unit: "", track: article.id, questions: [] },
+    ...{ unit: "", track: article.id },
     ...article,
+    questions: (article.questions ?? []).map((question) => ({ ...{ also: [] }, ...question })),
     // 전에는 시각을 나눠서 두었다.
     lines: article.lines.map((line) => (typeof line.times === "string" ? line : { ...line, times: writeTimes(line.times as Times) })),
   })),
@@ -106,6 +109,9 @@ export const lastToHear = (article: Article): number => {
 /** 한 편을 듣는 데 걸리는 시간(초). 긴 음원의 가운데를 나눠 쓰는 편이 있어 첫 줄부터 잰다. */
 export const secondsOf = (article: Article): number =>
   (article.lines[lastToHear(article)]?.end ?? 0) - (article.lines[0]?.start ?? 0);
+
+export const isRight = ({ answer, also }: Pick<ListenQuestion, "answer" | "also">, picked: number | null): boolean =>
+  picked !== null && (picked === answer || also.includes(picked));
 
 /** 글의 한 조각. blank는 몇 번째 빈칸인지이고, 빈칸이 아니면 null */
 export interface Piece {

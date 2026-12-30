@@ -3,6 +3,7 @@ import {
   articleIdOf, parseAudio, parseLineId, plainOf, readLineTerms, readTimes, ROLES, toeicPartOf,
   type Article, type AudioPlace, type Line, type ListeningResponse, type ListenQuestion, type Role,
 } from "@/lib/listening/rules";
+import { unitName } from "@/lib/listening/shelves";
 import { LETTERS } from "@/lib/practice/rules";
 import { StoreError } from "./errors";
 import { TAB_COLUMNS } from "./schema";
@@ -80,7 +81,7 @@ export function readListeningTable(tabs: ReadonlyMap<string, readonly Cell[][]>)
     }
     article.lines.set(key!.line, { line_id, en, ko: text("ko"), start, end, times: text("times"), role: role as Role });
     article.section ||= text("section");
-    article.unit ||= text("unit");
+    article.unit ||= unitName(text("unit"));
     article.title ||= text("title");
     article.title_ko ||= text("title_ko");
     if (article.terms.length === 0) article.terms = readLineTerms(text("terms"));
@@ -118,19 +119,20 @@ export function withQuestions(table: ListeningTable, tabs: ReadonlyMap<string, r
     const asked = article?.lines.find((line) => line.line_id === line_id && line.role === "Q");
     const part = article ? toeicPartOf(article) : null;
     const choices = ([text("a"), text("b"), text("c"), text("d")] as const).filter(Boolean);
-    const answer = (LETTERS as readonly string[]).indexOf(text("answer").toUpperCase());
+    // `BC`처럼 적으면 둘 다 정답이다. 보기를 소리로만 듣는 Part 2에만 있다.
+    const [answer = -1, ...also] = [...text("answer").toUpperCase().replace(/[\s,]/g, "")].map((letter) => (LETTERS as readonly string[]).indexOf(letter));
     const evidence = text("evidence").split(/[\s,]+/).filter(Boolean);
     const problems = [
       ...(asked && !found.has(line_id) ? [] : ["line_id"]),
       ...(part === 2 ? (choices.length === 0 ? [] : ["a~d"]) : new Set(choices).size === 4 ? [] : ["a~d"]),
-      ...(answer >= 0 && answer < (part === 2 ? 3 : 4) ? [] : ["answer"]),
+      ...([answer, ...also].every((at) => at >= 0 && at < (part === 2 ? 3 : 4)) && (part === 2 || also.length === 0) ? [] : ["answer"]),
       ...(evidence.every((id) => article?.lines.some((line) => line.line_id === id)) ? [] : ["evidence"]),
     ];
     if (problems.length > 0) {
       skipped.push({ row, problem: `${tab} 탭에 비었거나 맞지 않는 칸이 있어요: ${problems.join(", ")}` });
       continue;
     }
-    found.set(line_id, { line_id, choices, answer, evidence, graphic: text("graphic"), note: text("note") });
+    found.set(line_id, { line_id, choices, answer, also, evidence, graphic: text("graphic"), note: text("note") });
   }
   return {
     ...table,

@@ -77,7 +77,7 @@ test("문제를 물음이 있는 편에 붙이고, 맞지 않는 문제만 뺀�
   const { articles, skipped } = withQuestions(talk(), [QUESTIONS, asked(), [], asked({ archived: true })]);
   expect(skipped).toEqual([]);
   expect(articles[0].questions).toEqual([{
-    line_id: "L11-01-002", choices: ["A zorp", "A blim", "A flarn", "A grebble"], answer: 1,
+    line_id: "L11-01-002", choices: ["A zorp", "A blim", "A flarn", "A grebble"], answer: 1, also: [],
     evidence: ["L11-01-001"], graphic: "", note: "지어낸 설명",
   }]);
   const wrongs: Record<string, Cell>[] = [
@@ -94,7 +94,9 @@ test("문제를 물음이 있는 편에 붙이고, 맞지 않는 문제만 뺀�
 test("Part 2의 문제는 보기를 적지 않고, 정답은 C까지다", () => {
   const blank = { a: "", b: "", c: "", d: "", evidence: "" };
   expect(withQuestions(talk("Part 2"), [QUESTIONS, asked(blank)]).articles[0].questions[0]).toMatchObject({ choices: [], answer: 1 });
+  expect(withQuestions(talk("Part 2"), [QUESTIONS, asked({ ...blank, answer: "B, C" })]).articles[0].questions[0]).toMatchObject({ answer: 1, also: [2] });
   expect(withQuestions(talk("Part 2"), [QUESTIONS, asked({ ...blank, answer: "D" })]).skipped).toHaveLength(1);
+  expect(withQuestions(talk(), [QUESTIONS, asked({ answer: "BC" })]).skipped).toHaveLength(1);
   expect(withQuestions(talk("Part 2"), [QUESTIONS, asked()]).skipped).toHaveLength(1);
 });
 
