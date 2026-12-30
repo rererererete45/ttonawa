@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { languageOfPath } from "@/lib/languages";
+import { travel } from "@/lib/motion";
 import { LanguageSwitch } from "./language";
 import { currentPlace, placesOf } from "./places";
 
@@ -10,6 +11,7 @@ import { currentPlace, placesOf } from "./places";
 export function AppNav() {
   const pathname = usePathname() ?? "";
   const here = currentPlace(pathname);
+  const router = useRouter();
   return (
     <nav className="app-nav" aria-label="메뉴">
       <b className="wide-only">슬쩍</b>
@@ -20,6 +22,10 @@ export function AppNav() {
           href={href}
           // 화면의 틀에는 단어나 기록이 없다. 미리 받아 두면 누르자마자 바뀐다.
           prefetch
+          // 상세를 보다가 그 메뉴를 누르면 목록으로 돌아간다. 다른 메뉴로는 바로 바뀐다.
+          onNavigate={(event) => {
+            if (travel(href, () => router.push(href))) event.preventDefault();
+          }}
           className={wideOnly ? "wide-only" : undefined}
           aria-current={href === here ? "page" : undefined}
         >

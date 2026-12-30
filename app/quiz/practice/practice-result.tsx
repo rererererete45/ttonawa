@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { MoveLink } from "@/app/move-link";
 import { usePracticePlan } from "@/app/practice-plan";
 import { RecordStatus } from "@/app/records";
 import { useToday } from "@/app/study";
@@ -53,9 +53,9 @@ export function PracticeResult({
             {isPlan ? "더 풀기" : "범위 다시 고르기"}
           </button>
           {isPlan && (
-            <Link className="button primary" href="/">
+            <MoveLink className="button primary" href="/" move="dismiss">
               오늘 화면 보기
-            </Link>
+            </MoveLink>
           )}
         </div>
       </section>

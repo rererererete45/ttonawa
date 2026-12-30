@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { moveTo } from "@/app/motion";
 import { usePractice } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { SetupSkeleton } from "@/app/skeleton";
@@ -41,9 +42,12 @@ export function PracticeScreen() {
 
   const start = useCallback((picks: readonly PracticePick[], scope: Run["scope"]) => {
     if (picks.length === 0) return;
-    setRun({ session_id: crypto.randomUUID(), scope, device: deviceOf(navigator.userAgent) });
-    setSession(startPractice(picks));
+    moveTo("present", () => {
+      setRun({ session_id: crypto.randomUUID(), scope, device: deviceOf(navigator.userAgent) });
+      setSession(startPractice(picks));
+    });
   }, []);
+  const quit = () => moveTo("dismiss", () => setSession(null));
   const onAnswer = useCallback(
     (answer: PracticeAnswer, question: Question) =>
       recorder?.record(toPracticeEntry(answer, question, run!, clock.now(), crypto.randomUUID())),
@@ -65,12 +69,12 @@ export function PracticeScreen() {
     return (
       <PracticeRound
         session={session} onChange={setSession} onAnswer={onAnswer} onGuess={onGuess} onCause={onCause}
-        onQuit={() => setSession(null)}
+        onQuit={quit}
       />
     );
   }
   if (session) {
-    return <PracticeResult session={session} isPlan={run?.scope === "today"} onNew={() => setSession(null)} />;
+    return <PracticeResult session={session} isPlan={run?.scope === "today"} onNew={quit} />;
   }
   return (
     <main className="quiz">

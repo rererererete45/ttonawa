@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { moveTo } from "@/app/motion";
 import { itemOf, type HeardItem, type Picks } from "@/lib/listening/heard";
 import { solvedItems, solvedSet, type Solved } from "@/lib/listening/solved";
 import { countOf, type Task } from "@/lib/listening/tasks";
@@ -45,8 +46,10 @@ export function PartRun({
         onDone={(answers) => {
           const mine = solvedItems(singles, answers);
           if (sets.length === 0) return onDone(mine);
-          setSolved(mine);
-          setAt(0);
+          moveTo("push", () => {
+            setSolved(mine);
+            setAt(0);
+          });
         }}
       />
     );
@@ -60,8 +63,11 @@ export function PartRun({
       onNext={(picks) => {
         const all = [...solved, ...solvedSet(task, picks)];
         if (isLast) return onDone(all);
-        setSolved(all);
-        setAt(at + 1);
+        // 시험지를 넘기듯 다음 세트가 옆에서 들어온다.
+        moveTo("push", () => {
+          setSolved(all);
+          setAt(at + 1);
+        });
       }}
     />
   );

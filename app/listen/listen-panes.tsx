@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Fold } from "@/app/fold";
 import { keep, readKept } from "@/app/kept";
+import { moveTo } from "@/app/motion";
 import { usePractice } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
 import { SetupSkeleton } from "@/app/skeleton";
@@ -66,15 +67,16 @@ export function ListenPanes({ account }: { account: string }) {
   }
   if (articles && form && tasks.length > 0) return <PartPractice key={id} form={form} pools={pools} listening={listening} />;
   if (again) {
-    const close = () => {
+    const reset = () => {
       setAgain(null);
       setSolved(null);
     };
+    const close = () => moveTo("dismiss", reset);
     return solved ? (
       <PartResult
         form="lc" solved={solved} session={null} clipOf={listening.clipOf} onClose={close} onAgain={close}
         onKind={(part) => {
-          close();
+          reset();
           openInWords(`/listen/part-${part}`);
         }}
       />
@@ -101,7 +103,7 @@ export function ListenPanes({ account }: { account: string }) {
       )}
       {listening.skipped > 0 && <p className="hint">시트에서 읽지 못한 줄이 {listening.skipped}개 있어요.</p>}
       <RecordStatus onlyLeft />
-      {articles && <Courses articles={articles} pools={pools} saved={listening.saved} onAgain={setAgain} />}
+      {articles && <Courses articles={articles} pools={pools} saved={listening.saved} onAgain={(due) => moveTo("present", () => setAgain(due))} />}
     </main>
   );
 }

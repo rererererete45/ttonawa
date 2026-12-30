@@ -11,6 +11,7 @@ import { NewVersion, OfflineStatus } from "./offline";
 import { PLACES, SETTINGS_ICON } from "./places";
 import { LanguageSwitch, useLanguage } from "./language";
 import { memorizedText, minutesOf, NothingLeft, PaceNotice, PlanWaiting, startLabel } from "./plan-summary";
+import { MoveLink } from "./move-link";
 import { usePractice } from "./practice";
 import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
@@ -81,11 +82,11 @@ export function TodayHeader({ today, settings }: { today: string | null; setting
           <p>{today ? dayLabel(today) : "\u00a0"}</p>
           <h1>오늘</h1>
         </div>
-        <Link className="button round-button" href={settings} aria-label="설정" prefetch>
+        <MoveLink className="button round-button" href={settings} aria-label="설정" prefetch>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d={SETTINGS_ICON} />
           </svg>
-        </Link>
+        </MoveLink>
       </header>
     </>
   );
@@ -152,7 +153,7 @@ export function TodayDeck({ plan, note }: { plan: Plan; note?: ReactNode }) {
             </>
           ) : (
             <>
-              <Ring value={done / goal}>
+              <Ring value={done / goal} name={language}>
                 <h2>남은 단어</h2>
                 <strong>{left}</strong>
               </Ring>
@@ -173,9 +174,12 @@ export function TodayDeck({ plan, note }: { plan: Plan; note?: ReactNode }) {
                 ))}
               </ul>
               <PaceNotice plan={plan} />
-              <Link className="button primary start" href={language === "ja" ? "/ja/quiz?scope=today&start=1" : "/quiz?scope=today&start=1"} prefetch>
+              <MoveLink
+                className="button primary start" move="present" until=".round" prefetch
+                href={language === "ja" ? "/ja/quiz?scope=today&start=1" : "/quiz?scope=today&start=1"}
+              >
                 {startLabel(plan)}
-              </Link>
+              </MoveLink>
             </>
           )}
         </div>
