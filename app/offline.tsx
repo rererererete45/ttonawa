@@ -5,12 +5,17 @@ import {
   createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from "react";
 import { claimDevice, removeWorker } from "@/lib/offline/browser";
-import { prepareFiles, retrySwitch, type FilesState } from "@/lib/offline/update";
+import { isGuarded } from "@/lib/back-gate";
+import { isQuizOpen, prepareFiles, retrySwitch, type FilesState } from "@/lib/offline/update";
 import { useRecords } from "./records";
 import { WORKER_ENABLED } from "./service-worker";
 import { SignInLink } from "./words/load-status";
 import { useWords } from "./words/words-context";
 
+/** 앱으로 돌아왔을 때 이만큼 지났으면 새 버전이 있는지 본다. 휴대폰은 앱을 닫지 않고 며칠씩 쓰기도 한다. */
+const RECHECK_MS = 5 * 60_000;
+/** 이만큼 떠나 있다 돌아오면 보던 것을 잠시 놓은 것으로 보고, 받아 둔 새 버전으로 바로 바꾼다. */
+const AWAY_MS = 30_000;
 /** 새 버전으로 바꾸기를 미뤘으면 이만큼마다 시험이 끝났는지 본다. */
 const SWITCH_RETRY_MS = 5_000;
 
@@ -28,8 +33,11 @@ export function OfflineProvider({ account, children }: { account: string; childr
   /** 마지막에 시작한 확인의 결과만 쓴다. */
   const turn = useRef(0);
 
+  const checkedAt = useRef(0);
+
   const prepare = useCallback(async () => {
     const mine = ++turn.current;
+    checkedAt.current = Date.now();
     const show = (next: Files) => {
       if (mine === turn.current) setFiles(next);
     };
@@ -85,6 +93,24 @@ export function OfflineProvider({ account, children }: { account: string; childr
       navigator.serviceWorker.removeEventListener("controllerchange", switched);
     };
   }, [registration, prepare]);
+
+  // 떠났다 돌아오면 새 버전을 확인한다. 이미 받아 두었으면 그때 바꾼다. 푸는 중이거나 적던 것이 있으면 두고,
+  // 오늘 화면과 설정의 안내를 눌러 바꾸게 한다.
+  useEffect(() => {
+    let leftAt = Infinity;
+    const onVisibility = () => {
+      const now = Date.now();
+      if (document.visibilityState === "hidden") {
+        leftAt = now;
+        return;
+      }
+      if (files === "newer" && now - leftAt >= AWAY_MS && !isGuarded()) {
+        void isQuizOpen().then((open) => (open ? undefined : window.location.reload()));
+      } else if (files !== "preparing" && now - checkedAt.current >= RECHECK_MS) void prepare();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [files, prepare]);
 
   useEffect(() => {
     if (!registration || files !== "held") return;

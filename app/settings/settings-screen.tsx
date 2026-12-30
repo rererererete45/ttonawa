@@ -6,7 +6,7 @@ import {
 } from "react";
 import { NoSheet } from "@/app/ja/no-sheet";
 import { useLanguage } from "@/app/language";
-import { OfflineStatus } from "@/app/offline";
+import { NewVersion, OfflineStatus } from "@/app/offline";
 import { Effects, ExtraTypes } from "@/app/quiz/effects";
 import { RecordStatus, useRecords } from "@/app/records";
 import { SignOutButton } from "@/app/sign-out-button";
@@ -447,6 +447,7 @@ function SyncStatus() {
           이 기기가 아는 기록은 {number.format(records.entries.length)}개예요. {copyText(copy)}
         </p>
       )}
+      <NewVersion />
       <OfflineStatus />
     </div>
   );

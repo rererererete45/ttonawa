@@ -7,6 +7,7 @@ import { getOwner } from "@/lib/auth/owner";
 import type { Owner } from "@/lib/auth/verify";
 import { unauthorizedResponse } from "@/lib/auth/verify";
 import { getAuthEnv } from "@/lib/env";
+import { PACKED, wantsPacked } from "@/lib/packed";
 import { StoreError, type StoreErrorCode } from "@/lib/store";
 import { InputError } from "@/lib/words/input";
 
@@ -57,11 +58,12 @@ export function jsonWithEtag(request: Request, body: unknown): Response {
     : pack(request, text, { ...headers, "Content-Type": "application/json" });
 }
 
-/** Vercel은 함수의 응답을 4.5MB까지만 보낸다. 듣기의 글은 그보다 커질 수 있어 큰 것은 여기서 줄여 보낸다. */
+/** 이보다 크고 화면이 풀 수 있다고 하면 줄여 보낸다. */
 const PACK_FROM = 1_000_000;
 function pack(request: Request, text: string, headers: Record<string, string>): Response {
-  if (text.length < PACK_FROM || !/\bgzip\b/.test(request.headers.get("accept-encoding") ?? "")) return new Response(text, { headers });
-  return new Response(gzipSync(text), { headers: { ...headers, "Content-Encoding": "gzip", Vary: "Accept-Encoding" } });
+  if (text.length < PACK_FROM || !wantsPacked(request)) return new Response(text, { headers });
+  // 이미 줄인 것이라 다른 서버가 또 줄이지 않게 JSON이라고 적지 않는다.
+  return new Response(gzipSync(text), { headers: { ...headers, "Content-Type": "application/gzip", [PACKED]: "gzip" } });
 }
 
 function errorResponse(error: unknown): Response {

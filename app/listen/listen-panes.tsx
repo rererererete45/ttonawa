@@ -57,7 +57,8 @@ export function ListenPanes({ account }: { account: string }) {
     <main className="page listen">
       <h1>듣기</h1>
       {id !== null && articles && <p className="status">없는 편이에요. 목록에서 골라 주세요.</p>}
-      <ListenProblem problem={listening.problem} hasOld={articles !== null} />
+      <ListenProblem problem={listening.problem} hasOld={articles !== null} onRetry={listening.refresh} />
+      {listening.slow && articles && <p className="hint" role="status">새로 넣은 교재가 있는지 확인하는 중이에요…</p>}
       {!articles && !listening.problem && (
         <SetupSkeleton label="듣기를 읽는 중이에요" />
       )}
