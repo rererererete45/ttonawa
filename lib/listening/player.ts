@@ -1,5 +1,5 @@
 // 한 편의 음원을 틀고, 지금 어느 낱말을 말하는지 알려 준다.
-import type { Line } from "./rules";
+import { timesOf, type Line } from "./rules";
 
 export interface Playing {
   /** 지금 말하는 줄과 낱말. 말하지 않으면 -1 */
@@ -24,7 +24,8 @@ export const rangeOf = (lines: readonly Line[], index: number): [number, number]
   return [Math.max(0, start - LEAD), Math.min(end + TAIL, Math.max(next, end))];
 };
 
-export function wordAt({ times }: Line, now: number): number {
+export function wordAt(line: Line, now: number): number {
+  const times = timesOf(line);
   let found = -1;
   times.forEach((time, index) => {
     if (time && now >= time[0]) found = index;

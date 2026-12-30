@@ -11,6 +11,7 @@ import { ShallowLink } from "@/app/words/shallow-link";
 import { clock } from "@/lib/clock";
 import { heardIdsOf, isDue, itemsOf, subjectOf, type HeardItem } from "@/lib/listening/heard";
 import { blanksOf, secondsOf, toeicPartOf, type Article } from "@/lib/listening/rules";
+import { shelvesOf } from "@/lib/listening/shelves";
 import type { PracticeHistory } from "@/lib/practice/history";
 import { createRandom, shuffle } from "@/lib/quiz/random";
 import { kstDay } from "@/lib/time";
@@ -120,27 +121,47 @@ function Toeic({
   onAgain: (items: readonly HeardItem[]) => void;
 }) {
   const { heard } = usePractice();
-  const groups = useMemo(
-    () => [...Map.groupBy(articles, ({ unit }) => unit.split(" / ")[0])].map(([name, each]) =>
-      ({ name, units: [...Map.groupBy(each, ({ unit }) => unit)] })),
-    [articles],
-  );
+  const shelves = useMemo(() => shelvesOf(articles), [articles]);
   return (
     <>
       <Today articles={articles} heard={heard} onAgain={onAgain} />
-      {groups.map(({ name, units }, index) => (
-        <Fold key={name} id={`listen.${name}`} title={name} startsOpen={index === 0} note={`${units.length}강`} className="group">
-          {units.map(([unit, each]) => (
-            <Fold
-              key={unit} id={`listen.${unit}`} level={3} title={unit.split(" / ").at(-1)} startsOpen={false}
-              note={progressOf(each, heard)}
-            >
-              <Rows articles={each} saved={saved} />
-            </Fold>
-          ))}
-        </Fold>
+      {shelves.map(({ name: shelf, books }) => (
+        <section key={shelf} className="shelf" aria-label={shelf}>
+          <h2>{shelf}</h2>
+          <div className="books">
+            {books.map(({ name, title, parts, articles: inBook }) => (
+              <Fold
+                key={name} id={`listen.${name}`} level={3} startsOpen={false} className="book" note={progressOf(inBook, heard)}
+                title={<><Folder />{title}</>}
+              >
+                {parts.map(({ name: part, units }) => (
+                  <section key={part} className="part" aria-label={`${title} ${part}`.trim()}>
+                    {part && <h4>{part}</h4>}
+                    {units.map((unit) => (
+                      <Fold
+                        key={unit.id} id={`listen.${unit.id}`} level={3} title={unit.title} startsOpen={false}
+                        note={progressOf(unit.articles, heard)}
+                      >
+                        <Rows articles={unit.articles} saved={saved} />
+                      </Fold>
+                    ))}
+                  </section>
+                ))}
+              </Fold>
+            ))}
+          </div>
+        </section>
       ))}
     </>
+  );
+}
+
+/** 폴더 그림. 여닫힘에 따라 모양이 바뀐다. */
+function Folder() {
+  return (
+    <svg className="folder" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3.5 7.25a1.75 1.75 0 0 1 1.75-1.75h4.15a1.75 1.75 0 0 1 1.24.51l1.2 1.2h6.91a1.75 1.75 0 0 1 1.75 1.75v7.79a1.75 1.75 0 0 1-1.75 1.75H5.25a1.75 1.75 0 0 1-1.75-1.75z" />
+    </svg>
   );
 }
 

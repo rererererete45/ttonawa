@@ -12,7 +12,7 @@ import {
   answerHeard, heardEntry, nextHeard, startHeard, type HeardAnswer, type HeardItem, type HeardRound,
 } from "@/lib/listening/heard";
 import type { Player } from "@/lib/listening/player";
-import { piecesOf, plainOf, type Line } from "@/lib/listening/rules";
+import { isRight, piecesOf, plainOf, type Line } from "@/lib/listening/rules";
 import { deviceOf } from "@/lib/logs/entry";
 import { holdLock, QUIZ_LOCK } from "@/lib/offline/pages";
 import { LETTERS } from "@/lib/practice/rules";
@@ -132,7 +132,7 @@ function Question({
   onAnswer: (picked: number | null, ms: number) => void;
   onNext: () => void;
 }) {
-  const { article: { lines }, part, from, to, options, answer, note } = item;
+  const { article: { lines }, part, from, to, options, note } = item;
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   const shownAt = useRef(0);
   const next = useRef<HTMLButtonElement>(null);
@@ -194,7 +194,7 @@ function Question({
                 {heardLines.map((line, at) => (
                   <HeardLine
                     key={line.line_id} line={line} now={playing.line === from + at}
-                    mark={part === 1 || at === 0 ? null : at - 1 === answer ? "right" : at - 1 === answered.picked ? "wrong" : null}
+                    mark={part === 1 || at === 0 ? null : isRight(item, at - 1) ? "right" : at - 1 === answered.picked ? "wrong" : null}
                     onPlay={() => {
                       player?.setRate(1);
                       void player?.play(from + at, from + at);
@@ -229,7 +229,7 @@ function Question({
         </div>
         <ol className={part === 1 ? "options meanings" : "options letters"}>
           {Array.from({ length: count }, (_, at) => {
-            const mark = !answered ? null : at === answer ? "O" : at === answered.picked ? "X" : null;
+            const mark = !answered ? null : isRight(item, at) ? "O" : at === answered.picked ? "X" : null;
             return (
               <li key={at}>
                 <button
@@ -316,14 +316,14 @@ function HeardResult({
             <h2 id="missed-title">틀린 문제 {missed.length}개</h2>
             <p className="hint">3일 뒤부터 듣기 목록의 다시 풀 문제에 나와요. 서로 다른 날에 두 번 맞히면 빠져요.</p>
             <ul className="missed-questions">
-              {missed.map(({ item: { article: { lines }, line_id, from, answer, part, note } }) => {
+              {missed.map(({ item: { article: { lines }, line_id, from, answer, also, part, note } }) => {
                 const asked = lines[from];
-                const right = part === 2 ? lines[from + 1 + answer] : null;
+                const rights = part === 2 ? [answer, ...also].map((at) => ({ at, line: lines[from + 1 + at] })) : [];
                 return (
                   <li key={line_id}>
                     <p className="sentence" lang="en">{plainOf(asked.en)}</p>
-                    {right && <p lang="en" className="right">{LETTERS[answer]}. {plainOf(right.en)}</p>}
-                    <p className="ko">{[asked.ko, right?.ko].filter(Boolean).join(" ")}</p>
+                    {rights.map(({ at, line }) => <p key={at} lang="en" className="right">{LETTERS[at]}. {plainOf(line.en)}</p>)}
+                    <p className="ko">{[asked.ko, ...rights.map(({ line }) => line.ko)].filter(Boolean).join(" ")}</p>
                     {note && <p className="note">{note}</p>}
                   </li>
                 );

@@ -17,7 +17,7 @@ const article = (section: string, roles: readonly Role[], questions: readonly Li
   lines: roles.map((role, index) => ({ ...sampleLine(index + 1, "A zorp blims.", index * 10, `뜻 ${index + 1}`), role })),
 });
 const question = (no: number, answer: number, choices: readonly string[] = []): ListenQuestion =>
-  ({ line_id: `L9-01-${String(no).padStart(3, "0")}`, choices, answer, evidence: [], graphic: "", note: "" });
+  ({ line_id: `L9-01-${String(no).padStart(3, "0")}`, choices, answer, also: [], evidence: [], graphic: "", note: "" });
 
 const photo = article("Part 1", ["A", "B", "C", "D", "A", "B"]);
 const replies = article("Part 2", ["Q", "A", "B", "C", "Q", "A", "B", "C", "Q", "A"], [question(1, 2), question(5, 0), question(9, 0)]);
@@ -50,6 +50,13 @@ const solve = (round: HeardRound, right: boolean) => {
   const { answer, options } = round.queue[0];
   return answerHeard(round, right ? answer : (answer + 1) % (options.length || 3), 1500.6);
 };
+
+test("답이 둘인 문제는 어느 쪽을 골라도 맞고, 기록에는 둘 다 정답으로 적는다", () => {
+  const both = article("Part 2", ["Q", "A", "B", "C"], [{ ...question(1, 1), also: [2] }]);
+  const results = [0, 1, 2].map((picked) => answerHeard(startHeard(itemsOf(both, createRandom(1))), picked, 900).answers[0]);
+  expect(results.map(({ correct }) => correct)).toEqual([false, true, true]);
+  expect(heardEntry(results[2], run, day("2026-12-29"), crypto.randomUUID())).toMatchObject({ word: "B, C", user_answer: "C", correct: true });
+});
 
 test("Part 1에서 틀린 문장은 세 문제 뒤에 또 나오고, Part 2는 다시 나오지 않는다", () => {
   let round = startHeard(itemsOf(photo, createRandom(1)));

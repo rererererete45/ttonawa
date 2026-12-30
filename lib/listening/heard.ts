@@ -5,7 +5,7 @@ import { LETTERS } from "@/lib/practice/rules";
 import { practiceHistoryOf, type PracticeHistory } from "@/lib/practice/history";
 import { createRandom, shuffle, type Random } from "@/lib/quiz/random";
 import { toKstIso } from "@/lib/time";
-import { toeicPartOf, type Article, type ListenQuestion, type ToeicPart } from "./rules";
+import { isRight, toeicPartOf, type Article, type ListenQuestion, type ToeicPart } from "./rules";
 
 /** 하나씩 듣고 푸는 문제. Part 1은 문장 하나의 뜻을, Part 2는 이어질 말을 고른다. */
 export interface HeardItem {
@@ -18,6 +18,8 @@ export interface HeardItem {
   /** Part 1의 뜻 넷. Part 2의 보기는 소리로만 나오므로 비어 있다. */
   options: readonly string[];
   answer: number;
+  /** answer가 아닌 다른 정답 */
+  also: readonly number[];
   note: string;
 }
 
@@ -43,18 +45,18 @@ function meaningsOf(article: Article, random: Random): HeardItem[] {
     const options = shuffle([line.ko, ...others], random);
     return [{
       article, part: 1 as const, line_id: line.line_id, from: index, to: index,
-      options, answer: options.indexOf(line.ko), note: "",
+      options, answer: options.indexOf(line.ko), also: [], note: "",
     }];
   });
 }
 
 function responsesOf(article: Article): HeardItem[] {
-  return article.questions.flatMap(({ line_id, answer, note }) => {
+  return article.questions.flatMap(({ line_id, answer, also, note }) => {
     const from = article.lines.findIndex((line) => line.line_id === line_id);
     const next = article.lines.findIndex(({ role }, at) => at > from && role === "Q");
     const to = (next < 0 ? article.lines.length : next) - 1;
     // 보기 셋이 모두 있어야 풀 수 있다.
-    return to - from === 3 ? [{ article, part: 2 as const, line_id, from, to, options: [], answer, note }] : [];
+    return to - from === 3 ? [{ article, part: 2 as const, line_id, from, to, options: [], answer, also, note }] : [];
   });
 }
 
@@ -106,7 +108,7 @@ export function answerHeard(round: HeardRound, picked: number | null, ms: number
   const attempt = round.answers.filter(({ item: { line_id } }) => line_id === item.line_id).length + 1;
   return {
     ...round, phase: "answered",
-    answers: [...round.answers, { item, picked, correct: picked === item.answer, attempt, ms: Math.round(ms) }],
+    answers: [...round.answers, { item, picked, correct: isRight(item, picked), attempt, ms: Math.round(ms) }],
   };
 }
 
@@ -147,7 +149,7 @@ export function toHeardEntry(
 export function heardEntry({ item, picked, correct, attempt, ms }: HeardAnswer, run: Run, now: number, id: string): LogEntry {
   const name = (at: number | null) => (at === null ? "" : item.part === 1 ? item.options[at] : LETTERS[at]);
   return toHeardEntry(
-    { part: item.part, line_id: item.line_id, right: name(item.answer), picked: name(picked), correct, attempt, ms }, run, now, id,
+    { part: item.part, line_id: item.line_id, right: [item.answer, ...item.also].map(name).join(", "), picked: name(picked), correct, attempt, ms }, run, now, id,
   );
 }
 

@@ -1,6 +1,7 @@
 // API가 함께 쓰는 틀: 주인 확인, 요청 읽기, 오류를 정해진 JSON으로 바꾸기
 import "server-only";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { accountOf } from "@/lib/auth/account";
 import { getOwner } from "@/lib/auth/owner";
 import type { Owner } from "@/lib/auth/verify";
@@ -53,7 +54,14 @@ export function jsonWithEtag(request: Request, body: unknown): Response {
     .map((each) => each.trim().replace(/^W\//, ""));
   return known.includes(etag) || known.includes("*")
     ? new Response(null, { status: 304, headers })
-    : new Response(text, { headers: { ...headers, "Content-Type": "application/json" } });
+    : pack(request, text, { ...headers, "Content-Type": "application/json" });
+}
+
+/** Vercel은 함수의 응답을 4.5MB까지만 보낸다. 듣기의 글은 그보다 커질 수 있어 큰 것은 여기서 줄여 보낸다. */
+const PACK_FROM = 1_000_000;
+function pack(request: Request, text: string, headers: Record<string, string>): Response {
+  if (text.length < PACK_FROM || !/\bgzip\b/.test(request.headers.get("accept-encoding") ?? "")) return new Response(text, { headers });
+  return new Response(gzipSync(text), { headers: { ...headers, "Content-Encoding": "gzip", Vary: "Accept-Encoding" } });
 }
 
 function errorResponse(error: unknown): Response {

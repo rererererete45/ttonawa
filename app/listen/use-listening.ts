@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { exactAudio } from "@/lib/listening/exact";
 import { filled, type Article, type ListeningResponse } from "@/lib/listening/rules";
 import { listeningDevice } from "@/lib/offline/browser";
 
@@ -63,8 +64,9 @@ class ListeningStore {
     if (kept) return kept;
     const response = await request(`/api/listening/audio/${id}`);
     if (!(response instanceof Response)) return response;
-    const audio = await response.blob().catch(() => null);
-    if (!audio || audio.size !== Number(response.headers.get("x-audio-bytes") ?? audio.size)) return { kind: "offline" };
+    const received = await response.blob().catch(() => null);
+    if (!received || received.size !== Number(response.headers.get("x-audio-bytes") ?? received.size)) return { kind: "offline" };
+    const audio = await exactAudio(received);
     await listeningDevice.keepAudio(this.account, id, audio).then(
       () => this.set({ saved: new Set([...this.state.saved, id]) }),
       () => undefined,
