@@ -9,6 +9,7 @@ import {
   BOOK_NAMES, BOOKS, booksIn, countSkipped, filterWords, groupSkipped, hasDayTopic, listPos, NO_FILTER, placeOf,
   visibleRange, type Filter, type Topics,
 } from "@/lib/words/view";
+import { Bone, Skeleton } from "@/app/skeleton";
 import { LoadStatus } from "./load-status";
 import { ShallowLink } from "./shallow-link";
 import { useWords } from "./words-context";
@@ -132,7 +133,7 @@ export function WordList({ opened }: { opened: string | null }) {
           </>
         )}
       </header>
-      <LoadStatus />
+      <LoadStatus waiting={<ListSkeleton />} />
       {data &&
         (found.length > 0 ? (
           // 조건이 바뀌면 맨 위부터 다시 보여 준다.
@@ -145,6 +146,21 @@ export function WordList({ opened }: { opened: string | null }) {
     </>
   );
 }
+
+const ListSkeleton = () => (
+  <Skeleton label="단어를 불러오는 중이에요" className="list-skeleton">
+    <Bone height={2.75} />
+    <Bone height={2.75} />
+    <div className="cells">
+      {Array.from({ length: 9 }, (_, index) => (
+        <div key={index} className="cell">
+          <Bone width={6 + ((index * 5) % 4)} height={1.25} />
+          <Bone width={4} />
+        </div>
+      ))}
+    </div>
+  </Skeleton>
+);
 
 const Plus = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">

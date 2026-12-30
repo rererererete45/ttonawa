@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePractice } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
+import { SetupSkeleton } from "@/app/skeleton";
 import { useStudy } from "@/app/study";
 import { SignInLink } from "@/app/words/load-status";
 import { clock } from "@/lib/clock";
@@ -89,9 +90,7 @@ export function PracticeScreen() {
         </p>
       )}
       {!questions && loading && (
-        <p className="status" role="status">
-          실전 문제를 읽는 중이에요…
-        </p>
+        <SetupSkeleton label="실전 문제를 읽는 중이에요" />
       )}
       {questions?.length === 0 && (
         <div className="empty-note">

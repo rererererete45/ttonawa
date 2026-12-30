@@ -5,6 +5,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { Fold } from "@/app/fold";
 import { usePractice, type PracticeState } from "@/app/practice";
 import { RecordStatus, useRecords } from "@/app/records";
+import { SetupSkeleton } from "@/app/skeleton";
 import { useStudy, useToday } from "@/app/study";
 import { LoadStatus } from "@/app/words/load-status";
 import { useWords } from "@/app/words/words-context";
@@ -46,9 +47,7 @@ export function StatsScreen() {
       <LoadStatus />
       <RecordStatus onlyLeft />
       {data && !shown && (
-        <p className="status" role="status">
-          기록을 읽는 중이에요…
-        </p>
+        <SetupSkeleton label="기록을 읽는 중이에요" />
       )}
       {shown &&
         (history.size > 0 || hasPractice || hasListened ? (

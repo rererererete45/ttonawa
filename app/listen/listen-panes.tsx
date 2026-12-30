@@ -6,6 +6,7 @@ import { Fold } from "@/app/fold";
 import { keep, readKept } from "@/app/kept";
 import { usePractice } from "@/app/practice";
 import { RecordStatus } from "@/app/records";
+import { SetupSkeleton } from "@/app/skeleton";
 import { ShallowLink } from "@/app/words/shallow-link";
 import { clock } from "@/lib/clock";
 import { heardIdsOf, isDue, itemsOf, subjectOf, type HeardItem } from "@/lib/listening/heard";
@@ -57,9 +58,7 @@ export function ListenPanes({ account }: { account: string }) {
       {id !== null && articles && <p className="status">없는 편이에요. 목록에서 골라 주세요.</p>}
       <ListenProblem problem={listening.problem} hasOld={articles !== null} />
       {!articles && !listening.problem && (
-        <p className="status" role="status">
-          듣기를 읽는 중이에요…
-        </p>
+        <SetupSkeleton label="듣기를 읽는 중이에요" />
       )}
       {articles?.length === 0 && (
         <div className="empty-note panel">

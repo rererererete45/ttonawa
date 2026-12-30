@@ -13,6 +13,10 @@
 }
 
 @media (max-width: 1023.98px) {
+  .detail {
+    margin-inline: auto;
+  }
+
   .words[data-opened="true"] .list-pane,
   .words[data-opened="false"] .detail-pane {
     visibility: hidden;
@@ -48,8 +52,14 @@
   gap: 0.5rem;
 }
 
+.title-row {
+  flex-wrap: wrap;
+}
+
 .title-row p {
-  flex: 1;
+  flex: 1 1 0;
+  font-size: min(1rem, 4.2vw);
+  white-space: nowrap;
   align-self: end;
   padding-bottom: 0.375rem;
   color: var(--text-muted);
@@ -94,8 +104,12 @@
   background: var(--soft);
 }
 
+.selects {
+  flex-wrap: wrap;
+}
+
 .selects .menu {
-  flex: 1;
+  flex: 1 1 5.75rem;
 }
 
 .selects select {
@@ -166,7 +180,7 @@
 
 .row a {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
   align-content: center;
   column-gap: 0.75rem;
   height: 100%;
@@ -231,6 +245,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+  width: 100%;
   max-width: 40rem;
   padding: 1rem 1.25rem calc(1.5rem + var(--bar));
 }
@@ -429,5 +444,12 @@
 
   .back {
     display: none;
+  }
+}
+
+/* 좁은 화면에서 상세를 열면 옆에서 들어온다. 돌아가는 방향과 맞는다. */
+@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+  .words[data-opened="true"] .detail {
+    animation: push 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 }

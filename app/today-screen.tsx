@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
 import { HEARD_GOAL } from "@/lib/listening/heard";
 import { NO_HISTORY } from "@/lib/study/history";
 import { countByDay, depthOf, recentDays, streakOf } from "@/lib/study/stats";
@@ -15,21 +15,25 @@ import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
 import { RecordStatus } from "./records";
 import { Ring } from "./ring";
+import { Bone, Skeleton } from "./skeleton";
 import { usePlan, useStudy, useToday } from "./study";
 import { LoadStatus } from "./words/load-status";
 import { useWords } from "./words/words-context";
 
 export function TodayScreen() {
-  const { data } = useWords();
+  const { data, problem } = useWords();
   const today = useToday();
   const { plan, state } = usePlan();
   const wrongWords = useWrongWords(data?.words ?? NO_WORDS);
+  const waiting = !plan && state !== "unread" && (data !== null || problem === null);
+  useBadge(plan?.left ?? null);
   return (
     <main className="today">
       <section className="desk">
         <header>
           <div>
-            {today && <p>{dayLabel(today)}</p>}
+            {/* 날짜는 기기의 시각으로 정한다. 알기 전에도 한 줄을 비워 둬야 제목이 내려가지 않는다. */}
+            <p>{today ? dayLabel(today) : "\u00a0"}</p>
             <h1>오늘</h1>
           </div>
           <Link className="button round-button" href="/settings" aria-label="설정" prefetch>
@@ -39,16 +43,16 @@ export function TodayScreen() {
           </Link>
         </header>
         <NewVersion />
-        <LoadStatus />
-        {data && <PlanWaiting state={state} />}
-        {plan && <TodayDeck plan={plan} />}
+        <LoadStatus waiting={null} />
+        {data && state === "unread" && <PlanWaiting state={state} />}
+        {plan ? <TodayDeck plan={plan} /> : waiting && <DeckSkeleton />}
       </section>
       <div className="page">
         <nav aria-label="다른 공부">
           <PracticeTile />
           <ListenTile today={today} />
         </nav>
-        {plan && today && <Week today={today} />}
+        {plan && today ? <Week today={today} /> : waiting && <WeekSkeleton />}
         <nav aria-label="바로 가기">
           <ul className="lines ways cells">
             <li>
@@ -74,6 +78,42 @@ export function TodayScreen() {
   );
 }
 const NO_WORDS: never[] = [];
+
+/** 남은 단어 수를 앱 아이콘에 적는다. 할 수 있는 기기(설치한 Windows 앱)에서만 된다. */
+function useBadge(left: number | null) {
+  useEffect(() => {
+    if (left === null || !("setAppBadge" in navigator)) return;
+    void (left > 0 ? navigator.setAppBadge(left) : navigator.clearAppBadge()).catch(() => undefined);
+  }, [left]);
+}
+
+function DeckSkeleton() {
+  return (
+    <Skeleton label="오늘 볼 단어를 준비하는 중이에요">
+      <div className="deck">
+        <div className="card">
+          <div className="face">
+            <Bone width={11.5} height={11.5} round />
+            <Bone width={13} height={1.5} />
+            <Bone width={15} height={3.0625} />
+            <Bone height={3.5} />
+          </div>
+        </div>
+      </div>
+    </Skeleton>
+  );
+}
+
+function WeekSkeleton() {
+  return (
+    <Skeleton label="이번 주 기록을 준비하는 중이에요">
+      <div className="panel">
+        <Bone width={12} height={1.5} />
+        <Bone height={4.25} />
+      </div>
+    </Skeleton>
+  );
+}
 
 /** 오늘 몫의 카드 묶음. 답을 미리 알려 주지 않게 단어는 보여 주지 않고 수만 보인다. */
 function TodayDeck({ plan }: { plan: Plan }) {

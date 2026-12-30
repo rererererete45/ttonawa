@@ -53,6 +53,7 @@ test("비어 있으면 기본값이고, 저장하면 그 key의 행만 생긴다
   tab().values.push(["exam_date", "2027-02-01"], ["", ""], ["메모", "=1+1"]);
   const response = await patch({ dailyWords: 30 });
   expect([response.status, await response.json()]).toEqual([200, { settings: { dailyWords: 30, books: null, dailyQuestions: 25 } }]);
+  expect((await patch({ dailyWords: 200 })).status).toBe(200);
   await patch({ dailyWords: 40, books: ["C", "A"], dailyQuestions: 15 });
   expect(tab().values).toEqual([
     ["key", "value"], ["exam_date", "2027-02-01"], ["", ""], ["메모", "=1+1"], ["daily_words", 40], ["books", "A,C"],
@@ -80,7 +81,7 @@ test("시트에서 잘못 적은 값은 기본값으로 읽는다", async () => 
 });
 
 test.each([
-  {}, { dailyWords: 9 }, { dailyWords: 101 }, { dailyWords: 20.5 }, { dailyWords: "20" }, { dailyWords: null },
+  {}, { dailyWords: 9 }, { dailyWords: 201 }, { dailyWords: 20.5 }, { dailyWords: "20" }, { dailyWords: null },
   { dailyQuestions: 4 }, { dailyQuestions: 61 }, { dailyQuestions: "25" },
   { books: [] }, { books: ["Z"] }, { books: "A" }, { exam_date: "x" }, { dailyWords: 20, target: 1 },
 ])("정한 키와 값만 받는다: %j", async (body) => {

@@ -1,6 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { SetupSkeleton } from "@/app/skeleton";
 import { useWords } from "./words-context";
 
 /** 로그인이 끝나면 보던 화면으로 돌아온다. 새 탭으로 열면 적던 내용이 남는다. */
@@ -17,15 +19,11 @@ export function SignInLink({ newTab = false }: { newTab?: boolean }) {
   );
 }
 
-/** 단어를 아직 받지 못했거나, 새로 읽다 문제가 생겼을 때 보인다. */
-export function LoadStatus() {
+/** 단어를 아직 받지 못했거나, 새로 읽다 문제가 생겼을 때 보인다. waiting은 읽는 동안 보일 자리다. */
+export function LoadStatus({ waiting }: { waiting?: ReactNode }) {
   const { data, loading, problem, refresh } = useWords();
   if (!data && (loading || !problem)) {
-    return (
-      <p className="status" role="status">
-        단어를 불러오는 중이에요…
-      </p>
-    );
+    return waiting === undefined ? <SetupSkeleton label="단어를 불러오는 중이에요" /> : waiting;
   }
   // 끊겼을 때는 기기에 있는 단어로 그대로 쓴다. 할 수 없는 일은 그 자리에서 알린다.
   if (!problem || (data && problem.kind === "offline")) return null;
