@@ -1,7 +1,8 @@
 // 단어장 화면이 쓰는 계산. 화면 코드와 떼어 두어 따로 시험한다.
+import { addedLabel, isAddedName } from "@/lib/added";
 import { posParts } from "./compare";
 import { placesOf, seenAt } from "./places";
-import { isAddedBook, parseWordId, type Book, type Word, type WordsResponse } from "./rules";
+import { parseWordId, type Book, type Word, type WordsResponse } from "./rules";
 
 const BOOK_NAMES: Record<string, string> = {
   A: "기본",
@@ -12,13 +13,13 @@ const BOOK_NAMES: Record<string, string> = {
   J: "일본어",
 };
 /** 시트에 탭으로 더한 교재는 탭의 이름을 그대로 쓴다. */
-export const bookName = (book: Book): string => BOOK_NAMES[book] ?? book.replaceAll("_", " ");
+export const bookName = (book: Book): string => BOOK_NAMES[book] ?? addedLabel(book);
 /** 영어 화면에 늘어놓는 순서. 더한 교재는 내 단어장의 앞에 이름순으로 온다. 일본어는 화면이 따로 있다. */
 const BOOKS: readonly Book[] = ["A", "B", "C", "E", "", "D"];
 export const isEnglishBook = (book: unknown): book is Book =>
-  typeof book === "string" && book !== "" && (BOOKS.includes(book) || isAddedBook(book));
+  typeof book === "string" && book !== "" && (BOOKS.includes(book) || isAddedName(book));
 export function sortBooks(books: Iterable<Book>): Book[] {
-  const place = (book: Book) => BOOKS.indexOf(isAddedBook(book) ? "" : book);
+  const place = (book: Book) => BOOKS.indexOf(isAddedName(book) ? "" : book);
   return [...new Set(books)].filter(isEnglishBook).sort((a, b) => place(a) - place(b) || (a < b ? -1 : 1));
 }
 /** 고른 책에 하나를 더하거나, 이미 있으면 뺀다. */

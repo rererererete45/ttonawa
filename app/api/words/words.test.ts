@@ -344,6 +344,18 @@ describe("시트에 더한 교재", () => {
     ]);
   });
 
+  test("쓸 수 없는 이름의 탭은 까닭을 알린다", async () => {
+    google.addTab("words_950", [["day", "no", "word", "meaning"], [1, 1, "zorp", "조르프"]]);
+    google.addTab("words_가짜 책", [["day", "no", "word", "meaning"]]);
+    google.addTab("words_가짜_책", [["day", "no", "word", "meaning"]]);
+    const { words, skipped } = await bodyOf();
+    expect(words).toHaveLength(1);
+    expect(skipped.rows.map(({ tab, problem }) => [tab, problem])).toEqual([
+      ["words_950", "탭 이름을 바꿔 주세요. words_ 뒤에 두 글자부터 스무 글자까지, 숫자만 쓰지 말고 적어야 해요"],
+      ["words_가짜_책", "words_가짜 책 탭과 이름이 같아요"],
+    ]);
+  });
+
   test("머리글이 모자란 탭만 빠지고 나머지 단어는 나온다", async () => {
     google.addTab("words_가짜", ([["단어", "뜻"], ["zorp", "조르프"]]));
     const { words, skipped } = await bodyOf();

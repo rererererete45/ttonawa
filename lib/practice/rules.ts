@@ -1,4 +1,5 @@
 // 실전 문제의 모양과 번호 규칙 (명세서 5.7). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
+import { ADDED_NAME, addedLabel } from "@/lib/added";
 
 export type Part = 5 | 6 | 7;
 
@@ -19,11 +20,9 @@ export const partOf = (kind: Kind): Part => (kind === "part6" ? 6 : kind === "pa
 
 /** 번호의 첫 글자가 교재다. */
 export type SetCode = "P" | "T" | "V";
-/** 시트에 `questions_이름` 탭으로 더한 문제집은 그 이름이 교재다. 두 글자부터라 위의 글자와 겹치지 않는다. */
-const ADDED_NAME = "(?!L?\\d+(?:-|$))[\\p{L}\\p{N}_]{2,20}";
-export const isAddedSet = (set: string): boolean => new RegExp(`^${ADDED_NAME}$`, "u").test(set);
 
 export interface QuestionKey {
+  /** 처음부터 있던 교재의 글자나, 시트에 `questions_이름` 탭으로 더한 문제집의 이름 */
   set: string;
   /** 회차, TEST 번호, Day */
   unit: number;
@@ -72,9 +71,8 @@ export const PRACTICE_DAYS = 30;
 /** 처음부터 있던 문제를 먼저, 그다음 더한 문제집을 이름순으로 푼다. */
 export const inOrder = (a: Question, b: Question): number =>
   ((a.set ?? "") < (b.set ?? "") ? -1 : (a.set ?? "") > (b.set ?? "") ? 1 : 0) || a.day - b.day || a.no - b.no;
-export const setName = (set: string): string => set.replaceAll("_", " ");
 /** 예: `Day 3`, `해커스 실전 Day 3` */
-export const dayOf = ({ set, day }: Pick<Question, "set" | "day">): string => `${set ? `${setName(set)} ` : ""}Day ${day}`;
+export const dayOf = ({ set, day }: Pick<Question, "set" | "day">): string => `${set ? `${addedLabel(set)} ` : ""}Day ${day}`;
 export const LETTERS = ["A", "B", "C", "D"] as const;
 
 const QUESTION_ID = new RegExp(`^([PTV]|${ADDED_NAME})-(\\d{2})-(\\d{3})$`, "u");

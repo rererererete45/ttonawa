@@ -1,10 +1,11 @@
 // 여러 책에 있는 같은 단어를 한 단어로 다룬다 (명세서 3.3).
 // 시트에는 책마다 한 줄씩 교재 그대로 두고, 화면에서만 합친다. 그래야 같은 단어의 기록이 갈라지지 않는다.
+import { isAddedName } from "@/lib/added";
 import { sensesOf } from "./compare";
-import { isAddedBook, type Book, type Place, type Word } from "./rules";
+import type { Book, Place, Word } from "./rules";
 
 /** 다른 책과 철자가 같으면 따로 두지 않고 합치는 책. 비밀과외와 시트에 더한 교재다. A~C책은 원본대로 둔다. */
-const isFolded = ({ book }: Word): boolean => book === "E" || isAddedBook(book);
+const isFolded = ({ book }: Word): boolean => book === "E" || isAddedName(book);
 
 /** `turnout`과 `turn out`은 다른 단어라 띄어쓰기를 남긴다. 괄호와 `+명사` 같은 설명은 보지 않는다. */
 const headwordOf = (word: string): string =>

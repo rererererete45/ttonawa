@@ -1,6 +1,7 @@
 import "server-only";
+import { addedTabs } from "@/lib/added";
 import {
-  inOrder, isAddedSet, KIND_NAMES, KINDS, LETTERS, parseQuestionId, partOf, PRACTICE_DAYS, promptOf, readTerms, writeTerms,
+  inOrder, KIND_NAMES, KINDS, LETTERS, parseQuestionId, partOf, PRACTICE_DAYS, promptOf, readTerms, writeTerms,
   type Kind, type Question, type QuestionsResponse,
 } from "@/lib/practice/rules";
 import { StoreError } from "./errors";
@@ -79,13 +80,6 @@ type Title = keyof typeof TITLES;
 const NEEDED = ["day", "no", "question", "a", "b", "c", "d", "answer"] as const satisfies readonly Title[];
 const PREFIX = "questions_";
 
-/** 탭의 이름에서 문제집을 알아낸다. 띄어쓰기와 기호는 _로 바꾼다. 문제집의 탭이 아니면 null */
-export function setOfTab(title: string): string | null {
-  if (!title.startsWith(PREFIX)) return null;
-  const name = title.slice(PREFIX.length).normalize("NFC").trim().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
-  return isAddedSet(name) ? name : null;
-}
-
 /** 유형을 비우면 문제의 모양으로 안다. Part 5는 무엇을 묻는지 모양만으로 알 수 없어 적어야 한다. */
 function kindOf(name: string, text: string): Kind | null {
   const plain = (each: string) => each.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -148,17 +142,17 @@ export function readAddedSet(set: string, tab: string, [header = [], ...rows]: r
 
 /** 처음부터 있던 문제와 더한 문제집을 모두. 탭이 하나도 없으면 ready가 false다. */
 export async function loadAllQuestions(client: SheetsClient): Promise<QuestionsResponse> {
-  const [base, { tabs }] = await Promise.all([loadQuestionTable(client), client.describe()]);
-  const sets = new Map(tabs.map(({ title }) => title).sort().flatMap((tab) => {
-    const set = setOfTab(tab);
-    return set ? [[set, tab] as const] : [];
-  }));
-  const values = sets.size > 0 ? await client.batchGet([...sets.values()]) : [];
-  const added = [...sets].map(([set, tab], index) => readAddedSet(set, tab, values[index]));
+  const [base, sheet] = await Promise.all([loadQuestionTable(client), client.describe()]);
+  const { tabs, unusable } = addedTabs(sheet.tabs.map(({ title }) => title), PREFIX);
+  const values = tabs.length > 0 ? await client.batchGet(tabs.map(([, tab]) => tab)) : [];
+  const added = tabs.map(([set, tab], index) => readAddedSet(set, tab, values[index]));
   const all = [...(base ? [base] : []), ...added];
   return {
     questions: all.flatMap(({ questions }) => questions).sort(inOrder),
-    skipped: all.flatMap(({ skipped }) => skipped),
+    skipped: [
+      ...unusable.map(({ tab, problem }) => ({ row: 1, problem: `${tab} 탭: ${problem}` })),
+      ...all.flatMap(({ skipped }) => skipped),
+    ],
     ready: base !== null || added.length > 0,
   };
 }

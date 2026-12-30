@@ -6,10 +6,11 @@ import { usePracticePlan } from "@/app/practice-plan";
 import { useRecords } from "@/app/records";
 import { useToday } from "@/app/study";
 import { Switch } from "@/app/switch";
+import { addedLabel } from "@/lib/added";
 import type { Run } from "@/lib/logs/entry";
 import { kindStats } from "@/lib/practice/kinds";
 import { whyOf, type PracticePick, type PracticePlan } from "@/lib/practice/plan";
-import { dayOf, KIND_NAMES, setName, type Kind, type Question } from "@/lib/practice/rules";
+import { dayOf, KIND_NAMES, type Kind, type Question } from "@/lib/practice/rules";
 import { dayProgress, inDay, missedQuestions, ofKinds, setsIn } from "@/lib/practice/select";
 import { dayLabel } from "@/lib/time";
 
@@ -120,7 +121,7 @@ export function PracticeSetup({
                     setPickedDay(null);
                   }}
                 />
-                {setName(each) || "기본"}
+                {addedLabel(each) || "기본"}
               </label>
             ))}
           </div>

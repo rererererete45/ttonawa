@@ -1,6 +1,7 @@
 import "server-only";
-// 시트에 탭으로 더한 교재 (명세서 8장). `words_해커스` 탭을 만들면 `해커스`라는 책이 앱에 생긴다.
-import { formatWordId, isAddedBook, type Book, type SkippedRow, type Word } from "@/lib/words/rules";
+// 시트에 탭으로 더한 교재 (명세서 3.7). `words_해커스` 탭을 만들면 `해커스`라는 책이 앱에 생긴다.
+import { addedTabs } from "@/lib/added";
+import { formatWordId, type Book, type SkippedRow, type Word } from "@/lib/words/rules";
 import { StoreError } from "./errors";
 import type { Cell, SheetsClient } from "./sheets/client";
 import { readWordTable, toFlag, type WordColumn, type WordTable } from "./words";
@@ -12,13 +13,6 @@ const TITLES: Partial<Record<WordColumn, readonly string[]>> = {
 };
 const NEEDED = ["day", "no", "word", "meaning"] as const satisfies readonly WordColumn[];
 const PREFIX = "words_";
-
-/** 탭의 이름에서 책을 알아낸다. 띄어쓰기와 기호는 _로 바꾼다. 교재의 탭이 아니면 null */
-export function bookOfTab(title: string): Book | null {
-  if (!title.startsWith(PREFIX)) return null;
-  const name = title.slice(PREFIX.length).normalize("NFC").trim().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
-  return isAddedBook(name) ? name : null;
-}
 
 const readCount = (cell: Cell, most: number): number | null => {
   const text = String(cell).trim();
@@ -70,31 +64,29 @@ export function readAddedBook(book: Book, tab: string, [header = [], ...rows]: r
   return { columns, words, rowsById, missingId: 0, problems };
 }
 
-const tabsOf = async (client: SheetsClient): Promise<string[]> => (await client.describe()).tabs.map(({ title }) => title);
-/** 교재마다의 탭. 이름만 다르게 적은 탭이 둘이면 앞의 것만 읽는다. */
-const booksOf = (tabs: readonly string[]): Map<Book, string> =>
-  new Map([...tabs].sort().reverse().flatMap((tab) => {
-    const book = bookOfTab(tab);
-    return book ? [[book, tab] as const] : [];
-  }));
+const booksIn = async (client: SheetsClient) =>
+  addedTabs((await client.describe()).tabs.map(({ title }) => title), PREFIX);
 
 /** 앱의 모든 영어 단어: words 탭과 더한 교재들 */
 export async function loadAllWords(client: SheetsClient): Promise<{ words: Word[]; missingId: number; problems: SkippedRow[] }> {
   // 탭의 목록을 기다리는 동안 늘 있는 탭을 먼저 받는다.
-  const [[values], tabs] = await Promise.all([client.batchGet(["words"]), tabsOf(client)]);
+  const [[values], { tabs, unusable }] = await Promise.all([client.batchGet(["words"]), booksIn(client)]);
   const base = readWordTable(values);
-  const books = [...booksOf(tabs)].reverse();
-  const more = books.length > 0 ? await client.batchGet(books.map(([, tab]) => tab)) : [];
-  const added = books.map(([book, tab], index) => readAddedBook(book, tab, more[index]));
+  const more = tabs.length > 0 ? await client.batchGet(tabs.map(([, tab]) => tab)) : [];
+  const all = [base, ...tabs.map(([book, tab], index) => readAddedBook(book, tab, more[index]))];
   return {
-    words: [base, ...added].flatMap(({ words }) => words),
-    missingId: base.missingId, problems: [base, ...added].flatMap(({ problems }) => problems),
+    words: all.flatMap(({ words }) => words),
+    missingId: base.missingId,
+    problems: [
+      ...unusable.map(({ tab, problem }): SkippedRow => ({ tab, row: 1, reason: "added", problem })),
+      ...all.flatMap(({ problems }) => problems),
+    ],
   };
 }
 
 /** 더한 교재가 있는 탭과 그 내용을 읽는 방법 */
 export async function findAddedBook(client: SheetsClient, book: Book): Promise<{ tab: string; load: () => Promise<WordTable> }> {
-  const tab = booksOf(await tabsOf(client)).get(book);
+  const [, tab] = (await booksIn(client)).tabs.find(([name]) => name === book) ?? [];
   if (!tab) throw new StoreError("not_found", "단어를 찾을 수 없어요.");
   return { tab, load: async () => readAddedBook(book, tab, (await client.batchGet([tab]))[0]) };
 }

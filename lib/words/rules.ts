@@ -1,15 +1,11 @@
 // 단어의 모양과 키 규칙 (명세서 3장, 8장). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
+import { ADDED_NAME } from "@/lib/added";
 import type { JlptLevel } from "@/lib/japanese/rules";
 
 /** A 기본, B 800점, C 900점, D 내 단어장, E 비밀과외, J 일본어 */
 type KnownBook = "A" | "B" | "C" | "D" | "E" | "J";
-/**
- * 시트에 `words_이름` 탭으로 더한 교재는 그 이름이 책의 코드다. 두 글자부터라 한 글자인 위의 책과 겹치지 않는다.
- * 숫자만 있거나 `L1` 같은 이름은 듣기의 번호와 헷갈려 쓰지 않는다.
- */
+/** 시트에 `words_이름` 탭으로 더한 교재는 그 이름이 책의 코드다. */
 export type Book = KnownBook | (string & {});
-const ADDED_NAME = "(?!L?\\d+(?:-|$))[\\p{L}\\p{N}_]{2,20}";
-export const isAddedBook = (book: string): boolean => new RegExp(`^${ADDED_NAME}$`, "u").test(book);
 
 /** 책에서 단어가 나오는 자리와 그 책에 적힌 뜻 */
 export interface Place {

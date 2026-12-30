@@ -199,21 +199,23 @@ export function PartPractice({ form, pools: all, tests, listening }: {
             </div>
           </fieldset>
         )}
-        {!test && <fieldset className="choice">
-          <legend>문제 수</legend>
-          <div className="picks">
-            {SIZES[form].map((each) => (
-              <label key={each}>
-                <input
-                  type="radio" name="count" className="hidden" checked={count === each}
-                  onChange={() => setCounts({ ...counts, [mode]: each })}
-                />
-                {each}
-                {mode === "exam" && each === realSize(form) && <small>실제</small>}
-              </label>
-            ))}
-          </div>
-        </fieldset>}
+        {!test && (
+          <fieldset className="choice">
+            <legend>문제 수</legend>
+            <div className="picks">
+              {SIZES[form].map((each) => (
+                <label key={each}>
+                  <input
+                    type="radio" name="count" className="hidden" checked={count === each}
+                    onChange={() => setCounts({ ...counts, [mode]: each })}
+                  />
+                  {each}
+                  {mode === "exam" && each === realSize(form) && <small>실제</small>}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {mode === "drill" && <Kinds study={study} kinds={kinds} onChange={setKinds} />}
         {mode === "exam" && exams.length > 0 && (
           <Fold id="listen.scores" title="지난 시험" note={`${exams.length}번 봤어요`} startsOpen={false}>

@@ -1,9 +1,10 @@
+import { isAddedName } from "@/lib/added";
 import { ownerOnly, privateJson, readJsonObject } from "@/lib/http";
 import { getSheetsClient, StoreError } from "@/lib/store";
 import { findAddedBook } from "@/lib/store/word-books";
 import { updateWord } from "@/lib/store/words";
 import { readWordChanges } from "@/lib/words/input";
-import { isAddedBook, parseWordId } from "@/lib/words/rules";
+import { parseWordId } from "@/lib/words/rules";
 
 function readId(id: string): string {
   try {
@@ -26,7 +27,7 @@ export function PATCH(
     if (!key) throw new StoreError("not_found", "단어를 찾을 수 없어요.");
     const changes = readWordChanges(await readJsonObject(request), key.book);
     const client = getSheetsClient();
-    const place = isAddedBook(key.book) ? await findAddedBook(client, key.book) : undefined;
+    const place = isAddedName(key.book) ? await findAddedBook(client, key.book) : undefined;
     return privateJson({ word: await updateWord(client, word_id, changes, undefined, place) });
   });
 }
