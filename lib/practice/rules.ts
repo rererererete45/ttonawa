@@ -121,6 +121,11 @@ export function promptOf(text: string): Prompt | null {
   return parts.length === 2 ? { before: parts[0], target: null, after: parts[1] } : null;
 }
 
+/** 독해 문제의 지문. 독해가 아니면 null */
+export function passageOf({ kind, text }: Pick<Question, "kind" | "text">): string | null {
+  return kind === "reading" ? promptOf(text)!.before : null;
+}
+
 /** 시트의 한 칸에 적는 어휘. 한 줄에 하나이고, 정답과 관련된 것은 앞에 *를 붙인다. */
 export const writeTerms = (terms: readonly Term[]): string =>
   terms.map(({ text, meaning, isKey }) => `${isKey ? "* " : ""}${text} | ${meaning}`).join("\n");

@@ -8,7 +8,7 @@ import { useWords } from "@/app/words/words-context";
 import { createWordFinder } from "@/lib/practice/link";
 import { GOAL_SECONDS, RETRY_DAYS } from "@/lib/practice/config";
 import type { PracticePick } from "@/lib/practice/plan";
-import { KIND_NAMES, LETTERS, partOf, type Question } from "@/lib/practice/rules";
+import { KIND_NAMES, LETTERS, partOf, passageOf, type Question } from "@/lib/practice/rules";
 import {
   answer, goOn, indexOf, isKnown, markCause, markGuessed, type PracticeAnswer, type PracticeSession,
 } from "@/lib/practice/session";
@@ -64,6 +64,7 @@ export function PracticeRound({
   const pick = session.picks[index];
   const { question } = pick;
   const result = session.phase === "answered" ? session.answers[index] : null;
+  const isSamePassage = index > 0 && passageOf(question) !== null && passageOf(question) === passageOf(session.picks[index - 1].question);
 
   // 같은 유형을 여러 번 틀려도 푸는 순서는 처음에만 펼친다.
   const isFirstMiss = !session.answers.slice(0, index).some(
@@ -97,13 +98,15 @@ export function PracticeRound({
 
   useEffect(() => {
     changedAt.current = performance.now();
-    screen.current?.scrollTo({ top: 0 });
+    // 앞 문제와 같은 지문이면 지문은 넘기고 묻는 말부터 보여 준다.
+    if (isSamePassage) screen.current?.querySelector(".asked")?.scrollIntoView({ block: "center" });
+    else screen.current?.scrollTo({ top: 0 });
     watch.restart();
     const onVisibility = () => (document.hidden ? watch.pause() : watch.resume());
     onVisibility();
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [index, watch]);
+  }, [index, isSamePassage, watch]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

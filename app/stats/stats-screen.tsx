@@ -205,10 +205,12 @@ function Days({
   );
 }
 
+/** 몇 문제만 풀어서는 비율이 실력을 말해 주지 않는다. */
+const isEnough = ({ solved }: { solved: number }): boolean => solved >= KIND_LEAST;
+
 /** 실전 문제의 유형마다 처음에 틀린 비율. 약한 유형이 위에 온다. */
 function PracticeKinds({ questions, history }: { questions: readonly Question[]; history: PracticeHistory }) {
   const { list } = useMemo(() => kindStats(questions, history), [questions, history]);
-  const isEnough = ({ solved }: { solved: number }) => solved >= KIND_LEAST;
   const tried = list.filter(({ solved }) => solved > 0)
     .sort((a, b) => Number(isEnough(b)) - Number(isEnough(a)) || b.weakness - a.weakness);
   const solved = tried.reduce((sum, each) => sum + each.solved, 0);
@@ -265,7 +267,9 @@ function HeardParts({ entries }: { entries: readonly LogEntry[] }) {
   const solved = parts.reduce((sum, each) => sum + each.solved, 0);
   return (
     <Fold id="stats.heard" title="토익 듣기" note={`${number.format(solved)}문제 풀었어요`}>
-      <p className="hint">파트마다 처음 풀 때 틀린 비율이에요.</p>
+      <p className="hint">
+        파트마다 처음 풀 때 틀린 비율이에요.{!parts.every(isEnough) && ` 비율은 ${KIND_LEAST}문제를 풀면 나와요.`}
+      </p>
       <ul className="topics">
         {parts.map(({ part, solved: count, wrongs }) => (
           <li key={part}>
@@ -273,9 +277,9 @@ function HeardParts({ entries }: { entries: readonly LogEntry[] }) {
               Part {part} {PART_NAMES[part]}
             </span>
             <span>
-              <b>{Math.round((wrongs / count) * 100)}%</b> {count}문제 중 {wrongs}문제 틀림
+              {isEnough({ solved: count }) && <b>{Math.round((wrongs / count) * 100)}%</b>} {count}문제 중 {wrongs}문제 틀림
             </span>
-            <i style={length(wrongs / count, 1)} aria-hidden="true" />
+            {isEnough({ solved: count }) && <i style={length(wrongs / count, 1)} aria-hidden="true" />}
           </li>
         ))}
       </ul>

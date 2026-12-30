@@ -125,6 +125,11 @@
   text-underline-offset: 0.2em;
 }
 
+/* 독해의 지문은 편지의 머리글처럼 줄을 나눈 것까지 읽어야 한다. */
+.passage {
+  white-space: pre-line;
+}
+
 .asked {
   padding-top: 0.75rem;
   border-top: 1px solid var(--hair);

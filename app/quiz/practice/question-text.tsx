@@ -37,7 +37,7 @@ export function QuestionText({
   if (ask) {
     return (
       <>
-        <p>{before}</p>
+        <p className="passage">{before}</p>
         <p className="asked"><b>{ask}</b></p>
       </>
     );
