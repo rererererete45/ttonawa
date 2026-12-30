@@ -7,8 +7,8 @@ import { ExitNote } from "./exit-note";
 import { ServiceWorkerProvider } from "./service-worker";
 
 export const metadata: Metadata = {
-  title: "또나와",
-  description: "틀린 단어는 또 나온다. 개인용 토익 단어 앱",
+  title: "슬쩍",
+  description: "잊을 만하면 슬쩍, 나만의 토익 단어장",
   robots: { index: false, follow: false },
 };
 

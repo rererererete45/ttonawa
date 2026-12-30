@@ -38,7 +38,7 @@ export function WordsPanes({ children }: { children: ReactNode }) {
 
   const title = id === null ? "단어장" : id === "new" ? "단어 추가" : "단어";
   useEffect(() => {
-    document.title = `${title} | 또나와`;
+    document.title = `${title} | 슬쩍`;
   }, [title]);
 
   return (

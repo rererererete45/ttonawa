@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "없는 화면 | 또나와" };
+export const metadata: Metadata = { title: "없는 화면 | 슬쩍" };
 
 export default function NotFound() {
   return (

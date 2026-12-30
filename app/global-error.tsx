@@ -8,7 +8,7 @@ export default function GlobalError({ error }: { error: unknown }) {
   return (
     <html lang="ko">
       <body>
-        <title>문제가 생겼어요 | 또나와</title>
+        <title>문제가 생겼어요 | 슬쩍</title>
         <Trouble error={error} retry={() => window.location.reload()} />
       </body>
     </html>
