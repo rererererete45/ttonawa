@@ -56,6 +56,9 @@
 
   --word-font:
     "Atkinson Hyperlegible Next Variable", "Pretendard Variable", "Malgun Gothic", sans-serif;
+  /* 앞의 글꼴에 없는 글자는 기기의 일본어 글꼴로 적는다. */
+  --ja-font:
+    "BIZ UDPGothic Kanji", "BIZ UDPGothic", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
   --corner: 0.875rem;
   --corner-card: 1.25rem;
   /* 아래쪽 탭이 가리는 높이. 탭이 없으면 0 */
@@ -93,6 +96,31 @@
     --on-step-low: #f0f1f4;
     --on-step-3: #0d0e11;
     --on-step-4: #0d0e11;
+  }
+}
+
+/* 일본어 화면의 색. 영어의 파랑과 나란히 놓아도 헷갈리지 않게 보라로 바꾼다. 맞음, 틀림, 노란 표는 그대로다. */
+[data-language="ja"] {
+  --accent: #6438b8;
+  --tint: rgb(110 66 200 / 0.1);
+  --go: #6e42c8;
+  --again-bar: #b39be8;
+  --step-1: #ebe3fb;
+  --step-2: #cbb6f3;
+  --step-3: #a98be8;
+  --step-4: #6e42c8;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-language="ja"] {
+    --accent: #c6adff;
+    --tint: rgb(176 144 255 / 0.18);
+    --go: #7a52d6;
+    --again-bar: #9d80e6;
+    --step-1: #35275c;
+    --step-2: #523c91;
+    --step-3: #8a68dc;
+    --step-4: #c6adff;
   }
 }
 
@@ -624,6 +652,49 @@ details[open]:not(.fold) > summary::after {
   outline-offset: -4px;
 }
 
+/* 공부할 언어를 바꾸는 띠 */
+.languages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0.125rem;
+  border-radius: 0.75rem;
+  background: var(--soft);
+}
+
+.languages a,
+.app-nav .languages a {
+  position: relative;
+  display: grid;
+  min-height: 2.25rem;
+  place-content: center;
+  padding: 0 0.5rem;
+  border-radius: 0.625rem;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* 띠는 얇아도 누르는 자리는 44px이다. */
+.languages a::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem 0;
+}
+
+.languages a[aria-current],
+.app-nav .languages a[aria-current] {
+  background: var(--pick);
+  box-shadow: 0 1px 4px rgb(22 24 29 / 0.14);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.app-nav > .languages {
+  margin-bottom: 0.75rem;
+}
+
 /* 좁은 화면의 탭은 6개다 (명세서 10.1). */
 @media (max-width: 1023.98px) {
   .app-nav .wide-only {
@@ -633,6 +704,10 @@ details[open]:not(.fold) > summary::after {
 
 /* 넓은 화면에서는 메뉴도 바탕의 일부다. */
 @media (min-width: 1024px) {
+  .narrow-only {
+    display: none;
+  }
+
   :root {
     --bar: 0rem;
   }
@@ -772,6 +847,18 @@ details[open]:not(.fold) > summary::after {
   font-weight: 760;
   letter-spacing: -0.025em;
   line-height: 1.05;
+}
+
+[lang="ja"] {
+  font-family: var(--ja-font);
+  font-feature-settings: "palt" 0;
+}
+
+.headword[lang="ja"],
+.front h1[lang="ja"] {
+  font-size: clamp(1.75rem, calc(80cqi / var(--units)), 4rem);
+  letter-spacing: 0;
+  line-height: 1.2;
 }
 
 .gloss {

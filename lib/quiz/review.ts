@@ -1,4 +1,5 @@
 // 시험 한 번을 숫자로 돌아본다. 화면의 진행 띠, 연속 정답, 결과가 모두 여기의 값을 쓴다.
+import { JAPANESE_TYPES } from "@/lib/logs/rules";
 import type { QuestionType, Session } from "./session";
 
 /** 이번 차례의 카드를 지금 상태로 나눈 수. 합은 이번 차례에 푸는 카드의 수다. */
@@ -46,7 +47,7 @@ export interface Review {
   byType: readonly { type: QuestionType; right: number; total: number }[];
 }
 
-const TYPES: readonly QuestionType[] = ["en2ko", "ko2en", "hear", "type"];
+const TYPES: readonly QuestionType[] = ["en2ko", "ko2en", "hear", "type", ...JAPANESE_TYPES];
 
 export function reviewOf({ answers }: Session): Review {
   const first = answers.filter(({ attempt }) => attempt === 1);

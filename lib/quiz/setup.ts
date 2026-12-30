@@ -13,9 +13,10 @@ export interface Setup {
 
 export const COUNTS = [10, 20, 30, 50, 0];
 export const DEFAULT_SETUP: Setup = { books: ["A"], from: 1, to: 1, count: 20 };
+export const JAPANESE_SETUP: Setup = { ...DEFAULT_SETUP, books: ["J"] };
 
 /** 저장해 둔 지난 범위. 모양이 다르면 기본값을 쓴다. */
-export function parseSetup(text: string | null, days: readonly number[]): Setup {
+export function parseSetup(text: string | null, days: readonly number[], standard = DEFAULT_SETUP): Setup {
   let saved: Partial<Record<keyof Setup, unknown>> | null;
   try {
     saved = JSON.parse(text ?? "null") as typeof saved;
@@ -23,11 +24,14 @@ export function parseSetup(text: string | null, days: readonly number[]): Setup 
     saved = null;
   }
   const { books, from, to, count } = saved ?? {};
-  const known = Array.isArray(books) ? BOOKS.filter((book) => books.includes(book)) : [];
+  // 일본어는 책을 고르지 않는다.
+  const known = standard === JAPANESE_SETUP
+    ? standard.books
+    : Array.isArray(books) ? BOOKS.filter((book) => books.includes(book)) : [];
   const isDay = (day: unknown): day is number => days.includes(day as number);
   return isDay(from) && isDay(to) && from <= to && COUNTS.includes(count as number)
     ? { books: known, from, to, count: count as number }
-    : DEFAULT_SETUP;
+    : standard;
 }
 
 /**

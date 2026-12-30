@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { Fold } from "@/app/fold";
+import { useLanguage } from "@/app/language";
 import { FinishLine } from "@/app/ttotto/finish";
 import { RecordStatus } from "@/app/records";
 import { startLabel } from "@/app/plan-summary";
@@ -13,12 +14,18 @@ import { nextDays } from "@/lib/study/memory";
 import type { Plan } from "@/lib/study/today";
 import { dayLabel, daysBetween } from "@/lib/time";
 import { Score } from "./score";
+import { WordName } from "./word-name";
 
-const TYPE_NAMES: Record<QuestionType, string> = {
+export const TYPE_NAMES: Record<QuestionType, string> = {
   en2ko: "뜻 고르기",
   ko2en: "단어 고르기",
   hear: "듣고 뜻 고르기",
   type: "영어로 쓰기",
+  ja_read: "읽기 고르기",
+  ja2ko: "뜻 고르기",
+  ko2ja: "단어 고르기",
+  ja_write: "한자 고르기",
+  ja_hear: "듣고 뜻 고르기",
 };
 /** 이보다 많이 풀면 한 문제가 너무 가늘어져 흐름을 그리지 않는다. */
 const FLOW_MOST = 100;
@@ -36,6 +43,7 @@ export function QuizResult({
   /** 오늘 몫의 다음 묶음을 이어서 푼다. */
   onStartPlan: (plan: Plan) => void;
 }) {
+  const language = useLanguage();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const missed = missedWords(session);
@@ -87,7 +95,7 @@ export function QuizResult({
             </button>
           )}
           {reasons ? (
-            <Link className={again > 0 || more ? "button" : "button primary"} href="/">
+            <Link className={again > 0 || more ? "button" : "button primary"} href={language === "ja" ? "/ja" : "/"}>
               오늘 화면 보기
             </Link>
           ) : (
@@ -107,7 +115,7 @@ export function QuizResult({
             <ul className="word-rows cells">
               {missed.map(({ word, count }) => (
                 <li key={word.word_id}>
-                  <b lang="en">{word.word}</b>
+                  <WordName word={word} />
                   <span>{word.meaning}</span>
                   <em>{count}번 틀림</em>
                 </li>
@@ -122,7 +130,7 @@ export function QuizResult({
                 const { word } = session.pool.entries.get(id)!;
                 return (
                   <li key={id}>
-                    <b lang="en">{word.word}</b>
+                    <WordName word={word} />
                     <span>{word.meaning}</span>
                     <small>{reason}</small>
                   </li>

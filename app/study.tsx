@@ -4,13 +4,16 @@ import {
   createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode,
 } from "react";
 import { clock } from "@/lib/clock";
+import { planJapanese } from "@/lib/japanese/curriculum";
 import { createWordFinder, missedInPractice } from "@/lib/practice/link";
 import { EMPTY_SETTINGS, type SettingsState, type SettingsStore } from "@/lib/settings/store";
 import { openSettings, openStudy } from "@/lib/study/browser";
+import { historyIn } from "@/lib/study/history";
 import { NO_PROOF, proofOn, type Proof } from "@/lib/study/proof";
 import { EMPTY_STUDY, type Study, type StudyState } from "@/lib/study/study";
 import { planToday, type Plan } from "@/lib/study/today";
 import { kstDay } from "@/lib/time";
+import { useLanguage } from "./language";
 import { usePractice } from "./practice";
 import { useRecords } from "./records";
 import { useWords } from "./words/words-context";
@@ -39,10 +42,11 @@ const nothing = () => () => undefined;
 const noStudy = () => EMPTY_STUDY;
 const noSettings = () => EMPTY_SETTINGS;
 
+/** 보고 있는 언어의 기록만 돌려준다. */
 export function useStudy(): StudyState & { study: Study | null } {
   const study = useContext(StudyContext)?.study ?? null;
   const state = useSyncExternalStore(study?.subscribe ?? nothing, study?.snapshot ?? noStudy, noStudy);
-  return { ...state, study };
+  return { ...state, history: historyIn(state.history, useLanguage()), study };
 }
 
 export function useSettings(): SettingsState & { store: SettingsStore | null } {
@@ -112,18 +116,21 @@ export function usePlan(): PlanState {
   const today = useToday();
   const readiness = useReadiness();
   const proof = useProof();
+  const isJapanese = useLanguage() === "ja";
 
   // 다 읽기 전에는 만들지 않는다. 단어 5천 개를 하나씩 보는 일이라 올 때마다 하면 화면이 늦게 열린다.
   const words = current && readiness !== "loading" && readiness !== "unread" ? data?.words : undefined;
-  const find = useMemo(() => createWordFinder(words ?? []), [words]);
+  const find = useMemo(() => createWordFinder(isJapanese ? [] : (words ?? [])), [words, isJapanese]);
   const missed = useMemo(
-    () => missedInPractice(practice.questions ?? [], practice.history, find),
-    [practice.questions, practice.history, find],
+    () => missedInPractice(isJapanese ? [] : (practice.questions ?? []), practice.history, find),
+    [practice.questions, practice.history, find, isJapanese],
   );
-  const plan = useMemo(
-    () => (words && today ? planToday({ words, topics, history, settings, today, missed, proof }) : null),
-    [words, topics, history, settings, today, missed, proof],
-  );
+  const plan = useMemo(() => {
+    if (!words || !today) return null;
+    return isJapanese
+      ? planJapanese({ words, topics, history, today, pace: settings.japanesePace, proof })
+      : planToday({ words, topics, history, settings, today, missed, proof });
+  }, [words, topics, history, settings, today, missed, proof, isJapanese]);
   if (readiness === "unread") return { plan: null, state: "unread" };
   return plan && readiness !== "loading" ? { plan, state: readiness } : { plan: null, state: "loading" };
 }

@@ -1,8 +1,10 @@
 "use client";
 
 import {
-  useEffect, useEffectEvent, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent, type PointerEvent,
+  useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ComponentType, type FormEvent, type MouseEvent,
+  type PointerEvent,
 } from "react";
+import { useLanguage } from "@/app/language";
 import { OfflineStatus } from "@/app/offline";
 import { Effects, ExtraTypes } from "@/app/quiz/effects";
 import { RecordStatus, useRecords } from "@/app/records";
@@ -17,6 +19,7 @@ import {
   MAX_DAILY, MAX_QUESTIONS, MIN_DAILY, MIN_QUESTIONS, readSettingChanges, type SettingChanges, type Settings,
 } from "@/lib/settings/rules";
 import type { SettingsStore } from "@/lib/settings/store";
+import { PACES, type Pace } from "@/lib/japanese/pace";
 import type { CopyState } from "@/lib/study/study";
 import { InputError } from "@/lib/words/input";
 import { placesOf } from "@/lib/words/places";
@@ -28,19 +31,21 @@ const number = new Intl.NumberFormat("ko-KR");
 export function SettingsScreen() {
   const { data, offline } = useWords();
   const { settings, known, problem, store } = useSettings();
+  const isJapanese = useLanguage() === "ja";
+  const Fields = isJapanese ? PaceFields : SettingsFields;
   return (
     <main className="page settings">
-      <h1>설정</h1>
+      <h1>{isJapanese ? "일본어 설정" : "설정"}</h1>
       <LoadStatus waiting={<FormSkeleton />} />
       {data && store && (known || problem) && (
-        <SettingsForm settings={settings} words={data.words} store={store} offline={offline} />
+        <SettingsForm Fields={Fields} settings={settings} words={data.words} store={store} offline={offline} />
       )}
       {data && store && !known && !problem && (
         <FormSkeleton />
       )}
       {data && (
         <section aria-labelledby="extras-title">
-          <h2 id="extras-title">단어 시험</h2>
+          <h2 id="extras-title">{isJapanese ? "일본어 시험" : "단어 시험"}</h2>
           <ExtraTypes />
         </section>
       )}
@@ -64,11 +69,12 @@ export function SettingsScreen() {
 
 /** 자판으로 푸는 방법. 자판과 마우스를 쓰는 기기에서만 보인다. */
 function Shortcuts() {
+  const isJapanese = useLanguage() === "ja";
   return (
     <section className="shortcuts" aria-labelledby="shortcuts-title">
       <h2 id="shortcuts-title">자판으로 풀기</h2>
       <dl className="panel facts">
-        {SHORTCUTS.map(([what, ...keys]) => (
+        {SHORTCUTS.filter(([what]) => !isJapanese || !what.includes("듣기에서") && !what.includes("(듣기)")).map(([what, ...keys]) => (
           <div key={what}>
             <dt>{what}</dt>
             <dd>
@@ -109,6 +115,8 @@ function About() {
               Pretendard
               <br />
               Atkinson Hyperlegible Next
+              <br />
+              BIZ UDPGothic
             </dd>
           </div>
           <div>
@@ -148,9 +156,19 @@ function problemText(problem: ApiFailure): string {
   }
 }
 
+interface FieldsProps {
+  settings: Settings;
+  words: readonly Word[];
+  offline: boolean;
+  busy: boolean;
+  onEdit: () => void;
+  onSave: (changes: SettingChanges) => Promise<void>;
+}
+
 function SettingsForm({
-  settings, words, store, offline,
+  Fields, settings, words, store, offline,
 }: {
+  Fields: ComponentType<FieldsProps>;
   settings: Settings;
   words: readonly Word[];
   store: SettingsStore;
@@ -160,7 +178,7 @@ function SettingsForm({
   const failure = typeof result === "object" ? result : null;
   return (
     <div>
-      <SettingsFields
+      <Fields
         // 저장했거나 다른 기기에서 바꾼 설정이 오면 칸을 새로 채운다.
         key={JSON.stringify(settings)}
         settings={settings}
@@ -185,16 +203,43 @@ function SettingsForm({
   );
 }
 
-function SettingsFields({
-  settings, words, offline, busy, onEdit, onSave,
-}: {
-  settings: Settings;
-  words: readonly Word[];
-  offline: boolean;
-  busy: boolean;
-  onEdit: () => void;
-  onSave: (changes: SettingChanges) => Promise<void>;
-}) {
+/** 30일 커리큘럼을 며칠에 나눠 볼지. 고르면 바로 저장한다. */
+function PaceFields({ settings: { japanesePace }, words, offline, busy, onEdit, onSave }: FieldsProps) {
+  const total = words.filter(({ archived }) => !archived).length;
+  return (
+    <form className="settings-form">
+      <fieldset className="choice" disabled={busy || offline} aria-describedby="pace-hint">
+        <legend>커리큘럼을 끝내는 기간</legend>
+        <div className="picks">
+          {PACES.map((pace) => (
+            <label key={pace}>
+              <input
+                type="radio" name="pace" className="hidden" checked={pace === japanesePace}
+                onChange={() => {
+                  onEdit();
+                  void onSave({ japanesePace: pace });
+                }}
+              />
+              {pace}일
+            </label>
+          ))}
+        </div>
+        <p id="pace-hint" className="hint">
+          {PACE_NOTES[japanesePace].plan} 하루에 새 단어 약 {Math.round(total / japanesePace)}개이고, 복습까지 하면{" "}
+          {PACE_NOTES[japanesePace].time}쯤 걸려요. 도중에 바꿔도 하던 자리에서 이어져요.
+        </p>
+      </fieldset>
+    </form>
+  );
+}
+/** 걸리는 시간은 커리큘럼을 처음부터 끝까지 흉내 낸 하루 평균이다 (명세서 6.6). */
+const PACE_NOTES: Record<Pace, { plan: string; time: string }> = {
+  30: { plan: "하루에 한 일차씩 봐요.", time: "1시간" },
+  60: { plan: "한 일차를 이틀에 나눠 봐요.", time: "40분" },
+  90: { plan: "한 일차를 사흘에 나눠 봐요.", time: "30분" },
+};
+
+function SettingsFields({ settings, words, offline, busy, onEdit, onSave }: FieldsProps) {
   const available = booksIn(words);
   const [daily, setDaily] = useState(`${settings.dailyWords}`);
   const [questions, setQuestions] = useState(`${settings.dailyQuestions}`);

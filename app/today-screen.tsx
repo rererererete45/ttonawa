@@ -9,7 +9,8 @@ import { summarize, type Plan } from "@/lib/study/today";
 import { dayLabel, weekdayOf } from "@/lib/time";
 import { NewVersion, OfflineStatus } from "./offline";
 import { PLACES, SETTINGS_ICON } from "./places";
-import { memorizedText, minutesOf, PaceNotice, PlanWaiting, startLabel } from "./plan-summary";
+import { LanguageSwitch, useLanguage } from "./language";
+import { memorizedText, minutesOf, NothingLeft, PaceNotice, PlanWaiting, startLabel } from "./plan-summary";
 import { usePractice } from "./practice";
 import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
@@ -32,18 +33,7 @@ export function TodayScreen() {
   return (
     <main className="today">
       <section className="desk">
-        <header>
-          <div>
-            {/* 날짜는 기기의 시각으로 정한다. 알기 전에도 한 줄을 비워 둬야 제목이 내려가지 않는다. */}
-            <p>{today ? dayLabel(today) : "\u00a0"}</p>
-            <h1>오늘</h1>
-          </div>
-          <Link className="button round-button" href="/settings" aria-label="설정" prefetch>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={SETTINGS_ICON} />
-            </svg>
-          </Link>
-        </header>
+        <TodayHeader today={today} settings="/settings" />
         <NewVersion />
         <LoadStatus waiting={null} />
         {data && state === "unread" && <PlanWaiting state={state} />}
@@ -79,6 +69,28 @@ export function TodayScreen() {
     </main>
   );
 }
+
+/** 언어를 바꾸는 띠와 날짜, 설정으로 가는 단추 */
+export function TodayHeader({ today, settings }: { today: string | null; settings: string }) {
+  return (
+    <>
+      <LanguageSwitch className="narrow-only" />
+      <header>
+        <div>
+          {/* 날짜는 기기의 시각으로 정한다. 알기 전에도 한 줄을 비워 둬야 제목이 내려가지 않는다. */}
+          <p>{today ? dayLabel(today) : "\u00a0"}</p>
+          <h1>오늘</h1>
+        </div>
+        <Link className="button round-button" href={settings} aria-label="설정" prefetch>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={SETTINGS_ICON} />
+          </svg>
+        </Link>
+      </header>
+    </>
+  );
+}
+
 const NO_WORDS: never[] = [];
 const DONE: Cue = { image: "today_done", show: true };
 
@@ -90,7 +102,7 @@ function useBadge(left: number | null) {
   }, [left]);
 }
 
-function DeckSkeleton() {
+export function DeckSkeleton() {
   return (
     <Skeleton label="오늘 볼 단어를 준비하는 중이에요">
       <div className="deck">
@@ -107,7 +119,7 @@ function DeckSkeleton() {
   );
 }
 
-function WeekSkeleton() {
+export function WeekSkeleton() {
   return (
     <Skeleton label="이번 주 기록을 준비하는 중이에요">
       <div className="panel">
@@ -119,8 +131,9 @@ function WeekSkeleton() {
 }
 
 /** 오늘 몫의 카드 묶음. 답을 미리 알려 주지 않게 단어는 보여 주지 않고 수만 보인다. */
-function TodayDeck({ plan }: { plan: Plan }) {
+export function TodayDeck({ plan, note }: { plan: Plan; note?: ReactNode }) {
   const { goal, done, left, waiting, picks } = plan;
+  const language = useLanguage();
   const finished = left === 0;
   return (
     <div className="deck">
@@ -129,6 +142,7 @@ function TodayDeck({ plan }: { plan: Plan }) {
       ))}
       <div className="card">
         <div className="face" data-finished={finished}>
+          {note}
           {finished ? (
             <>
               <h2>
@@ -143,12 +157,12 @@ function TodayDeck({ plan }: { plan: Plan }) {
                 <strong>{left}</strong>
               </Ring>
               <p>
-                {done > 0 && `${goal}개 중 ${done}개를 외웠어요. `}약 {minutesOf(plan)}분 {done > 0 ? "남았어요." : "걸려요."}
+                {done > 0 && `${goal}개 중 ${done}개를 외웠어요. `}약 {minutesOf(plan, language)}분 {done > 0 ? "남았어요." : "걸려요."}
               </p>
             </>
           )}
           {picks.length === 0 ? (
-            <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>
+            <NothingLeft />
           ) : (
             <>
               <ul className="kinds" aria-label={finished ? "더 풀면 나올 단어" : "오늘 남은 단어"}>
@@ -159,7 +173,7 @@ function TodayDeck({ plan }: { plan: Plan }) {
                 ))}
               </ul>
               <PaceNotice plan={plan} />
-              <Link className="button primary start" href="/quiz?scope=today&start=1" prefetch>
+              <Link className="button primary start" href={language === "ja" ? "/ja/quiz?scope=today&start=1" : "/quiz?scope=today&start=1"} prefetch>
                 {startLabel(plan)}
               </Link>
             </>
@@ -222,10 +236,15 @@ function ListenTile({ today }: { today: string | null }) {
   );
 }
 
-function Week({ today }: { today: string }) {
+export function Week({ today }: { today: string }) {
   const { history } = useStudy();
   const { history: practice, listened, heard } = usePractice();
-  const days = useMemo(() => countByDay(history, practice, listened, heard), [history, practice, listened, heard]);
+  const isJapanese = useLanguage() === "ja";
+  // 실전 문제와 듣기는 영어를 공부한 것이다.
+  const days = useMemo(
+    () => (isJapanese ? countByDay(history) : countByDay(history, practice, listened, heard)),
+    [history, practice, listened, heard, isJapanese],
+  );
   const streak = streakOf(days, today);
   return (
     <section className="panel" aria-labelledby="week-title">

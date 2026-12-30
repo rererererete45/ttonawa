@@ -1,13 +1,15 @@
 // 이 기기에만 두는 시험 설정
 import { keep, readKept } from "@/app/kept";
+import type { Language } from "@/lib/languages";
 import type { Extras } from "@/lib/quiz/session";
 
-const SETUP = "ttonawa.quiz.setup";
+/** 시험 범위는 언어마다 따로 기억한다. */
+const SETUP = { en: "ttonawa.quiz.setup", ja: "ttonawa.ja.setup" } as const;
 const VIBRATION = "ttonawa.quiz.vibration";
 const SOUND = "ttonawa.quiz.sound";
 
-export const readSetupText = () => readKept(SETUP);
-export const saveSetup = (setup: object) => keep(SETUP, JSON.stringify(setup));
+export const readSetupText = (language: Language) => readKept(SETUP[language]);
+export const saveSetup = (language: Language, setup: object) => keep(SETUP[language], JSON.stringify(setup));
 
 /** PC의 Chrome에도 진동 기능은 있지만 울리지 않으므로 손가락으로 쓰는 기기에서만 켠다. */
 export const canVibrate = () =>

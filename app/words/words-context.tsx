@@ -18,7 +18,7 @@ const RECHECK_MS = 15_000;
 /** 연결됐다는데 서버에 닿지 않으면 이만큼 뒤에 다시 읽는다. */
 const RETRY_MS = 10_000;
 
-interface WordsState {
+export interface WordsState {
   /** 아직 한 번도 받지 못했으면 null. 여러 책에 있는 같은 단어는 하나로 합쳐져 있다. */
   data: WordsResponse | null;
   topics: Topics;
@@ -38,7 +38,8 @@ interface WordsState {
   setNotice: (notice: { id: string; text: string } | null) => void;
 }
 
-const WordsContext = createContext<WordsState | null>(null);
+/** 일본어 화면은 이것을 일본어 낱말로 바꿔 끼운다 (app/ja/japanese-context.tsx). */
+export const WordsContext = createContext<WordsState | null>(null);
 
 export function useWords(): WordsState {
   const state = useContext(WordsContext);
@@ -46,7 +47,7 @@ export function useWords(): WordsState {
   return state;
 }
 
-function watchOnline(changed: () => void) {
+export function watchOnline(changed: () => void) {
   window.addEventListener("online", changed);
   window.addEventListener("offline", changed);
   return () => {

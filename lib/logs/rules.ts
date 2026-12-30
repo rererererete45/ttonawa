@@ -1,4 +1,5 @@
 // 답안 기록의 모양 (명세서 8장 logs). 화면에서도 쓸 수 있게 서버 코드를 넣지 않는다.
+import { languageOfId } from "@/lib/languages";
 import { parseLineId } from "@/lib/listening/rules";
 import { parseQuestionId } from "@/lib/practice/rules";
 import { parseWordId } from "@/lib/words/rules";
@@ -7,7 +8,11 @@ import { parseWordId } from "@/lib/words/rules";
 export const PRACTICE_TYPES = ["part5", "part6", "part7"] as const;
 /** 토익 듣기의 답. word_id 칸에는 들은 줄의 번호를, word 칸에는 정답을 적는다. */
 export const LISTENING_TYPES = ["part1", "part2", "part3", "part4"] as const;
-export const Q_TYPES = ["en2ko", "ko2en", "hear", "type", "blank", "card", "import", ...PRACTICE_TYPES, "dictation", ...LISTENING_TYPES] as const;
+/** 일본어 낱말의 답. word_id 칸에는 `J-01-001` 형식의 번호를 적는다. */
+export const JAPANESE_TYPES = ["ja_read", "ja2ko", "ko2ja", "ja_write", "ja_hear"] as const;
+export const Q_TYPES = [
+  "en2ko", "ko2en", "hear", "type", "blank", "card", "import", ...PRACTICE_TYPES, "dictation", ...LISTENING_TYPES, ...JAPANESE_TYPES,
+] as const;
 export const SCOPES = ["today", "range", "wrong", "words"] as const;
 export const DEVICES = ["android", "windows", "mac", "other"] as const;
 
@@ -53,7 +58,9 @@ export const isAboutWord = (entry: Pick<LogEntry, "q_type">): boolean =>
 /** 기록이 가리키는 번호가 유형에 맞는가 */
 export const hasValidId = ({ word_id, q_type }: Pick<LogEntry, "word_id" | "q_type">): boolean => {
   if (isPractice({ q_type })) return parseQuestionId(word_id) !== null;
-  return (isDictation({ q_type }) || isHeard({ q_type }) ? parseLineId(word_id) : parseWordId(word_id)) !== null;
+  if (isDictation({ q_type }) || isHeard({ q_type })) return parseLineId(word_id) !== null;
+  const isJapanese = (JAPANESE_TYPES as readonly string[]).includes(q_type);
+  return parseWordId(word_id) !== null && isJapanese === (languageOfId(word_id) === "ja");
 };
 
 /** 요청 하나에 담는 한도. 서버의 본문 한도보다 작게 나눈다. */

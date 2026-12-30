@@ -16,19 +16,30 @@ export const OFFLINE_PAGES = [
   "/words/new",
   // 단어 상세는 어느 단어든 서버가 같은 화면을 준다. 단어는 기기에서 채운다.
   "/words/word",
+  "/ja",
+  "/ja/quiz",
+  "/ja/quiz?scope=today",
+  "/ja/quiz?scope=wrong",
+  "/ja/stats",
+  "/ja/settings",
+  "/ja/words",
+  // 한자 상세도 어느 한자든 같은 화면이다.
+  "/ja/words/kanji",
 ] as const;
 export type OfflinePage = (typeof OFFLINE_PAGES)[number];
 
 /** 이 주소를 열 때 쓸 저장된 화면. 없으면 null */
 export function offlinePageOf({ pathname, searchParams }: URL): OfflinePage | null {
-  if (pathname === "/quiz") {
-    const page = `/quiz?scope=${searchParams.get("scope")}`;
-    return page === "/quiz?scope=today" || page === "/quiz?scope=wrong" ? page : "/quiz";
+  if (pathname === "/quiz" || pathname === "/ja/quiz") {
+    const scope = searchParams.get("scope");
+    return scope === "today" || scope === "wrong" ? `${pathname}?scope=${scope}` : pathname;
   }
   switch (pathname) {
-    case "/": case "/quiz/practice": case "/listen": case "/stats": case "/settings": case "/words": case "/words/new": return pathname;
+    case "/": case "/quiz/practice": case "/listen": case "/stats": case "/settings": case "/words": case "/words/new":
+    case "/ja": case "/ja/stats": case "/ja/settings": case "/ja/words": return pathname;
   }
   if (/^\/listen\/[^/]+$/.test(pathname)) return "/listen/article";
+  if (/^\/ja\/words\/[^/]+$/.test(pathname)) return "/ja/words/kanji";
   return /^\/words\/[^/]+$/.test(pathname) ? "/words/word" : null;
 }
 
@@ -73,7 +84,7 @@ export const QUIZ_SCREEN_LOCK = "ttonawa.quiz.screen";
 
 /** 열린 시험 화면이 모두 QUIZ_LOCK을 쓸 줄 아는가. held는 지금 쥐고 있는 잠금의 이름 */
 export function knowsEveryQuiz(windows: readonly string[], held: readonly (string | undefined)[]): boolean {
-  const quizzes = windows.filter((url) => new URL(url).pathname === "/quiz").length;
+  const quizzes = windows.filter((url) => ["/quiz", "/ja/quiz"].includes(new URL(url).pathname)).length;
   return quizzes <= held.filter((name) => name === QUIZ_SCREEN_LOCK).length;
 }
 

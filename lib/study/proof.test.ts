@@ -70,3 +70,27 @@ test("다음에 다르게 묻도록 마지막으로 물은 유형을 알려 준�
   const logs = [at(), retry(), at({ q_type: "ko2en", correct: false })];
   expect(proofOn(logs, historyOf(logs), TODAY).doubts.get("A-01-001")?.type).toBe("ko2en");
 });
+
+describe("일본어는 읽을 줄 알아야 외운 것이다", () => {
+  const read = (changes: Partial<LogEntry> = {}) => at({ word_id: "J-01-001", q_type: "ja_read", ...changes });
+  const other = (changes: Partial<LogEntry> = {}) => read({ q_type: "ja2ko", attempt: 2, ...changes });
+  const stateIn = (...logs: LogEntry[]) => {
+    const { memorized, doubts } = proofOn(logs, historyOf(logs), TODAY);
+    return memorized.has("J-01-001") ? "memorized" : doubts.get("J-01-001")?.unread ? "unread" : "doubt";
+  };
+  test("뜻만 두 번 맞히면 아직이고, 읽기까지 맞혀야 한다", () => {
+    const miss = read({ correct: false, session_id: ONE });
+    const meanings = [miss, other({ session_id: ONE }), other({ session_id: TWO, attempt: 1, q_type: "ko2ja" })];
+    expect(stateIn(...meanings)).toBe("unread");
+    expect(stateIn(...meanings, read({ session_id: TWO, attempt: 2 }))).toBe("memorized");
+  });
+  test("처음 보자마자 읽거나, 읽기와 뜻을 모두 맞히면 외운 것이다", () => {
+    expect(stateIn(read({ grade: 4 }))).toBe("memorized");
+    expect(stateIn(read())).toBe("doubt");
+    expect(stateIn(read(), other())).toBe("memorized");
+  });
+  test("며칠 전에 배운 단어는 어느 유형이든 바로 떠올리면 된다", () => {
+    const before = at({ word_id: "J-01-001", q_type: "ja_read" }, "2026-12-26");
+    expect(stateIn(before, read({ q_type: "ko2ja" }))).toBe("memorized");
+  });
+});

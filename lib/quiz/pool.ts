@@ -11,7 +11,7 @@ const intersects = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean => {
   return false;
 };
 
-interface Entry {
+export interface Entry {
   word: Word;
   senses: ReadonlySet<string>;
   /** 뜻에 쓰인 말의 앞 두 글자. 철자가 비슷한 단어끼리 뜻까지 비슷한지 거를 때 쓴다. */

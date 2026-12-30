@@ -1,4 +1,5 @@
 // 기록에서 단어마다의 학습 상태를 계산한다 (명세서 6장, 9장 4번). 기록만 보므로 언제 다시 계산해도 같다.
+import { languageOfId, type Language } from "@/lib/languages";
 import { isAboutWord, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import { wrongNote, type WrongNoteItem } from "@/lib/logs/wrong-note";
 import { kstDay } from "@/lib/time";
@@ -42,6 +43,19 @@ export interface WordStudy {
 /** 첫 시도가 한 번이라도 있는 단어의 상태 */
 export type History = ReadonlyMap<string, WordStudy>;
 export const NO_HISTORY: History = new Map();
+
+const split = new WeakMap<History, Record<Language, History>>();
+/** 한 언어의 단어만. 화면마다 묻기 때문에 한 번 가른 것을 기억한다. */
+export function historyIn(history: History, language: Language): History {
+  let parts = split.get(history);
+  if (!parts) {
+    const { en = [], ja = [] } = Object.groupBy(history, ([id]) => languageOfId(id));
+    // 일본어를 시작하지 않았으면 그대로 돌려준다. 새로 만들면 화면이 다시 계산한다.
+    parts = { en: ja.length === 0 ? history : new Map(en), ja: new Map(ja) };
+    split.set(history, parts);
+  }
+  return parts[language];
+}
 
 /** 시트에서 등급 칸이 지워졌을 때만 맞았는지로 대신한다. */
 const gradeIn = ({ grade, correct }: LogEntry): number =>

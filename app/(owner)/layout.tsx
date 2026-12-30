@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AppNav } from "@/app/app-nav";
 import { DeviceProvider } from "@/app/device-provider";
+import { AppFrame } from "@/app/language";
 import { accountOf } from "@/lib/auth/account";
 import { requireOwner } from "@/lib/auth/owner";
 
@@ -11,9 +12,9 @@ import { requireOwner } from "@/lib/auth/owner";
 export default async function OwnerLayout({ children }: { children: ReactNode }) {
   const account = accountOf(await requireOwner());
   return (
-    <div className="app">
+    <AppFrame>
       <DeviceProvider account={account}>{children}</DeviceProvider>
       <AppNav />
-    </div>
+    </AppFrame>
   );
 }

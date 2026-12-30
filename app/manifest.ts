@@ -39,6 +39,7 @@ export default function manifest(): MetadataRoute.Manifest {
       shortcut("실전 문제", "/quiz/practice"),
       shortcut("듣기", "/listen"),
       shortcut("오답노트", "/quiz?scope=wrong"),
+      shortcut("일본어", "/ja"),
     ],
   };
 }

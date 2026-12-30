@@ -2,6 +2,7 @@
 // 기록을 둔 저장소(lib/logs/device-db.ts)와 이름을 나눠, 그쪽의 버전을 올리지 않는다.
 // 버전을 올리면 이미 열려 있던 예전 화면이 답을 기기에 저장하지 못한다.
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import type { JapaneseResponse } from "@/lib/japanese/rules";
 import type { ListeningResponse } from "@/lib/listening/rules";
 import type { QuestionsResponse } from "@/lib/practice/rules";
 import { DEFAULT_SETTINGS, isSettings, type Settings } from "@/lib/settings/rules";
@@ -13,6 +14,9 @@ export type KeptWords = WordsResponse & { etag: string | null };
 export type KeptQuestions = QuestionsResponse & { etag: string };
 /** 듣기의 글과 시각. 음원은 편마다 따로 둔다. */
 export type KeptListening = ListeningResponse & { etag: string };
+
+/** 일본어 한자와 낱말 */
+export type KeptJapanese = JapaneseResponse & { etag: string };
 
 export interface DeviceWords {
   /** 이 기기를 이 계정의 것으로 한다. 앞 계정의 단어와 설정은 지운다. 계정이 바뀌었는지 돌려준다. */
@@ -27,6 +31,8 @@ export interface DeviceWords {
   saveQuestions: (account: string, questions: KeptQuestions) => Promise<void>;
   loadListening: (account: string) => Promise<KeptListening | null>;
   saveListening: (account: string, listening: KeptListening) => Promise<void>;
+  loadJapanese: (account: string) => Promise<KeptJapanese | null>;
+  saveJapanese: (account: string, japanese: KeptJapanese) => Promise<void>;
   loadAudio: (account: string, id: string) => Promise<Blob | null>;
   saveAudio: (account: string, id: string, audio: Blob) => Promise<void>;
   /** 음원을 저장해 둔 편의 번호 */
@@ -48,6 +54,10 @@ interface OwnedListening {
   account: string;
   listening: KeptListening;
 }
+interface OwnedJapanese {
+  account: string;
+  japanese: KeptJapanese;
+}
 interface OwnedAudio {
   account: string;
   audio: Blob;
@@ -56,8 +66,8 @@ const AUDIO = "audio:";
 
 interface Schema extends DBSchema {
   kept: {
-    key: "owner" | "words" | "settings" | "questions" | "listening" | `${typeof AUDIO}${string}`;
-    value: string | KeptWords | KeptSettings | OwnedQuestions | OwnedListening | OwnedAudio;
+    key: "owner" | "words" | "settings" | "questions" | "listening" | "japanese" | `${typeof AUDIO}${string}`;
+    value: string | KeptWords | KeptSettings | OwnedQuestions | OwnedListening | OwnedJapanese | OwnedAudio;
   };
 }
 
@@ -146,6 +156,12 @@ export function openDeviceWords(name = "ttonawa.words"): DeviceWords {
         return kept?.account === account ? kept.listening : null;
       }),
     saveListening: (account, listening) => put(account, "listening", { account, listening }),
+    loadJapanese: (account) =>
+      attempt(async (db) => {
+        const kept = (await db.get("kept", "japanese")) as OwnedJapanese | undefined;
+        return kept?.account === account ? kept.japanese : null;
+      }),
+    saveJapanese: (account, japanese) => put(account, "japanese", { account, japanese }),
     loadAudio: (account, id) =>
       attempt(async (db) => {
         const kept = (await db.get("kept", `${AUDIO}${id}`)) as OwnedAudio | undefined;

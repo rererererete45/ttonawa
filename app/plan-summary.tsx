@@ -1,15 +1,24 @@
 "use client";
 
 import { summarize, type Plan } from "@/lib/study/today";
+import type { Language } from "@/lib/languages";
+import { useLanguage } from "./language";
 import { useRecords } from "./records";
 import { RowBones, Skeleton } from "./skeleton";
 import type { PlanState } from "./study";
 
 /** 단어 하나에 드는 시간(초). 외운 것이 확인될 때까지 다시 묻는 것까지 넣었다. */
-const SECONDS = { unseen: 10, check: 6 };
-export function minutesOf({ waiting, left }: Plan): number {
-  const checks = waiting.filter(({ reason }) => reason.kind === "check").length;
-  return Math.max(1, Math.round(((left - checks) * SECONDS.unseen + checks * SECONDS.check) / 60));
+const SECONDS = {
+  en: { new: 10, review: 10, check: 6 },
+  // 처음 보는 일본어는 읽기와 뜻을 모두 외워야 해서 오래 걸린다.
+  ja: { new: 20, review: 8, check: 6 },
+};
+export function minutesOf({ waiting, left }: Plan, language: Language): number {
+  const { new: fresh, review, check } = SECONDS[language];
+  const seconds = waiting.slice(0, left).reduce(
+    (sum, { reason: { kind } }) => sum + (kind === "new" ? fresh : kind === "check" ? check : review), 0,
+  );
+  return Math.max(1, Math.round(seconds / 60));
 }
 
 /** 오늘 외운 수. 자꾸 틀려 내일로 넘긴 것은 외운 것으로 세지 않는다. */
@@ -37,6 +46,7 @@ export function PaceNotice({ plan: { fresh, left } }: { plan: Plan }) {
 
 /** 오늘 몫과 까닭. 답을 미리 알려 주지 않게 단어는 보여 주지 않고 수만 보인다. */
 export function PlanSummary({ plan }: { plan: Plan }) {
+  const language = useLanguage();
   const { goal, done, left, waiting, picks } = plan;
   const finished = left === 0;
   return (
@@ -45,10 +55,10 @@ export function PlanSummary({ plan }: { plan: Plan }) {
       <p>
         {finished
           ? memorizedText(plan)
-          : done > 0 ? `${goal}개 중 ${done}개를 외웠어요. 약 ${minutesOf(plan)}분 남았어요.` : `약 ${minutesOf(plan)}분 걸려요.`}
+          : done > 0 ? `${goal}개 중 ${done}개를 외웠어요. 약 ${minutesOf(plan, language)}분 남았어요.` : `약 ${minutesOf(plan, language)}분 걸려요.`}
       </p>
       {picks.length === 0 ? (
-        <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>
+        <NothingLeft />
       ) : (
         <ul aria-label={finished ? "더 풀면 나올 단어" : "오늘 남은 단어"}>
           {summarize(waiting).map(({ kind, label, count }) => (
@@ -62,6 +72,15 @@ export function PlanSummary({ plan }: { plan: Plan }) {
     </div>
   );
 }
+
+/** 새 단어도 복습할 단어도 없을 때 */
+export const NothingLeft = () => (
+  <p>
+    {useLanguage() === "ja"
+      ? "커리큘럼의 단어를 모두 봤어요. 복습할 날이 되면 다시 나와요."
+      : "지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요."}
+  </p>
+);
 
 /** 추천을 아직 만들 수 없을 때 */
 export function PlanWaiting({ state }: { state: PlanState["state"] }) {

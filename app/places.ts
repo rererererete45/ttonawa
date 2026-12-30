@@ -1,5 +1,7 @@
 // 메뉴에 있는 곳과, 지금 어디에 있는지 정하는 규칙 (명세서 10.1)
 
+import type { Language } from "@/lib/languages";
+
 export interface Place {
   href: string;
   label: string;
@@ -46,14 +48,31 @@ export const PLACES: readonly Place[] = [
   { href: "/settings", label: "설정", icon: SETTINGS_ICON, solid: SETTINGS_SOLID, wideOnly: true },
 ];
 
+/** 네 칸으로 나눈 글씨 연습장 */
+const GRID = "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z";
+const GRID_LINES = "M12 4v16M4 12h16";
+
+const same = (href: string, changes: Partial<Place>): Place => ({ ...PLACES.find((place) => place.href === href)!, ...changes });
+
+/** 일본어의 메뉴. 실전 문제와 듣기는 토익에만 있다. */
+export const JAPANESE_PLACES: readonly Place[] = [
+  same("/", { href: "/ja" }),
+  same("/quiz", { href: "/ja/quiz", label: "일본어 시험" }),
+  { href: "/ja/words", label: "한자", icon: `${GRID}${GRID_LINES}`, solid: GRID, cut: GRID_LINES },
+  same("/stats", { href: "/ja/stats" }),
+  same("/settings", { href: "/ja/settings" }),
+];
+export const placesOf = (language: Language): readonly Place[] => (language === "ja" ? JAPANESE_PLACES : PLACES);
+const ALL = [...PLACES, ...JAPANESE_PLACES];
+
 const contains = (href: string, pathname: string): boolean =>
-  pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  pathname === href || (href !== "/" && href !== "/ja" && pathname.startsWith(`${href}/`));
 
 /** 켜 둘 메뉴의 주소. `/quiz/practice`처럼 겹치면 더 자세한 것 하나만 켠다. */
 export const currentPlace = (pathname: string): string | null =>
-  PLACES.filter(({ href }) => contains(href, pathname))
+  ALL.filter(({ href }) => contains(href, pathname))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
 
 /** 휴대폰의 아래쪽 탭으로 여는 화면인가. 여기서 뒤로 가면 지나온 화면으로 돌아가지 않고 앱을 나간다. */
 export const isTab = (pathname: string): boolean =>
-  PLACES.some(({ href, wideOnly }) => !wideOnly && href === pathname);
+  ALL.some(({ href, wideOnly }) => !wideOnly && href === pathname);

@@ -49,19 +49,22 @@ const patch = (body: unknown, origin = ORIGIN) =>
   );
 
 test("비어 있으면 기본값이고, 저장하면 그 key의 행만 생긴다", async () => {
-  expect(await get()).toEqual({ settings: { dailyWords: 20, books: null, dailyQuestions: 25 } });
+  expect(await get()).toEqual({ settings: { dailyWords: 20, books: null, dailyQuestions: 25, japanesePace: 30 } });
   tab().values.push(["exam_date", "2027-02-01"], ["", ""], ["메모", "=1+1"]);
   const response = await patch({ dailyWords: 30 });
-  expect([response.status, await response.json()]).toEqual([200, { settings: { dailyWords: 30, books: null, dailyQuestions: 25 } }]);
+  expect([response.status, await response.json()]).toEqual([200, { settings: { dailyWords: 30, books: null, dailyQuestions: 25, japanesePace: 30 } }]);
   expect((await patch({ dailyWords: 200 })).status).toBe(200);
   await patch({ dailyWords: 40, books: ["C", "A"], dailyQuestions: 15 });
   expect(tab().values).toEqual([
     ["key", "value"], ["exam_date", "2027-02-01"], ["", ""], ["메모", "=1+1"], ["daily_words", 40], ["books", "A,C"],
     ["daily_questions", 15],
   ]);
-  expect(await get()).toEqual({ settings: { dailyWords: 40, books: ["A", "C"], dailyQuestions: 15 } });
+  expect(await get()).toEqual({ settings: { dailyWords: 40, books: ["A", "C"], dailyQuestions: 15, japanesePace: 30 } });
   await patch({ books: null });
   expect(tab().values[5]).toEqual(["books", "all"]);
+  await patch({ japanesePace: 60 });
+  expect(tab().values.at(-1)).toEqual(["japanese_pace", 60]);
+  expect((await patch({ japanesePace: 45 })).status).toBe(400);
 });
 
 test("같은 값이면 쓰지 않고, 동시에 와도 행이 겹치지 않는다", async () => {
@@ -74,10 +77,10 @@ test("같은 값이면 쓰지 않고, 동시에 와도 행이 겹치지 않는�
 
 test("시트에서 잘못 적은 값은 기본값으로 읽는다", async () => {
   tab().values.push(["daily_words", "많이"], ["books", "A, Z"], ["daily_words", 50], ["daily_questions", 0]);
-  expect(await get()).toEqual({ settings: { dailyWords: 20, books: null, dailyQuestions: 25 } });
+  expect(await get()).toEqual({ settings: { dailyWords: 20, books: null, dailyQuestions: 25, japanesePace: 30 } });
   tab().values[1][1] = " 50 ";
   tab().values[2][1] = "B, A";
-  expect(await get()).toEqual({ settings: { dailyWords: 50, books: ["A", "B"], dailyQuestions: 25 } });
+  expect(await get()).toEqual({ settings: { dailyWords: 50, books: ["A", "B"], dailyQuestions: 25, japanesePace: 30 } });
 });
 
 test.each([

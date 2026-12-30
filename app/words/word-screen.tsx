@@ -102,7 +102,7 @@ function WordDetail({
           </p>
         ))}
         <p className="pos">{word.pos}</p>
-        <SpeakButton text={word.word} />
+        <SpeakButton word={word} />
       </div>
       {notice?.id === word.word_id && (
         <p className="notice" role="status">
