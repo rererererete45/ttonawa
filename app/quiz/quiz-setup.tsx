@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlanSummary, PlanWaiting } from "@/app/plan-summary";
-import { usePlan } from "@/app/study";
+import { PlanSummary, PlanWaiting, startLabel } from "@/app/plan-summary";
+import { usePlan, useStudy } from "@/app/study";
 import { COUNTS, parseSetup, wordsInRange, type Setup } from "@/lib/quiz/setup";
 import type { Plan } from "@/lib/study/today";
 import type { Book, Word } from "@/lib/words/rules";
@@ -46,6 +46,8 @@ export function QuizSetup({
   }, [plan, state, onStartPlan]);
   const inNote = scope === "wrong";
   const chosen = inNote ? wrongWords.map(({ word }) => word) : wordsInRange(words, setup);
+  const { history } = useStudy();
+  const unseen = chosen.filter(({ word_id }) => !history.has(word_id)).length;
   const questions = setup.count > 0 ? Math.min(setup.count, chosen.length) : chosen.length;
   const usesDays = setup.books.some((book) => book !== "D");
   const showTopics = setup.books.some(hasDayTopic);
@@ -111,7 +113,7 @@ export function QuizSetup({
           <PlanWaiting state={state} />
           {plan && <PlanSummary plan={plan} />}
           <button type="submit" className="primary start" disabled={state !== "ready" || plan.picks.length === 0}>
-            {state === "checking" ? "다른 기기의 기록을 확인하는 중…" : plan?.left === 0 ? "더 풀기" : "시작하기"}
+            {state === "checking" ? "다른 기기의 기록을 확인하는 중…" : plan ? startLabel(plan) : "시작하기"}
           </button>
         </>
       ) : inNote ? (
@@ -164,7 +166,10 @@ export function QuizSetup({
           <p role="status" className="range-count">
             {chosen.length === 0
               ? "고른 범위에 단어가 없어요."
-              : `${inNote ? "오답노트" : "단어"} ${number.format(chosen.length)}개 중 ${number.format(questions)}문제를 내요.`}
+              : inNote
+                ? `오답노트 ${number.format(chosen.length)}개 중 ${number.format(questions)}문제를 내요.`
+                : `${number.format(chosen.length)}개 중 ${number.format(questions)}개를 내요. ${
+                    unseen > 0 ? `안 본 단어 ${number.format(unseen)}개가 먼저예요.` : "복습할 단어가 먼저예요."}`}
           </p>
           <button type="submit" className="primary start" disabled={questions === 0}>
             시작하기

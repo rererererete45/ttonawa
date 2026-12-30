@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { Fold } from "@/app/fold";
 import { RecordStatus } from "@/app/records";
+import { startLabel } from "@/app/plan-summary";
 import { usePlan, useStudy, useToday } from "@/app/study";
 import { countFirstTry, missedWords, type QuestionType, type Session } from "@/lib/quiz/session";
 import { reviewOf, type Review } from "@/lib/quiz/review";
 import { nextDays } from "@/lib/study/memory";
+import type { Plan } from "@/lib/study/today";
 import { dayLabel, daysBetween } from "@/lib/time";
 import { Score } from "./score";
 
 const TYPE_NAMES: Record<QuestionType, string> = {
   en2ko: "뜻 고르기",
   ko2en: "단어 고르기",
+  hear: "듣고 뜻 고르기",
   type: "영어로 쓰기",
 };
 /** 이보다 많이 풀면 한 문제가 너무 가늘어져 흐름을 그리지 않는다. */
@@ -21,13 +24,15 @@ const FLOW_MOST = 100;
 const DAYS_SHOWN = 4;
 
 export function QuizResult({
-  session, reasons, onRetry, onNew,
+  session, reasons, onRetry, onNew, onStartPlan,
 }: {
   session: Session;
   /** 오늘의 추천이면 단어마다 추천한 이유 */
   reasons: ReadonlyMap<string, string> | null;
   onRetry: () => void;
   onNew: () => void;
+  /** 오늘 몫의 다음 묶음을 이어서 푼다. */
+  onStartPlan: (plan: Plan) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -35,13 +40,18 @@ export function QuizResult({
   const again = missedWords(session, session.roundStart).length;
   const review = useMemo(() => reviewOf(session), [session]);
   const clean = countFirstTry(session);
+  const { plan, state } = usePlan();
+  const more = reasons && state === "ready" && plan.left > 0 ? plan : null;
+  const first = session.answers.filter(({ attempt }) => attempt === 1);
+  const fresh = first.filter(({ word_id }) => session.coach.stageOf(word_id) === "new");
+  const learned = fresh.filter(({ correct }) => !correct).length;
   return (
     <main className="result">
       <section className="desk">
         <h1 ref={heading} tabIndex={-1}>
           시험을 마쳤어요
         </h1>
-        <Score clean={clean} missed={session.total - clean} />
+        <Score clean={clean} missed={session.total - clean - learned} learned={learned} />
         {session.round > 1 && (
           <p>
             {again > 0
@@ -49,15 +59,22 @@ export function QuizResult({
               : "틀린 단어를 다시 풀어 모두 한 번에 맞혔어요."}
           </p>
         )}
-        {reasons && <TodayLeft />}
+        {reasons && plan && (
+          <p>{plan.left === 0 ? "오늘 볼 단어를 모두 봤어요." : `오늘 몫이 ${plan.left}개 남았어요.`}</p>
+        )}
         <div className="actions">
+          {more && (
+            <button type="button" className="primary" onClick={() => onStartPlan(more)}>
+              {startLabel(more)}
+            </button>
+          )}
           {again > 0 && (
-            <button type="button" className="primary" onClick={onRetry}>
+            <button type="button" className={more ? undefined : "primary"} onClick={onRetry}>
               틀린 것만 다시
             </button>
           )}
           {reasons ? (
-            <Link className={again > 0 ? "button" : "button primary"} href="/">
+            <Link className={again > 0 || more ? "button" : "button primary"} href="/">
               오늘 화면 보기
             </Link>
           ) : (
@@ -69,7 +86,7 @@ export function QuizResult({
       </section>
       <div className="page">
         <RecordStatus />
-        <Flow review={review} />
+        <Flow review={review} fresh={fresh.length} known={fresh.filter(({ grade }) => grade === 4).length} />
         <Returning ids={review.first.map(({ word_id }) => word_id)} />
         {missed.length > 0 && (
           <section aria-labelledby="missed-title">
@@ -106,7 +123,14 @@ export function QuizResult({
   );
 }
 
-function Flow({ review: { first, longestRun, typicalMs, byType } }: { review: Review }) {
+function Flow({
+  review: { first, longestRun, typicalMs, byType }, fresh, known,
+}: {
+  review: Review;
+  /** 처음 본 단어의 수와, 그중 보자마자 맞혀서 이미 아는 것으로 본 수 */
+  fresh: number;
+  known: number;
+}) {
   return (
     <section className="panel" aria-labelledby="flow-title">
       <h2 id="flow-title">어떻게 풀었나요</h2>
@@ -125,6 +149,12 @@ function Flow({ review: { first, longestRun, typicalMs, byType } }: { review: Re
         </>
       )}
       <dl className="facts">
+        {fresh > 0 && (
+          <div>
+            <dt>처음 본 단어</dt>
+            <dd>{known > 0 ? `${fresh}개 중 ${known}개는 이미 앎` : `${fresh}개`}</dd>
+          </div>
+        )}
         <div>
           <dt>답하는 데 보통</dt>
           <dd>{(typicalMs / 1000).toFixed(1)}초</dd>
@@ -177,17 +207,5 @@ function Returning({ ids }: { ids: readonly string[] }) {
         )}
       </ul>
     </section>
-  );
-}
-
-function TodayLeft() {
-  const { plan } = usePlan();
-  if (!plan) return null;
-  return (
-    <p>
-      {plan.left === 0
-        ? "오늘 몫을 마쳤어요. 더 풀고 싶으면 오늘 화면에서 이어 갈 수 있어요."
-        : `오늘 몫이 ${plan.left}개 남았어요.`}
-    </p>
   );
 }

@@ -111,7 +111,10 @@ export function planPractice({
   const solved = solvedOn(history, today);
   // 새 문제가 모자라면 그 자리도 다시 풀 문제로 채운다.
   const spare = Math.max(0, goal - solved.fresh - unsolved.length);
-  const most = Math.floor((goal * RETRY_PERCENT) / 100) + spare;
+  // 많이 밀리면 더 낸다. 틀린 까닭을 잊기 전에 다시 풀어야 한다. 새 문제의 수는 줄이지 않아 끝나는 날은 그대로다.
+  const usual = Math.floor((goal * RETRY_PERCENT.usual) / 100);
+  const isBusy = retries.length + solved.again > usual * 2;
+  const most = (isBusy ? Math.floor((goal * RETRY_PERCENT.busy) / 100) : usual) + spare;
   const freshLeft = Math.min(Math.max(0, goal - solved.fresh), unsolved.length);
   const againLeft = Math.min(Math.max(0, most - solved.again), retries.length);
   const left = freshLeft + againLeft;

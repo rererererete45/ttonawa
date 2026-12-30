@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { HEARD_GOAL } from "@/lib/listening/heard";
 import { NO_HISTORY } from "@/lib/study/history";
 import { countByDay, depthOf, recentDays, streakOf } from "@/lib/study/stats";
 import { summarize, type Plan } from "@/lib/study/today";
 import { dayLabel, weekdayOf } from "@/lib/time";
 import { NewVersion, OfflineStatus } from "./offline";
 import { PLACES, SETTINGS_ICON } from "./places";
-import { PlanWaiting } from "./plan-summary";
+import { minutesOf, PaceNotice, PlanWaiting, startLabel } from "./plan-summary";
 import { usePractice } from "./practice";
 import { usePracticePlan } from "./practice-plan";
 import { useWrongWords } from "./quiz/wrong-note";
@@ -75,7 +76,8 @@ export function TodayScreen() {
 const NO_WORDS: never[] = [];
 
 /** 오늘 몫의 카드 묶음. 답을 미리 알려 주지 않게 단어는 보여 주지 않고 수만 보인다. */
-function TodayDeck({ plan: { goal, done, left, picks, reviewsOnly } }: { plan: Plan }) {
+function TodayDeck({ plan }: { plan: Plan }) {
+  const { goal, done, left, waiting, picks } = plan;
   const finished = left === 0;
   return (
     <div className="deck">
@@ -87,7 +89,7 @@ function TodayDeck({ plan: { goal, done, left, picks, reviewsOnly } }: { plan: P
           {finished ? (
             <>
               <h2>오늘 몫을 마쳤어요</h2>
-              <p>추천 단어 {done}개를 풀었어요.</p>
+              <p>오늘 단어 {done}개를 봤어요.</p>
             </>
           ) : (
             <>
@@ -95,25 +97,25 @@ function TodayDeck({ plan: { goal, done, left, picks, reviewsOnly } }: { plan: P
                 <h2>남은 단어</h2>
                 <strong>{left}</strong>
               </Ring>
-              <p>{done > 0 ? `${goal}개 중 ${done}개를 풀었어요.` : `하루에 ${goal}개씩 풀어요.`}</p>
+              <p>
+                {done > 0 && `${goal}개 중 ${done}개를 봤어요. `}약 {minutesOf(left)}분 {done > 0 ? "남았어요." : "걸려요."}
+              </p>
             </>
           )}
           {picks.length === 0 ? (
             <p>지금 낼 단어가 없어요. 설정에서 책을 더 고르면 새 단어가 나와요.</p>
           ) : (
             <>
-              <ul className="kinds" aria-label={finished ? "더 풀면 나올 단어" : "이번에 나올 단어"}>
-                {summarize(picks).map(({ kind, label, count }) => (
+              <ul className="kinds" aria-label={finished ? "더 풀면 나올 단어" : "오늘 남은 단어"}>
+                {summarize(waiting).map(({ kind, label, count }) => (
                   <li key={kind}>
                     <span>{label}</span> <b>{count}</b>
                   </li>
                 ))}
               </ul>
-              {reviewsOnly && (
-                <p>밀린 복습부터 봐요. 밀린 복습이 100개 이하로 줄면 새 단어를 다시 내요.</p>
-              )}
+              <PaceNotice plan={plan} />
               <Link className="button primary start" href="/quiz?scope=today&start=1" prefetch>
-                {finished ? `${picks.length}개 더 풀기` : done > 0 ? "이어서 풀기" : "시작하기"}
+                {startLabel(plan)}
               </Link>
             </>
           )}
@@ -158,7 +160,7 @@ function PracticeTile() {
   );
 }
 
-/** 듣기로 간다. 정해진 몫이 없어 오늘 푼 수만 적는다. */
+/** 듣기로 간다. 오늘 푼 수를 하루 몫과 견준다. */
 function ListenTile({ today }: { today: string | null }) {
   const { listened, heard } = usePractice();
   const count = useMemo(
@@ -167,7 +169,10 @@ function ListenTile({ today }: { today: string | null }) {
   );
   return (
     <Tile href="/listen">
-      <span>{count > 0 ? `오늘 ${count}문제 풀었어요` : "오늘은 아직이에요"}</span>
+      <span>{count >= HEARD_GOAL ? "오늘 몫을 마쳤어요" : `${HEARD_GOAL - count}문제 남음`}</span>
+      <span className="progress" aria-hidden="true">
+        <i style={{ "--length": Math.min(1, count / HEARD_GOAL) } as CSSProperties} />
+      </span>
     </Tile>
   );
 }

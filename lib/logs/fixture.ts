@@ -13,7 +13,8 @@ export function sampleLog(changes: Partial<LogEntry> = {}): LogEntry {
     attempt: 1,
     correct: true,
     user_answer: "이력서",
-    response_ms: 1200,
+    // 처음 보자마자 맞힌 것(3초 안)은 다르게 다루므로 그보다 길게 둔다.
+    response_ms: 4000,
     grade: changes.attempt && changes.attempt > 1 ? null : changes.correct === false ? 1 : 3,
     device: "mac",
     example_id: "",

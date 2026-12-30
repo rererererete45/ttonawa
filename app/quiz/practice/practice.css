@@ -265,6 +265,61 @@
   font-size: 0.875rem;
 }
 
+.outcome [data-slow="true"] {
+  color: var(--wrong);
+}
+
+/* 틀린 까닭. 고르지 않고 넘어가도 된다. */
+.causes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+}
+
+.explanation .causes button {
+  padding: 0 0.25rem;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.explanation .causes [aria-pressed="true"] {
+  background: var(--go);
+  color: var(--on-go);
+}
+
+/* 유형마다 푸는 순서 */
+.steps {
+  margin-top: 1rem;
+}
+
+.steps ol {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+.steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.steps p {
+  margin-top: 0.625rem;
+  color: var(--text-muted);
+}
+
+.steps p b {
+  margin-right: 0.25rem;
+  color: var(--text);
+}
+
+.weakest .steps {
+  margin-top: 0.5rem;
+}
+
 .explanation .source {
   padding-block: 1rem 0.875rem;
 }

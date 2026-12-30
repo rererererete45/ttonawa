@@ -3,6 +3,12 @@ import { isPractice, parseAnsweredAt, type LogEntry } from "@/lib/logs/rules";
 import { addDays, kstDay } from "@/lib/time";
 import { RETRY_DAYS } from "./config";
 
+/** 틀리거나 찍은 까닭. 기록의 user_answer 칸에 적는 말이다. */
+export const CAUSES = { word: "단어를 몰라서", grammar: "문법을 몰라서", slip: "잘못 봐서" } as const;
+export type Cause = keyof typeof CAUSES;
+const causeOf = (text: string): Cause | null =>
+  (Object.keys(CAUSES) as Cause[]).find((cause) => CAUSES[cause] === text) ?? null;
+
 export interface PracticeTry {
   time: number;
   day: string;
@@ -10,6 +16,8 @@ export interface PracticeTry {
   correct: boolean;
   /** 맞힌 뒤 찍었다고 했는가 */
   guessed: boolean;
+  /** 틀리거나 찍은 까닭을 골랐으면 그것 */
+  cause: Cause | null;
   ms: number;
 }
 
@@ -59,11 +67,12 @@ interface Solve {
   first: LogEntry;
   time: number;
   guessed: boolean;
+  cause: Cause | null;
 }
 
 /**
  * `찍었어요`는 앞의 기록을 고치지 않고 attempt=2인 줄을 하나 더 남긴 것이다. 같은 시험(session_id)의
- * 두 줄을 한 번의 풀이로 합친다. 푼 시각과 걸린 시간은 답한 줄의 것이고, 어느 줄이 먼저 와도 같다.
+ * 두 줄을 한 번의 풀이로 합친다. 틀린 까닭도 같은 방법으로 남기고, 여러 번 골랐으면 마지막 것을 쓴다. 푼 시각과 걸린 시간은 답한 줄의 것이고, 어느 줄이 먼저 와도 같다.
  */
 function solvesOf(logs: Iterable<{ entry: LogEntry; time: number }>): Solve[] {
   const bySession = new Map<string, Solve>();
@@ -72,9 +81,13 @@ function solvesOf(logs: Iterable<{ entry: LogEntry; time: number }>): Solve[] {
   for (const { entry, time } of inOrder) {
     const known = bySession.get(entry.session_id);
     const guessed = entry.attempt > 1 && !entry.correct;
-    if (!known) bySession.set(entry.session_id, { first: entry, time, guessed });
-    // 틀린 문제는 찍었다고 할 수 없다. 그런 줄이 있어도 틀린 것으로만 센다.
-    else if (guessed && known.first.correct) known.guessed = true;
+    const cause = guessed ? causeOf(entry.user_answer) : null;
+    if (!known) bySession.set(entry.session_id, { first: entry, time, guessed, cause });
+    else {
+      // 틀린 문제는 찍었다고 할 수 없다. 그런 줄이 있어도 틀린 것으로만 센다.
+      if (guessed && known.first.correct) known.guessed = true;
+      known.cause = cause ?? known.cause;
+    }
   }
   return [...bySession.values()];
 }
@@ -93,8 +106,8 @@ export function practiceHistoryOf(entries: readonly LogEntry[], includes = isPra
     [...byQuestion].map(([question_id, each]) => {
       const tries = solvesOf(each.values())
         .sort((a, b) => a.time - b.time || (a.first.log_id < b.first.log_id ? -1 : 1))
-        .map(({ first, time, guessed }) => ({
-          time, day: kstDay(time), correct: first.correct && !guessed, guessed, ms: first.response_ms,
+        .map(({ first, time, guessed, cause }) => ({
+          time, day: kstDay(time), correct: first.correct && !guessed, guessed, cause, ms: first.response_ms,
         }));
       return [question_id, { question_id, tries, retry: retryOf(tries) }];
     }),
@@ -110,4 +123,13 @@ export function solvedOn(history: PracticeHistory, day: string): { fresh: number
     else again += 1;
   }
   return { fresh, again };
+}
+
+/** 틀리거나 찍은 까닭마다 몇 번인지. 많은 순 */
+export function causesOf(history: PracticeHistory): { cause: Cause; count: number }[] {
+  const all = [...history.values()].flatMap(({ tries }) => tries.flatMap(({ cause }) => cause ?? []));
+  return (Object.keys(CAUSES) as Cause[])
+    .map((cause) => ({ cause, count: all.filter((each) => each === cause).length }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => b.count - a.count);
 }

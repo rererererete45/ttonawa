@@ -5,18 +5,24 @@ import { useLeaveGuard } from "@/app/leave-guard";
 import { RecordStatus } from "@/app/records";
 import { runNow } from "@/lib/quiz/review";
 import {
-  choose, giveUp, goOn, submitTyped, type Answer, type Question, type Session,
+  choose, giveUp, goOn, setExtras, submitTyped, type Answer, type Question, type Session,
 } from "@/lib/quiz/session";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import type { Word } from "@/lib/words/rules";
 import { Deck } from "./deck";
-import { vibrateWrong } from "./device";
+import { setExtrasOn, vibrateWrong } from "./device";
 import { Mark } from "./mark";
 import { playRight, playWrong } from "./sound";
+import { SPEAKER } from "./speak-button";
+import { hush, speak, useCanSpeak } from "./speech";
 import { Track } from "./track";
+
+const MUTED = "M4.5 9.5v5h3l4.5 3.8V5.7L7.5 9.5zM16 9.8l4.4 4.4M20.4 9.8L16 14.2";
 
 /** 정답이면 이만큼 뒤에 넘어간다 (명세서 5.1). */
 const NEXT_MS = 750;
+/** 소리를 켰으면 발음을 다 듣고 넘어간다. */
+const NEXT_WITH_SOUND_MS = 1300;
 /** 화면이 바뀐 직후의 입력은 앞 화면을 두 번 누른 것으로 보고 받지 않는다. */
 const SETTLE_MS = 300;
 
@@ -42,8 +48,10 @@ export function QuizRound({
   onAnswer: (answer: Answer, word: Word) => void;
   onQuit: () => void;
 }) {
-  const { phase, notice } = session;
+  const { phase, notice, extras } = session;
   const question = session.question!;
+  const canSpeak = useCanSpeak();
+  const spoken = extras.hear && canSpeak;
   const { dialog, leave } = useLeaveGuard(true, LEAVE, onQuit);
   const [watch] = useState(() => createStopwatch(() => performance.now()));
   /** 화면이 다시 그려지기 전에 또 눌러도 한 번만 받도록 최신 상태를 따로 둔다. */
@@ -90,9 +98,17 @@ export function QuizRound({
 
   useEffect(() => {
     if (phase !== "right") return;
-    const timer = setTimeout(() => apply(goOn), NEXT_MS);
+    const timer = setTimeout(() => apply(goOn), spoken ? NEXT_WITH_SOUND_MS : NEXT_MS);
     return () => clearTimeout(timer);
-  }, [phase, question.number, apply]);
+  }, [phase, question.number, apply, spoken]);
+
+  // 듣는 문제는 나오자마자, 나머지는 답한 뒤에 들려준다. 뜻을 고르기 전에 들려주면 글이 아니라 소리로 맞힌다.
+  const asksBySound = question.type === "hear" && phase === "ask";
+  const answered = phase !== "ask";
+  useEffect(() => {
+    if (spoken && (asksBySound || answered)) speak(question.word.word);
+  }, [spoken, asksBySound, answered, question.number, question.word.word]);
+  useEffect(() => hush, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -107,6 +123,12 @@ export function QuizRound({
         return;
       }
       // 한글 입력 상태에서도 같도록 글자가 아니라 자판의 자리로 본다 (명세서 10.2).
+      if (event.code === "KeyP" && !event.repeat && !target.closest("input")) {
+        const { question: now, phase: at } = latest.current;
+        // 글로 묻는 문제에서 답하기 전에 들으면 힌트가 된다.
+        if (now && (at !== "ask" || now.type === "hear")) speak(now.word.word);
+        return;
+      }
       const digit = /^(?:Digit|Numpad)([1-4])$/.exec(event.code);
       if (!digit || event.repeat || event.shiftKey || target.closest("input")) return;
       event.preventDefault();
@@ -123,6 +145,21 @@ export function QuizRound({
     <main className="quiz round" data-phase={phase}>
       <header>
         <Track session={session} />
+        {canSpeak && (
+          <button
+            type="button" className="sound" aria-pressed={extras.hear} aria-label="소리"
+            onClick={() => {
+              const next = { ...latest.current.extras, hear: !extras.hear };
+              setExtrasOn(next);
+              if (!next.hear) hush();
+              apply((current) => setExtras(current, next));
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={extras.hear ? SPEAKER : MUTED} />
+            </svg>
+          </button>
+        )}
         <button type="button" onClick={() => leave(onQuit)}>
           끝내기
         </button>
@@ -150,7 +187,7 @@ export function QuizRound({
         {/* 답한 뒤에도 보기가 밀리지 않게, 같은 자리에서 내용만 바꾼다. */}
         {phase === "ask" && question.type !== "type" && (
           <button type="button" className="give-up" onClick={onGiveUp}>
-            모르겠어요
+            {question.isNew ? "처음 봐요" : "모르겠어요"}
           </button>
         )}
         {phase === "right" && (
@@ -194,7 +231,7 @@ function Options({
   return (
     <ol className="options">
       {options.map((option, index) => {
-        const text = type === "en2ko" ? option.meaning : option.word;
+        const text = type === "ko2en" ? option.word : option.meaning;
         const isAnswer = option.word_id === word.word_id;
         const isPicked = picked === text;
         const mark = phase === "ask" ? null : isAnswer ? "O" : isPicked ? "X" : null;

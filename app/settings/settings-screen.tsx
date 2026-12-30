@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { OfflineStatus } from "@/app/offline";
-import { Effects } from "@/app/quiz/effects";
+import { Effects, ExtraTypes } from "@/app/quiz/effects";
 import { RecordStatus, useRecords } from "@/app/records";
 import { SignOutButton } from "@/app/sign-out-button";
 import { useSettings, useStudy } from "@/app/study";
@@ -15,6 +15,7 @@ import {
 import type { SettingsStore } from "@/lib/settings/store";
 import type { CopyState } from "@/lib/study/study";
 import { InputError } from "@/lib/words/input";
+import { placesOf } from "@/lib/words/places";
 import type { Book, Word } from "@/lib/words/rules";
 import { BOOK_NAMES, BOOKS, booksIn } from "@/lib/words/view";
 
@@ -34,6 +35,12 @@ export function SettingsScreen() {
         <p className="status" role="status">
           설정을 읽는 중이에요…
         </p>
+      )}
+      {data && (
+        <section aria-labelledby="extras-title">
+          <h2 id="extras-title">단어 시험에 섞을 문제</h2>
+          <ExtraTypes />
+        </section>
       )}
       {data && (
         <section aria-labelledby="effects-title">
@@ -112,6 +119,12 @@ function SettingsFields({
   const [questions, setQuestions] = useState(`${settings.dailyQuestions}`);
   const [books, setBooks] = useState<readonly Book[]>(settings.books ?? available);
   const [fields, setFields] = useState<Record<string, string>>({});
+  const { history } = useStudy();
+  const unseen = useMemo(
+    () => words.filter((word) =>
+      !word.archived && !history.has(word.word_id) && placesOf(word).some(({ book }) => books.includes(book))).length,
+    [words, history, books],
+  );
   const isSame = daily === `${settings.dailyWords}` && questions === `${settings.dailyQuestions}`
     && books.join() === (settings.books ?? available).join();
 
@@ -142,7 +155,7 @@ function SettingsFields({
           <h2 id="daily-title">하루에 풀 양</h2>
           <div className="cells">
             <Stepper
-              label="단어" value={daily} least={MIN_DAILY} most={MAX_DAILY} problem={fields.dailyWords}
+              label="새 단어" value={daily} least={MIN_DAILY} most={MAX_DAILY} problem={fields.dailyWords}
               hint={`${MIN_DAILY}개부터 ${MAX_DAILY}개까지`}
               onChange={(value) => {
                 onEdit();
@@ -158,7 +171,11 @@ function SettingsFields({
               }}
             />
           </div>
-          <p className="hint">전에 틀린 실전 문제는 여기에 더해서 나와요.</p>
+          <p className="hint">
+            {unseen > 0 && Number(daily) > 0 &&
+              `고른 책에 안 본 단어가 ${number.format(unseen)}개 있어요. 하루 ${daily}개면 ${number.format(Math.ceil(unseen / Number(daily)))}일에 모두 봐요. `}
+            복습할 단어와 전에 틀린 문제는 여기에 더해서 나와요.
+          </p>
         </section>
         <fieldset className="choice" aria-describedby="books-hint">
           <legend>새 단어를 낼 책</legend>

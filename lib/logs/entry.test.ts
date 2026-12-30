@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { choose, giveUp, startSession, submitTyped, type Session } from "@/lib/quiz/session";
+import { choose, giveUp, NO_COACH, startSession, submitTyped, type Session } from "@/lib/quiz/session";
 import type { Word } from "@/lib/words/rules";
 import { deviceOf, toLogEntry } from "./entry";
 import { readEntries } from "./input";
@@ -14,7 +14,9 @@ const words = ["가", "나", "다", "라", "마"].map((meaning, no) => word(no +
 /** 원하는 유형의 문제가 나오는 씨앗을 찾는다. */
 function ask(type: string): Session {
   for (let seed = 1; ; seed++) {
-    const session = startSession(words, words, 0, seed);
+    const session = startSession(words, words, seed, {
+      coach: { ...NO_COACH, stageOf: () => "known" }, extras: { hear: true, type: true },
+    });
     if (session.question!.type === type) return session;
   }
 }
@@ -28,7 +30,7 @@ test("시험에서 나온 답은 서버의 검사를 모두 통과한다", () =>
   const typing = ask("type");
   const entries = [
     // 등급이 갈리는 시간의 앞뒤에서도 기록된 시간과 등급이 맞아야 한다.
-    ...[7999.6, 8000, 8000.3, 8000.6, 9e9].map((ms) => log(choose(choice, right, ms))),
+    ...[5999.6, 6000, 6000.3, 6000.6, 9e9].map((ms) => log(choose(choice, right, ms))),
     log(choose(choice, (right + 1) % 4, 10)),
     log(giveUp(typing, 15000.4)),
     log(submitTyped(typing, typing.question!.word.word, 15000.4)),

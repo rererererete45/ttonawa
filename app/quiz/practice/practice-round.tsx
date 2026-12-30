@@ -9,7 +9,7 @@ import { RETRY_DAYS } from "@/lib/practice/config";
 import type { PracticePick } from "@/lib/practice/plan";
 import { KIND_NAMES, LETTERS, partOf, type Question } from "@/lib/practice/rules";
 import {
-  answer, goOn, indexOf, isKnown, markGuessed, type PracticeAnswer, type PracticeSession,
+  answer, goOn, indexOf, isKnown, markCause, markGuessed, type PracticeAnswer, type PracticeSession,
 } from "@/lib/practice/session";
 import { createStopwatch } from "@/lib/quiz/stopwatch";
 import { vibrateWrong } from "../device";
@@ -38,7 +38,7 @@ function runOf(answers: readonly PracticeAnswer[]): number {
 }
 
 export function PracticeRound({
-  session, onChange, onAnswer, onGuess, onQuit,
+  session, onChange, onAnswer, onGuess, onCause, onQuit,
 }: {
   session: PracticeSession;
   onChange: (session: PracticeSession) => void;
@@ -46,6 +46,8 @@ export function PracticeRound({
   onAnswer: (answer: PracticeAnswer, question: Question) => void;
   /** 방금 맞힌 답을 찍었다고 했을 때 한 번 */
   onGuess: (answer: PracticeAnswer, question: Question) => void;
+  /** 틀리거나 찍은 까닭을 골랐을 때 */
+  onCause: (answer: PracticeAnswer, question: Question) => void;
   onQuit: () => void;
 }) {
   const { data } = useWords();
@@ -61,6 +63,10 @@ export function PracticeRound({
   const pick = session.picks[index];
   const { question } = pick;
   const result = session.phase === "answered" ? session.answers[index] : null;
+
+  // 같은 유형을 여러 번 틀려도 푸는 순서는 처음에만 펼친다.
+  const isFirstMiss = !session.answers.slice(0, index).some(
+    (each, at) => !isKnown(each) && session.picks[at].question.kind === question.kind);
 
   const press = useCallback(
     (step: (current: PracticeSession) => PracticeSession) => {
@@ -79,11 +85,13 @@ export function PracticeRound({
           playWrong();
         }
       } else if (after.answers !== before.answers) {
-        onGuess(after.answers.at(-1)!, before.picks[indexOf(before)].question);
+        const [last, asked] = [after.answers.at(-1)!, before.picks[indexOf(before)].question];
+        if (last.cause !== before.answers.at(-1)!.cause) onCause(last, asked);
+        else onGuess(last, asked);
       }
       onChange(after);
     },
-    [onChange, onAnswer, onGuess],
+    [onChange, onAnswer, onGuess, onCause],
   );
 
   useEffect(() => {
@@ -161,7 +169,12 @@ export function PracticeRound({
             );
           })}
         </ol>
-        {result && <Explanation key={index} question={question} result={result} find={find} />}
+        {result && (
+          <Explanation
+            key={index} question={question} result={result} find={find} isFirstMiss={isFirstMiss}
+            onCause={(cause) => press((current) => markCause(current, cause))}
+          />
+        )}
         <div className="next">
           {result ? (
             <GoOn
