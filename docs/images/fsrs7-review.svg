@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="484" viewBox="0 0 760 484" role="img" aria-labelledby="t d">
+<title id="t">복습할수록 천천히 잊는다</title>
+<desc id="d">처음에 맞힌 단어를 3일, 14일, 45일 간격으로 복습한 예. 기억할 확률이 90퍼센트 가까이 내려오면 복습하고 그때마다 곡선이 완만해진다. 한 번도 복습하지 않으면 100일 뒤 74퍼센트로 떨어진다. 처음에 틀린 단어는 복습일이 더 촘촘하다.</desc>
+<style>text{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;font-size:14px;fill:#52607a}.h{font-size:20px;font-weight:700;fill:#14213d}.b{font-weight:700;fill:#14213d}</style>
+<rect width="760" height="484" rx="16" fill="#f5f7fb"/>
+<text class="h" x="32" y="46">복습할수록 천천히 잊는다</text>
+<text x="32" y="72">처음에 맞힌 단어를 기억할 확률과 복습하는 날</text>
+<line x1="84" y1="310" x2="724" y2="310" stroke="#d5dceb"/><text x="74" y="315" text-anchor="end">70%</text>
+<line x1="84" y1="243" x2="724" y2="243" stroke="#d5dceb"/><text x="74" y="248" text-anchor="end">80%</text>
+<line x1="84" y1="177" x2="724" y2="177" stroke="#c4481f" stroke-dasharray="7 5"/><text x="74" y="182" text-anchor="end">90%</text>
+<line x1="84" y1="110" x2="724" y2="110" stroke="#d5dceb"/><text x="74" y="115" text-anchor="end">100%</text>
+<path d="M84 110 L85 141 L88 149 L94 157 L102 165 L112 174 L124 183 L138 192 L155 200 L174 208 L195 215 L218 222 L244 228 L272 234 L302 240 L334 245 L368 250 L405 254 L444 259 L485 263 L528 267 L574 271 L622 274 L672 277 L724 281" fill="none" stroke="#7a869c" stroke-width="2" stroke-dasharray="3 5"/>
+<path d="M84 110 L84 129 L84 135 L85 139 L85 141 L86 144 L87 146 L88 148 L90 151 L91 153 L93 156 L95 158 L98 161 L100 164 L103 167 L103 110 L103 115 L104 119 L106 123 L109 126 L113 129 L117 132 L123 136 L129 139 L137 143 L146 147 L156 151 L167 155 L179 159 L193 163 L193 110 L194 113 L197 116 L203 119 L211 122 L223 125 L237 129 L255 133 L277 137 L302 141 L330 145 L362 150 L398 155 L437 159 L481 164 L481 110 L482 112 L488 114 L496 115 L508 117 L523 119 L542 121 L564 123 L589 125 L618 128 L650 130 L685 133 L724 136" fill="none" stroke="#5a3bac" stroke-width="3" stroke-linejoin="round"/>
+<text x="190" y="199">90% 가까이 내려오면 복습</text><text x="560" y="300" text-anchor="middle">한 번도 복습하지 않으면 100일 뒤 74%</text>
+<text x="84" y="352">처음에 맞힌 단어의 복습일</text><line x1="84" y1="368" x2="724" y2="368" stroke="#d5dceb"/>
+<circle cx="84" cy="368" r="5.5" fill="#5a3bac" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="103" cy="368" r="5.5" fill="#5a3bac" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="193" cy="368" r="5.5" fill="#5a3bac" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="481" cy="368" r="5.5" fill="#5a3bac" stroke="#f5f7fb" stroke-width="1.5"/>
+<text x="84" y="404">처음에 틀린 단어의 복습일</text><line x1="84" y1="420" x2="724" y2="420" stroke="#d5dceb"/>
+<circle cx="84" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="90" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="97" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="103" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="122" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="174" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="289" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<circle cx="545" cy="420" r="5.5" fill="#c4481f" stroke="#f5f7fb" stroke-width="1.5"/>
+<text x="84" y="452" text-anchor="middle">처음</text>
+<text x="212" y="452" text-anchor="middle">20일</text>
+<text x="340" y="452" text-anchor="middle">40일</text>
+<text x="468" y="452" text-anchor="middle">60일</text>
+<text x="596" y="452" text-anchor="middle">80일</text>
+<text x="724" y="452" text-anchor="end">100일</text>
+</svg>
