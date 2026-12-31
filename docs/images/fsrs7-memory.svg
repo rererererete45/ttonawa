@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="410" viewBox="0 0 760 410" role="img" aria-labelledby="t d">
+<title id="t">방금 외운 것과 정말 외운 것은 다르다</title>
+<desc id="d">처음 틀렸다가 10분 뒤에 다시 맞힌 단어의 예. 방금 본 기억은 몇 시간 안에 크게 떨어지고 오래 남는 기억은 하루가 지나야 천천히 떨어진다. 둘을 합친 실제 기억은 하루 뒤 70퍼센트다.</desc>
+<style>text{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;font-size:14px;fill:#52607a}.h{font-size:20px;font-weight:700;fill:#14213d}.b{font-weight:700;fill:#14213d}</style>
+<rect width="760" height="410" rx="16" fill="#f5f7fb"/>
+<text class="h" x="32" y="46">방금 외운 것과 정말 외운 것은 다르다</text>
+<text x="32" y="72">처음 틀렸다가 10분 뒤에 맞힌 단어를 기억할 확률</text>
+<line x1="84" y1="350" x2="584" y2="350" stroke="#d5dceb"/><text x="74" y="355" text-anchor="end">0%</text>
+<line x1="84" y1="290" x2="584" y2="290" stroke="#d5dceb"/><text x="74" y="295" text-anchor="end">25%</text>
+<line x1="84" y1="230" x2="584" y2="230" stroke="#d5dceb"/><text x="74" y="235" text-anchor="end">50%</text>
+<line x1="84" y1="170" x2="584" y2="170" stroke="#d5dceb"/><text x="74" y="175" text-anchor="end">75%</text>
+<line x1="84" y1="110" x2="584" y2="110" stroke="#d5dceb"/><text x="74" y="115" text-anchor="end">100%</text>
+<text x="84" y="378" text-anchor="middle">1분</text>
+<text x="192" y="378" text-anchor="middle">10분</text>
+<text x="276" y="378" text-anchor="middle">1시간</text>
+<text x="425" y="378" text-anchor="middle">하루</text>
+<text x="516" y="378" text-anchor="middle">7일</text>
+<text x="584" y="378" text-anchor="middle">30일</text>
+<path d="M84 123 L103 128 L122 135 L142 142 L161 151 L180 160 L199 170 L219 180 L238 189 L257 199 L276 208 L296 217 L315 225 L334 233 L353 240 L372 247 L392 253 L411 259 L430 265 L449 270 L469 275 L488 280 L507 285 L526 289 L546 293 L565 296 L584 300" fill="none" stroke="#c4481f" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M84 110 L103 110 L122 110 L142 110 L161 110 L180 110 L199 111 L219 111 L238 112 L257 112 L276 114 L296 115 L315 117 L334 120 L353 123 L372 128 L392 132 L411 138 L430 143 L449 149 L469 155 L488 161 L507 167 L526 172 L546 178 L565 184 L584 189" fill="none" stroke="#00674f" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="1 6" stroke-linecap="round"/>
+<path d="M84 114 L103 116 L122 118 L142 121 L161 124 L180 127 L199 130 L219 133 L238 137 L257 141 L276 144 L296 148 L315 152 L334 157 L353 161 L372 166 L392 172 L411 177 L430 183 L449 189 L469 194 L488 200 L507 205 L526 210 L546 215 L565 220 L584 225" fill="none" stroke="#5a3bac" stroke-width="3.5" stroke-linejoin="round"/>
+<text x="596" y="187">오래 남는 기억</text><text class="b" x="596" y="233">합친 실제 기억</text><text x="596" y="305">방금 본 기억</text>
+<circle cx="425" cy="181" r="6" fill="#5a3bac" stroke="#f5f7fb" stroke-width="2.5"/><text class="b" x="425" y="209" text-anchor="middle">하루 뒤 70%</text>
+</svg>
